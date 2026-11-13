@@ -31,8 +31,35 @@ Routing problems are out of scope.
 Each vertex is a point in ℚᵈ. Each edge is the closed straight segment between its
 endpoints. The core is dimension-agnostic; the plane (`d = 2`) is the primary case.
 
-**M2. General position (base model).** Vertex positions are distinct, and no three
-vertices are collinear. Behavior on violations is pending (see `TODO.md`).
+**M2. Validity.** A graph is valid when:
+
+1. **Distinct positions:** no two vertices share a position.
+2. **No vertex inside an edge:** no vertex lies in the interior of an edge it is not an
+   endpoint of. Vertex `w` lies in the interior of edge `uv` exactly when, with
+   `r = v − u` and `s = w − u`:
+   - `w` is collinear with `u` and `v`: `r × s = 0` in 2D, or `|r|²·|s|² = (r·s)²` in any
+     dimension; and
+   - `w` is strictly between them: `0 < s·r < r·r`.
+
+Other collinear configurations are allowed (for example, paths along a line, grids, or a
+beacon on the line through an edge). This replaces the thesis's stronger assumption that
+no three vertices are collinear. It guarantees what the thesis's proofs use: the edges at
+each vertex point in pairwise distinct directions. It also rules out overlapping edges,
+since two collinear edges that overlap always have an endpoint of one inside the other.
+
+**Why the rule is needed.** With `u = (0,0)`, `w = (2,0)`, `v = (4,0)` and edges `uw`, `uv`,
+the two edges leave `u` in the same direction. With beacon `v`, P2 gives `8²·16 = 16²·4`, a
+tie, so `u` would be stuck although it is adjacent to the beacon. A vertex lying on a
+foreign edge is ambiguous in the drawing (junction or not), so it is also excluded.
+
+**Validation.** Violations are rejected with an error that names the offending vertices
+and edge. Edges are never split automatically. Checking every vertex against every edge
+costs `O(V·E)`. Validation can be disabled for trusted input; results on invalid input
+are then unspecified.
+
+**Degenerate graphs** need no special cases. The empty graph has empty kernels. A single
+vertex `v` has `K_V = K = {v}`. Two or more vertices with no edges form a disconnected
+graph, so both kernels are empty (M4).
 
 **M3. Crossings.** Edges may cross. A crossing point is **not** a junction: an object on
 an edge passes straight through it.
@@ -245,5 +272,5 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 
 ## 11. Open questions
 
-Edge cases outside general position (collinearity, overlapping edges, crossings as
-junctions, degenerate graphs) are listed in [`TODO.md`](../TODO.md).
+Remaining open items, such as crossings treated as junctions or automatic edge
+splitting, are listed in [`TODO.md`](../TODO.md).

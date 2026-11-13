@@ -49,12 +49,12 @@ beacon-attraction-geometric-graphs/
 - [x] Agree on the numeric representation (fixed decimals, `Int128` + `BigInteger`).
 - [x] Choose languages and order: C# first, pure Python later.
 - [x] Write `docs/MODEL.md`.
-- [ ] Decide the edge cases in `TODO.md` that v1 must handle (at least: what to do on
-      collinear input).
+- [x] Decide the edge cases v1 must handle (validity rule, rejection, optional
+      validation, degenerate graphs).
 - [ ] Define the conformance JSON format and write the first cases: the worked examples
       from the explainer, and small hand-checked graphs.
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
-- [ ] Choose the package names (NuGet, PyPI) and a license.
+- [ ] Package names and license (deferred).
 
 ### Phase 1: C# design (discussion)
 - [ ] Public API sketch: creating graphs (fixed precision `k`), adding vertices and edges,
