@@ -51,8 +51,8 @@ beacon-attraction-geometric-graphs/
 - [x] Write `docs/MODEL.md`.
 - [x] Decide the edge cases v1 must handle (validity rule, rejection, optional
       validation, degenerate graphs).
-- [ ] Define the conformance JSON format and write the first cases: the worked examples
-      from the explainer, and small hand-checked graphs.
+- [x] Define the conformance JSON format (`conformance/README.md`) and write the first
+      cases: predicates, validation, attraction and kernels (64 cases).
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
 - [ ] Package names and license (deferred).
 

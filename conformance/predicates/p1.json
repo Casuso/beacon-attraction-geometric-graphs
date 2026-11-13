@@ -1,0 +1,69 @@
+{
+  "spec_version": "0.1",
+  "description": "P1: does moving along r decrease the distance to the beacon (r·g > 0)?",
+  "cases": [
+    {
+      "name": "ex1-toward-v1",
+      "description": "Explainer example 1: r = (3,0), g = (4,3). r·g = 12.",
+      "g": ["4", "3"],
+      "r": ["3", "0"],
+      "expected": true
+    },
+    {
+      "name": "ex1-toward-v2",
+      "description": "Explainer example 1: r = (0,2). r·g = 6.",
+      "g": ["4", "3"],
+      "r": ["0", "2"],
+      "expected": true
+    },
+    {
+      "name": "ex1-toward-v3-away",
+      "description": "Explainer example 1: r = (-2,1) moves away. r·g = -5.",
+      "g": ["4", "3"],
+      "r": ["-2", "1"],
+      "expected": false
+    },
+    {
+      "name": "ex1-toward-v4",
+      "description": "Explainer example 1: r = (2,2). r·g = 14.",
+      "g": ["4", "3"],
+      "r": ["2", "2"],
+      "expected": true
+    },
+    {
+      "name": "perpendicular",
+      "description": "r perpendicular to g: r·g = 0, no descent (R3).",
+      "g": ["4", "3"],
+      "r": ["-3", "4"],
+      "expected": false
+    },
+    {
+      "name": "straight-at-beacon",
+      "description": "r points exactly at the beacon.",
+      "g": ["4", "3"],
+      "r": ["8", "6"],
+      "expected": true
+    },
+    {
+      "name": "straight-away",
+      "description": "r points exactly away from the beacon.",
+      "g": ["4", "3"],
+      "r": ["-4", "-3"],
+      "expected": false
+    },
+    {
+      "name": "3d-descends",
+      "description": "3D: g = (1,2,2), r = (-1,0,1). r·g = 1.",
+      "g": ["1", "2", "2"],
+      "r": ["-1", "0", "1"],
+      "expected": true
+    },
+    {
+      "name": "3d-perpendicular",
+      "description": "3D: g = (1,2,2), r = (2,-1,0). r·g = 0.",
+      "g": ["1", "2", "2"],
+      "r": ["2", "-1", "0"],
+      "expected": false
+    }
+  ]
+}

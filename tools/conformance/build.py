@@ -1,0 +1,191 @@
+"""Generate the conformance JSON files from the case definitions below.
+
+Usage (from the repository root):
+    python3 tools/conformance/build.py            # writes into conformance/
+    python3 tools/conformance/build.py OUT_DIR    # writes elsewhere, e.g. to diff
+
+Expected values are computed by ref.py, an independent exact reference of docs/MODEL.md.
+Review every diff in conformance/ before committing it.
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from ref import Graph, p1, p2, p3, rat  # noqa: E402
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "conformance")
+SPEC = "0.1"
+
+
+def fmt(x, ind=0):
+    """JSON with lists of scalars (and short lists of short lists) kept on one line."""
+    pad = "  " * ind
+    if isinstance(x, dict):
+        if not x:
+            return "{}"
+        items = [f'{pad}  {json.dumps(k)}: {fmt(v, ind + 1)}' for k, v in x.items()]
+        one = "{" + ", ".join(f"{json.dumps(k)}: {fmt(v, 0)}" for k, v in x.items()) + "}"
+        if len(one) <= 100 and "\n" not in one:
+            return one
+        return "{\n" + ",\n".join(items) + "\n" + pad + "}"
+    if isinstance(x, list):
+        one = "[" + ", ".join(fmt(v, 0) for v in x) + "]"
+        if len(one) <= 100 and "\n" not in one:
+            return one
+        return "[\n" + ",\n".join(f"{pad}  {fmt(v, ind + 1)}" for v in x) + "\n" + pad + "]"
+    return json.dumps(x, ensure_ascii=False)
+
+
+def write(rel, description, cases):
+    path = os.path.join(OUT, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(fmt({"spec_version": SPEC, "description": description, "cases": cases}) + "\n")
+    print("wrote", rel, len(cases), "cases")
+
+
+def V(*pts):
+    return [[str(c) for c in p] for p in pts]
+
+
+def ints(v):
+    return tuple(int(c) for c in v)
+
+
+# ---------------- predicates ----------------
+p1_cases = []
+for name, desc, g, r in [
+    ("ex1-toward-v1", "Explainer example 1: r = (3,0), g = (4,3). r·g = 12.", (4, 3), (3, 0)),
+    ("ex1-toward-v2", "Explainer example 1: r = (0,2). r·g = 6.", (4, 3), (0, 2)),
+    ("ex1-toward-v3-away", "Explainer example 1: r = (-2,1) moves away. r·g = -5.", (4, 3), (-2, 1)),
+    ("ex1-toward-v4", "Explainer example 1: r = (2,2). r·g = 14.", (4, 3), (2, 2)),
+    ("perpendicular", "r perpendicular to g: r·g = 0, no descent (R3).", (4, 3), (-3, 4)),
+    ("straight-at-beacon", "r points exactly at the beacon.", (4, 3), (8, 6)),
+    ("straight-away", "r points exactly away from the beacon.", (4, 3), (-4, -3)),
+    ("3d-descends", "3D: g = (1,2,2), r = (-1,0,1). r·g = 1.", (1, 2, 2), (-1, 0, 1)),
+    ("3d-perpendicular", "3D: g = (1,2,2), r = (2,-1,0). r·g = 0.", (1, 2, 2), (2, -1, 0)),
+]:
+    p1_cases.append({"name": name, "description": desc, "g": V(g)[0], "r": V(r)[0], "expected": p1(r, g)})
+write("predicates/p1.json", "P1: does moving along r decrease the distance to the beacon (r·g > 0)?", p1_cases)
+
+p2_cases = []
+for name, desc, g, r1, r2 in [
+    ("ex1-v4-vs-v1", "Explainer example 1: 14²·9 = 1764 > 12²·8 = 1152, so v4 is steeper.", (4, 3), (2, 2), (3, 0)),
+    ("ex1-v1-vs-v4", "Same pair in the other order.", (4, 3), (3, 0), (2, 2)),
+    ("ex1-v4-vs-v2", "Explainer example 1: v4 against v2.", (4, 3), (2, 2), (0, 2)),
+    ("ex1-v1-vs-v2", "Explainer example 1: v1 against v2.", (4, 3), (3, 0), (0, 2)),
+    ("mirror-tie", "Explainer example 2: (3,1) and (3,-1) mirrored across g = (4,0). Exact tie.", (4, 0), (3, 1), (3, -1)),
+    ("rotated-tie", "Tie with no axis symmetry (the decimal case 0.3,0.4 / 0.7,0.1 / -0.1,0.7 scaled by 10). Floating point gets this wrong.", (3, 4), (7, 1), (-1, 7)),
+    ("same-direction-tie", "Two directions on the same ray tie: (2,0) and (4,0). Why M2 forbids a vertex inside an edge.", (4, 0), (2, 0), (4, 0)),
+    ("near-tie", "Almost a tie: (7,1) against (-1,7) with g = (3,4) nudged to (30,41).", (30, 41), (7, 1), (-1, 7)),
+    ("3d-close-angles", "3D: (1,1,0) at 45.0° beats (0,0,3) at 48.2°; scores 9/2 and 4.", (1, 2, 2), (1, 1, 0), (0, 0, 3)),
+    ("3d-reverse", "3D: same pair in the other order.", (1, 2, 2), (0, 0, 3), (1, 1, 0)),
+    ("3d-tie", "3D: two directions at equal angles to g = (0,0,1).", (0, 0, 1), (1, 0, 1), (0, 1, 1)),
+]:
+    p2_cases.append({"name": name, "description": desc, "g": V(g)[0], "r1": V(r1)[0], "r2": V(r2)[0],
+                     "expected": p2(r1, r2, g)})
+write("predicates/p2.json", "P2: is r1 strictly steeper than r2 (smaller angle to g)? Both pass P1.", p2_cases)
+
+p3_cases = []
+for name, desc, u, v, b in [
+    ("beyond-v", "Explainer example 3, b1: t = 3/2.", (0, 0), (4, 0), (6, 2)),
+    ("band", "Explainer example 3, b2: t = 1/4, dead point at (1,0).", (0, 0), (4, 0), (1, 3)),
+    ("beyond-u", "Explainer example 3, b3: t = -1/2.", (0, 0), (4, 0), (-2, 1)),
+    ("boundary-v", "Explainer example 3, b4: t = 1 exactly; the edge reaches v (R9).", (0, 0), (4, 0), (4, 3)),
+    ("boundary-u", "t = 0 exactly: b on the perpendicular through u; the edge reaches u.", (0, 0), (4, 0), (0, 5)),
+    ("ex1-greedy-edge", "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.", (0, 0), (2, 2), (4, 3)),
+    ("beacon-on-line", "b on the line through the edge, beyond v (collinear but valid).", (0, 0), (2, 0), (5, 0)),
+    ("3d-band", "3D: u = (0,0,0), v = (2,0,0), b = (1,5,7): t = 1/2.", (0, 0, 0), (2, 0, 0), (1, 5, 7)),
+]:
+    t, region = p3(u, v, b)
+    p3_cases.append({"name": name, "description": desc, "u": V(u)[0], "v": V(v)[0], "b": V(b)[0],
+                     "expected": {"t": rat(t), "region": region}})
+write("predicates/p3.json", "P3: projection parameter t of b on the edge from u to v, and where the edge's interior goes.", p3_cases)
+
+# ---------------- validation ----------------
+def gspec(decimals, verts, edges):
+    return {"decimals": decimals, "vertices": V(*verts), "edges": [list(e) for e in edges]}
+
+
+grid = [(x, y) for y in range(3) for x in range(3)]
+grid_edges = [(i, i + 1) for i in range(9) if i % 3 != 2] + [(i, i + 3) for i in range(6)]
+val_cases = []
+for name, desc, spec in [
+    ("grid-3x3", "A 3×3 grid: many collinear triples, all valid.", gspec(0, grid, grid_edges)),
+    ("path-on-line", "Three vertices on a line joined as a path: valid.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)])),
+    ("decimals-ok", "Two decimals with decimals = 2: valid.", gspec(2, [("0.25", "1.5"), ("3", "-0.75")], [(0, 1)])),
+    ("trailing-zero-ok", "\"0.10\" has one significant decimal: valid with decimals = 1.", gspec(1, [("0.10", "0"), ("2", "1")], [(0, 1)])),
+    ("empty", "The empty graph is valid.", gspec(0, [], [])),
+    ("single-vertex", "A single vertex is valid.", gspec(0, [(5, 5)], [])),
+    ("crossing", "Two crossing edges (crossings are pass-through): valid.", gspec(0, [(0, 0), (4, 4), (0, 4), (4, 0)], [(0, 1), (2, 3)])),
+    ("coincident", "Two vertices at the same position.", gspec(0, [(1, 1), (3, 0), (1, 1)], [(0, 1), (1, 2)])),
+    ("same-direction-edges", "Edges 0–1 and 0–2 leave vertex 0 in the same direction: vertex 1 lies inside edge 0–2.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (0, 2)])),
+    ("vertex-on-foreign-edge", "Vertex 2 lies on edge 0–1 without being connected to it.", gspec(0, [(0, 0), (4, 0), (2, 0), (2, 3)], [(0, 1), (2, 3)])),
+    ("overlapping-edges", "Collinear overlapping edges 0–1 and 2–3: vertices 2 and 3 lie inside edge 0–1.", gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(0, 1), (2, 3)])),
+    ("3d-vertex-inside-edge", "3D: vertex 2 = (1,1,1) lies inside edge (0,0,0)–(2,2,2).", gspec(0, [(0, 0, 0), (2, 2, 2), (1, 1, 1), (1, 1, 5)], [(0, 1), (2, 3)])),
+    ("precision-exceeded", "\"0.25\" has two decimals but the graph allows one.", gspec(1, [("0", "0"), ("0.25", "1")], [(0, 1)])),
+    ("self-loop", "Edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1), (1, 1)])),
+    ("duplicate-edge", "The same edge listed twice, in opposite orientations.", gspec(0, [(0, 0), (1, 2)], [(0, 1), (1, 0)])),
+]:
+    viol = Graph(spec).violations()
+    val_cases.append({"name": name, "description": desc, "graph": spec,
+                      "expected": {"valid": not viol, "violations": viol}})
+write("validation/validity.json", "Graph validity (MODEL.md §2, M2) and structural checks.", val_cases)
+
+# ---------------- attraction ----------------
+att_cases = []
+
+
+def att(name, desc, spec, beacons, full=True):
+    G = Graph(spec)
+    assert not G.violations(), name
+    att_cases.append({"name": name, "description": desc, "graph": spec,
+                      "queries": [{"beacon": b, "expected": G.attraction(b, full)} for b in beacons]})
+
+
+att("tie-at-vertex", "Explainer example 2 as a graph: vertex 0 is stuck by an exact tie, yet both its edges are attracted.",
+    gspec(0, [(0, 0), (4, 0), (3, 1), (3, -1)], [(0, 2), (0, 3), (2, 1), (3, 1)]), [1])
+att("rotated-tie-decimals", "The decimal tie: u = (0,0), b = (0.3,0.4), neighbors (0.7,0.1) and (-0.1,0.7). Exact arithmetic finds the tie.",
+    gspec(1, [("0", "0"), ("0.3", "0.4"), ("0.7", "0.1"), ("-0.1", "0.7")], [(0, 2), (0, 3), (2, 1), (3, 1)]), [1])
+att("right-angle-decimals", "The decimal right angle: ∠uvb = 90° exactly, so edge u–v reaches v (R9); floating point says otherwise.",
+    gspec(1, [("0", "0"), ("0.1", "0.2"), ("0.3", "0.1")], [(0, 1), (1, 2)]), [2])
+att("greedy-edge-ex1", "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
+    gspec(0, [(0, 0), (4, 3), (3, 0), (0, 2), (-2, 1), (2, 2)], [(0, 2), (0, 3), (0, 4), (0, 5), (5, 1)]), [1])
+att("stop-inside-edge", "Explainer example 4 as a graph: vertex 0 leaves along 0–1 and stops at the dead point (1,0) with t = 1/4.",
+    gspec(0, [(0, 0), (4, 0), (-3, -1), (1, 3)], [(0, 1), (0, 2), (1, 3)]), [3])
+att("path-on-line", "Collinear path: everything is attracted from either end.",
+    gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)]), [0, 2])
+att("crossing-pass-through", "Vertex 2 slides along 2–3 and stops exactly at the crossing (2,2): crossings are not junctions (M3).",
+    gspec(0, [(0, 0), (4, 4), (0, 4), (4, 0)], [(0, 1), (2, 3), (3, 1)]), [1])
+att("disconnected", "Two components: nothing crosses from one to the other.",
+    gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)]), [0])
+att("single-vertex", "A single vertex attracts itself.", gspec(0, [(3, 3)], []), [0])
+att("acute-triangle", "Acute triangle: each vertex attracts all vertices, but not the opposite edge (dead point inside it).",
+    gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)]), [0, 1, 2])
+att("3d-path", "3D: a small graph in space.",
+    gspec(0, [(0, 0, 0), (2, 0, 0), (2, 2, 0), (2, 2, 2), (0, 2, 1)], [(0, 1), (1, 2), (2, 3), (0, 4), (4, 3)]), [3, 0])
+
+PG = [(0, 0), (5, 1), (10, 0), (2, 5), (7, 4), (12, 5), (4, 9), (10, 9), (0, 10)]
+PGE = [(1, 2), (0, 3), (1, 4), (2, 5), (4, 5), (3, 4), (6, 7), (5, 7), (3, 8), (8, 6), (2, 4), (6, 5)]
+att("playground-full", "The explainer playground graph with beacon 4: full fates.", gspec(0, PG, PGE), [4])
+att("playground-sets", "The explainer playground graph: attracted sets for every beacon.", gspec(0, PG, PGE), list(range(9)), full=False)
+write("attraction/attraction.json", "Fates and attracted sets (MODEL.md §4–§6).", att_cases)
+
+# ---------------- kernels ----------------
+ker_cases = []
+for name, desc, spec in [
+    ("playground", "The explainer playground graph: K_V = {5, 8}, K = {8}.", gspec(0, PG, PGE)),
+    ("acute-triangle", "Acute triangle: every vertex is in K_V, none in K (thesis Ch. 5 argument).", gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
+    ("path-on-line", "Collinear path: every vertex attracts everything.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)])),
+    ("tie-at-vertex", "The tie graph: vertex 0 is stuck under beacon 1.", gspec(0, [(0, 0), (4, 0), (3, 1), (3, -1)], [(0, 2), (0, 3), (2, 1), (3, 1)])),
+    ("empty", "The empty graph has empty kernels.", gspec(0, [], [])),
+    ("single-vertex", "A single vertex is its own kernel.", gspec(0, [(3, 3)], [])),
+    ("disconnected", "A disconnected graph has empty kernels.", gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)])),
+    ("grid-3x3", "A 3×3 grid.", gspec(0, grid, grid_edges)),
+]:
+    G = Graph(spec)
+    assert not G.violations(), name
+    ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernels()})
+write("kernels/kernels.json", "Kernels K_V(G) and K(G) (MODEL.md §6).", ker_cases)

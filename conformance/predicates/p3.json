@@ -1,0 +1,70 @@
+{
+  "spec_version": "0.1",
+  "description": "P3: projection parameter t of b on the edge from u to v, and where the edge's interior goes.",
+  "cases": [
+    {
+      "name": "beyond-v",
+      "description": "Explainer example 3, b1: t = 3/2.",
+      "u": ["0", "0"],
+      "v": ["4", "0"],
+      "b": ["6", "2"],
+      "expected": {"t": "3/2", "region": "reach_v"}
+    },
+    {
+      "name": "band",
+      "description": "Explainer example 3, b2: t = 1/4, dead point at (1,0).",
+      "u": ["0", "0"],
+      "v": ["4", "0"],
+      "b": ["1", "3"],
+      "expected": {"t": "1/4", "region": "interior"}
+    },
+    {
+      "name": "beyond-u",
+      "description": "Explainer example 3, b3: t = -1/2.",
+      "u": ["0", "0"],
+      "v": ["4", "0"],
+      "b": ["-2", "1"],
+      "expected": {"t": "-1/2", "region": "reach_u"}
+    },
+    {
+      "name": "boundary-v",
+      "description": "Explainer example 3, b4: t = 1 exactly; the edge reaches v (R9).",
+      "u": ["0", "0"],
+      "v": ["4", "0"],
+      "b": ["4", "3"],
+      "expected": {"t": "1", "region": "reach_v"}
+    },
+    {
+      "name": "boundary-u",
+      "description": "t = 0 exactly: b on the perpendicular through u; the edge reaches u.",
+      "u": ["0", "0"],
+      "v": ["4", "0"],
+      "b": ["0", "5"],
+      "expected": {"t": "0", "region": "reach_u"}
+    },
+    {
+      "name": "ex1-greedy-edge",
+      "description": "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.",
+      "u": ["0", "0"],
+      "v": ["2", "2"],
+      "b": ["4", "3"],
+      "expected": {"t": "7/4", "region": "reach_v"}
+    },
+    {
+      "name": "beacon-on-line",
+      "description": "b on the line through the edge, beyond v (collinear but valid).",
+      "u": ["0", "0"],
+      "v": ["2", "0"],
+      "b": ["5", "0"],
+      "expected": {"t": "5/2", "region": "reach_v"}
+    },
+    {
+      "name": "3d-band",
+      "description": "3D: u = (0,0,0), v = (2,0,0), b = (1,5,7): t = 1/2.",
+      "u": ["0", "0", "0"],
+      "v": ["2", "0", "0"],
+      "b": ["1", "5", "7"],
+      "expected": {"t": "1/2", "region": "interior"}
+    }
+  ]
+}

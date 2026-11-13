@@ -1,0 +1,564 @@
+{
+  "spec_version": "0.1",
+  "description": "Fates and attracted sets (MODEL.md §4–§6).",
+  "cases": [
+    {
+      "name": "tie-at-vertex",
+      "description": "Explainer example 2 as a graph: vertex 0 is stuck by an exact tie, yet both its edges are attracted.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["3", "1"], ["3", "-1"]],
+        "edges": [[0, 2], [0, 3], [2, 1], [3, 1]]
+      },
+      "queries": [
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [1, 2, 3],
+            "attracted_edges": [[0, 2], [0, 3], [2, 1], [3, 1]],
+            "vertex_fates": [
+              {"kind": "dead_vertex", "vertex": 0, "reason": "tie", "path": [0]},
+              {"kind": "attracted", "path": [1]},
+              {"kind": "attracted", "path": [2, 1]},
+              {"kind": "attracted", "path": [3, 1]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "6/5", "fate": {"kind": "attracted", "path": [2, 1]}},
+              {"reaches": "v", "t": "6/5", "fate": {"kind": "attracted", "path": [3, 1]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "rotated-tie-decimals",
+      "description": "The decimal tie: u = (0,0), b = (0.3,0.4), neighbors (0.7,0.1) and (-0.1,0.7). Exact arithmetic finds the tie.",
+      "graph": {
+        "decimals": 1,
+        "vertices": [["0", "0"], ["0.3", "0.4"], ["0.7", "0.1"], ["-0.1", "0.7"]],
+        "edges": [[0, 2], [0, 3], [2, 1], [3, 1]]
+      },
+      "queries": [
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [1, 2, 3],
+            "attracted_edges": [[2, 1], [3, 1]],
+            "vertex_fates": [
+              {"kind": "dead_vertex", "vertex": 0, "reason": "tie", "path": [0]},
+              {"kind": "attracted", "path": [1]},
+              {"kind": "attracted", "path": [2, 1]},
+              {"kind": "attracted", "path": [3, 1]}
+            ],
+            "edge_fates": [
+              {
+                "reaches": "interior",
+                "t": "1/2",
+                "fate": {"kind": "dead_point", "edge": [0, 2], "t": "1/2", "point": ["7/20", "1/20"], "path": []}
+              },
+              {
+                "reaches": "interior",
+                "t": "1/2",
+                "fate": {"kind": "dead_point", "edge": [0, 3], "t": "1/2", "point": ["-1/20", "7/20"], "path": []}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "right-angle-decimals",
+      "description": "The decimal right angle: ∠uvb = 90° exactly, so edge u–v reaches v (R9); floating point says otherwise.",
+      "graph": {"decimals": 1, "vertices": [["0", "0"], ["0.1", "0.2"], ["0.3", "0.1"]], "edges": [[0, 1], [1, 2]]},
+      "queries": [
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[0, 1], [1, 2]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 1, 2]},
+              {"kind": "attracted", "path": [1, 2]},
+              {"kind": "attracted", "path": [2]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1, 2]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [2]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "greedy-edge-ex1",
+      "description": "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "3"], ["3", "0"], ["0", "2"], ["-2", "1"], ["2", "2"]],
+        "edges": [[0, 2], [0, 3], [0, 4], [0, 5], [5, 1]]
+      },
+      "queries": [
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [0, 1, 4, 5],
+            "attracted_edges": [[0, 4], [0, 5], [5, 1]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 5, 1]},
+              {"kind": "attracted", "path": [1]},
+              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]},
+              {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent", "path": [3]},
+              {"kind": "attracted", "path": [4, 0, 5, 1]},
+              {"kind": "attracted", "path": [5, 1]}
+            ],
+            "edge_fates": [
+              {
+                "reaches": "v",
+                "t": "4/3",
+                "fate": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]}
+              },
+              {
+                "reaches": "v",
+                "t": "3/2",
+                "fate": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent", "path": [3]}
+              },
+              {"reaches": "u", "t": "-1", "fate": {"kind": "attracted", "path": [0, 5, 1]}},
+              {"reaches": "v", "t": "7/4", "fate": {"kind": "attracted", "path": [5, 1]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "stop-inside-edge",
+      "description": "Explainer example 4 as a graph: vertex 0 leaves along 0–1 and stops at the dead point (1,0) with t = 1/4.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["-3", "-1"], ["1", "3"]],
+        "edges": [[0, 1], [0, 2], [1, 3]]
+      },
+      "queries": [
+        {
+          "beacon": 3,
+          "expected": {
+            "attracted_vertices": [1, 3],
+            "attracted_edges": [[1, 3]],
+            "vertex_fates": [
+              {"kind": "dead_point", "edge": [0, 1], "t": "1/4", "point": ["1", "0"], "path": [0]},
+              {"kind": "attracted", "path": [1, 3]},
+              {"kind": "dead_point", "edge": [0, 1], "t": "1/4", "point": ["1", "0"], "path": [2, 0]},
+              {"kind": "attracted", "path": [3]}
+            ],
+            "edge_fates": [
+              {
+                "reaches": "interior",
+                "t": "1/4",
+                "fate": {"kind": "dead_point", "edge": [0, 1], "t": "1/4", "point": ["1", "0"], "path": []}
+              },
+              {
+                "reaches": "u",
+                "t": "-3/5",
+                "fate": {"kind": "dead_point", "edge": [0, 1], "t": "1/4", "point": ["1", "0"], "path": [0]}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [3]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "path-on-line",
+      "description": "Collinear path: everything is attracted from either end.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": [[0, 1], [1, 2]]},
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[0, 1], [1, 2]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0]},
+              {"kind": "attracted", "path": [1, 0]},
+              {"kind": "attracted", "path": [2, 1, 0]}
+            ],
+            "edge_fates": [
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [0]}},
+              {"reaches": "u", "t": "-1", "fate": {"kind": "attracted", "path": [1, 0]}}
+            ]
+          }
+        },
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[0, 1], [1, 2]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 1, 2]},
+              {"kind": "attracted", "path": [1, 2]},
+              {"kind": "attracted", "path": [2]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "2", "fate": {"kind": "attracted", "path": [1, 2]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [2]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "crossing-pass-through",
+      "description": "Vertex 2 slides along 2–3 and stops exactly at the crossing (2,2): crossings are not junctions (M3).",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "4"], ["0", "4"], ["4", "0"]],
+        "edges": [[0, 1], [2, 3], [3, 1]]
+      },
+      "queries": [
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [0, 1, 3],
+            "attracted_edges": [[0, 1], [3, 1]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 1]},
+              {"kind": "attracted", "path": [1]},
+              {"kind": "dead_point", "edge": [2, 3], "t": "1/2", "point": ["2", "2"], "path": [2]},
+              {"kind": "attracted", "path": [3, 1]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}},
+              {
+                "reaches": "interior",
+                "t": "1/2",
+                "fate": {"kind": "dead_point", "edge": [2, 3], "t": "1/2", "point": ["2", "2"], "path": []}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "disconnected",
+      "description": "Two components: nothing crosses from one to the other.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["2", "1"], ["10", "0"], ["12", "1"]],
+        "edges": [[0, 1], [2, 3]]
+      },
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0, 1],
+            "attracted_edges": [[0, 1]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0]},
+              {"kind": "attracted", "path": [1, 0]},
+              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]},
+              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [3, 2]}
+            ],
+            "edge_fates": [
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [0]}},
+              {
+                "reaches": "u",
+                "t": "-4",
+                "fate": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]}
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "single-vertex",
+      "description": "A single vertex attracts itself.",
+      "graph": {"decimals": 0, "vertices": [["3", "3"]], "edges": []},
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0],
+            "attracted_edges": [],
+            "vertex_fates": [{"kind": "attracted", "path": [0]}],
+            "edge_fates": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "acute-triangle",
+      "description": "Acute triangle: each vertex attracts all vertices, but not the opposite edge (dead point inside it).",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2], [2, 0]]},
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[0, 1], [2, 0]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0]},
+              {"kind": "attracted", "path": [1, 0]},
+              {"kind": "attracted", "path": [2, 0]}
+            ],
+            "edge_fates": [
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [0]}},
+              {
+                "reaches": "interior",
+                "t": "8/13",
+                "fate": {"kind": "dead_point", "edge": [1, 2], "t": "8/13", "point": ["36/13", "24/13"], "path": []}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [0]}}
+            ]
+          }
+        },
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[0, 1], [1, 2]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 1]},
+              {"kind": "attracted", "path": [1]},
+              {"kind": "attracted", "path": [2, 1]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1]}},
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [1]}},
+              {
+                "reaches": "interior",
+                "t": "5/13",
+                "fate": {"kind": "dead_point", "edge": [2, 0], "t": "5/13", "point": ["16/13", "24/13"], "path": []}
+              }
+            ]
+          }
+        },
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "attracted_edges": [[1, 2], [2, 0]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 2]},
+              {"kind": "attracted", "path": [1, 2]},
+              {"kind": "attracted", "path": [2]}
+            ],
+            "edge_fates": [
+              {
+                "reaches": "interior",
+                "t": "1/2",
+                "fate": {"kind": "dead_point", "edge": [0, 1], "t": "1/2", "point": ["2", "0"], "path": []}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [2]}},
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [2]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3d-path",
+      "description": "3D: a small graph in space.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0", "0"], ["2", "0", "0"], ["2", "2", "0"], ["2", "2", "2"], ["0", "2", "1"]],
+        "edges": [[0, 1], [1, 2], [2, 3], [0, 4], [4, 3]]
+      },
+      "queries": [
+        {
+          "beacon": 3,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4],
+            "attracted_edges": [[0, 1], [1, 2], [2, 3], [0, 4], [4, 3]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 4, 3]},
+              {"kind": "attracted", "path": [1, 2, 3]},
+              {"kind": "attracted", "path": [2, 3]},
+              {"kind": "attracted", "path": [3]},
+              {"kind": "attracted", "path": [4, 3]}
+            ],
+            "edge_fates": [
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [1, 2, 3]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [2, 3]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [3]}},
+              {"reaches": "v", "t": "6/5", "fate": {"kind": "attracted", "path": [4, 3]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [3]}}
+            ]
+          }
+        },
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4],
+            "attracted_edges": [[0, 1], [1, 2], [2, 3], [0, 4], [4, 3]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0]},
+              {"kind": "attracted", "path": [1, 0]},
+              {"kind": "attracted", "path": [2, 1, 0]},
+              {"kind": "attracted", "path": [3, 4, 0]},
+              {"kind": "attracted", "path": [4, 0]}
+            ],
+            "edge_fates": [
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [0]}},
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [1, 0]}},
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [2, 1, 0]}},
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [0]}},
+              {"reaches": "u", "t": "-1/5", "fate": {"kind": "attracted", "path": [4, 0]}}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "playground-full",
+      "description": "The explainer playground graph with beacon 4: full fates.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+      },
+      "queries": [
+        {
+          "beacon": 4,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5],
+            "attracted_edges": [[0, 3], [1, 4], [4, 5], [3, 4], [3, 8], [2, 4]],
+            "vertex_fates": [
+              {"kind": "attracted", "path": [0, 3, 4]},
+              {"kind": "attracted", "path": [1, 4]},
+              {"kind": "attracted", "path": [2, 4]},
+              {"kind": "attracted", "path": [3, 4]},
+              {"kind": "attracted", "path": [4]},
+              {"kind": "attracted", "path": [5, 4]},
+              {"kind": "dead_point", "edge": [6, 5], "t": "11/20", "point": ["42/5", "34/5"], "path": [6]},
+              {"kind": "dead_point", "edge": [7, 5], "t": "7/10", "point": ["57/5", "31/5"], "path": [7]},
+              {"kind": "dead_point", "edge": [6, 5], "t": "11/20", "point": ["42/5", "34/5"], "path": [8, 6]}
+            ],
+            "edge_fates": [
+              {
+                "reaches": "interior",
+                "t": "7/26",
+                "fate": {"kind": "dead_point", "edge": [1, 2], "t": "7/26", "point": ["165/26", "19/26"], "path": []}
+              },
+              {"reaches": "v", "t": "34/29", "fate": {"kind": "attracted", "path": [3, 4]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [4]}},
+              {
+                "reaches": "interior",
+                "t": "14/29",
+                "fate": {"kind": "dead_point", "edge": [2, 5], "t": "14/29", "point": ["318/29", "70/29"], "path": []}
+              },
+              {"reaches": "u", "t": "0", "fate": {"kind": "attracted", "path": [4]}},
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [4]}},
+              {
+                "reaches": "interior",
+                "t": "1/2",
+                "fate": {"kind": "dead_point", "edge": [6, 7], "t": "1/2", "point": ["7", "9"], "path": []}
+              },
+              {
+                "reaches": "interior",
+                "t": "3/10",
+                "fate": {"kind": "dead_point", "edge": [5, 7], "t": "3/10", "point": ["57/5", "31/5"], "path": []}
+              },
+              {"reaches": "u", "t": "-15/29", "fate": {"kind": "attracted", "path": [3, 4]}},
+              {
+                "reaches": "v",
+                "t": "2",
+                "fate": {"kind": "dead_point", "edge": [6, 5], "t": "11/20", "point": ["42/5", "34/5"], "path": [6]}
+              },
+              {"reaches": "v", "t": "1", "fate": {"kind": "attracted", "path": [4]}},
+              {
+                "reaches": "interior",
+                "t": "11/20",
+                "fate": {"kind": "dead_point", "edge": [6, 5], "t": "11/20", "point": ["42/5", "34/5"], "path": []}
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "playground-sets",
+      "description": "The explainer playground graph: attracted sets for every beacon.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+      },
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {"attracted_vertices": [0, 3, 8], "attracted_edges": [[0, 3], [3, 4], [3, 8]]}
+        },
+        {
+          "beacon": 1,
+          "expected": {"attracted_vertices": [1, 2, 4, 5], "attracted_edges": [[1, 2], [1, 4], [2, 5], [4, 5], [5, 7]]}
+        },
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [1, 2, 3, 4, 5, 6, 7, 8],
+            "attracted_edges": [[1, 2], [2, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+          }
+        },
+        {
+          "beacon": 3,
+          "expected": {"attracted_vertices": [0, 3, 4, 5, 8], "attracted_edges": [[0, 3], [4, 5], [3, 4], [3, 8], [2, 4]]}
+        },
+        {
+          "beacon": 4,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5],
+            "attracted_edges": [[0, 3], [1, 4], [4, 5], [3, 4], [3, 8], [2, 4]]
+          }
+        },
+        {
+          "beacon": 5,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+            "attracted_edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [6, 5]]
+          }
+        },
+        {
+          "beacon": 6,
+          "expected": {"attracted_vertices": [5, 6, 7, 8], "attracted_edges": [[2, 5], [6, 7], [5, 7], [8, 6], [6, 5]]}
+        },
+        {
+          "beacon": 7,
+          "expected": {"attracted_vertices": [2, 5, 6, 7, 8], "attracted_edges": [[2, 5], [6, 7], [5, 7], [8, 6]]}
+        },
+        {
+          "beacon": 8,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+            "attracted_edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+          }
+        }
+      ]
+    }
+  ]
+}
