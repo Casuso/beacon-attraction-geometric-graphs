@@ -1,0 +1,103 @@
+# Plan
+
+Library for **beacon attraction in geometric graphs**, based on the author's MSc thesis.
+Published on GitHub. C# is the first implementation; a pure Python implementation follows;
+Rust is a possible later addition.
+
+The model is specified in [`docs/MODEL.md`](docs/MODEL.md). Open questions are in
+[`TODO.md`](TODO.md).
+
+## Principles
+
+1. **Spec first.** Behavior is defined in `docs/MODEL.md` before it is coded.
+2. **Exact decisions.** No floating-point arithmetic in any predicate or decision.
+3. **Conformance suite.** Every behavior gets a language-neutral JSON case in
+   `conformance/`. Every implementation must pass all of them.
+4. **One implementation at a time.** Finish C# v1 before starting Python.
+5. **Discuss before coding.** Each phase starts with a design discussion.
+
+## Repository layout
+
+```
+beacon-attraction-geometric-graphs/
+├── README.md
+├── PLAN.md                    # this file
+├── TODO.md                    # open questions and pending decisions
+├── CLAUDE.md                  # conventions for working in this repo
+├── docs/
+│   ├── MODEL.md               # the specification
+│   └── explainer/             # interactive explainer of the predicates (HTML)
+├── conformance/               # language-neutral JSON test cases
+│   ├── predicates/
+│   ├── attraction/
+│   └── kernels/
+├── dotnet/                    # C# implementation (first)
+│   ├── BeaconAttraction.sln
+│   ├── src/BeaconAttraction/
+│   ├── tests/BeaconAttraction.Tests/
+│   └── benchmarks/BeaconAttraction.Benchmarks/
+├── python/                    # pure Python implementation (later)
+├── rust/                      # optional, later
+├── .github/workflows/         # one CI workflow per language
+└── beacon-attraction-geometric-graphs.code-workspace
+```
+
+## Phases
+
+### Phase 0: Foundations (no code)
+- [x] Agree on the attraction model, rules R1–R9 and predicates P1–P3.
+- [x] Agree on the numeric representation (fixed decimals, `Int128` + `BigInteger`).
+- [x] Choose languages and order: C# first, pure Python later.
+- [x] Write `docs/MODEL.md`.
+- [ ] Decide the edge cases in `TODO.md` that v1 must handle (at least: what to do on
+      collinear input).
+- [ ] Define the conformance JSON format and write the first cases: the worked examples
+      from the explainer, and small hand-checked graphs.
+- [x] Repository name: `beacon-attraction-geometric-graphs`.
+- [ ] Choose the package names (NuGet, PyPI) and a license.
+
+### Phase 1: C# design (discussion)
+- [ ] Public API sketch: creating graphs (fixed precision `k`), adding vertices and edges,
+      validation errors.
+- [ ] Mutable builder vs. immutable graph.
+- [ ] Result types: fates, attracted sets, dead points (exact and approximate), kernels.
+- [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
+      `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
+      reference mode.
+- [ ] Neighbor index interface (linear scan; 2D circular-sorted).
+- [ ] Tooling: .NET version (current LTS), test framework (xUnit), property testing
+      (CsCheck or FsCheck), BenchmarkDotNet.
+
+### Phase 2: C# implementation, v1
+- [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
+- [ ] Graph construction and validation (precision, limits, general position).
+- [ ] Fates and attracted sets `A_V(b)`, `A_E(b)`, `A(b)`; the forest `F_b`.
+- [ ] Kernels `K_V(G)` and `K(G)`, by linear scan.
+- [ ] 2D acceleration: circular sorting and the binary-search algorithms.
+- [ ] Kernel candidate elimination.
+- [ ] Conformance runner.
+- [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
+      P2 tangent vs. cosine form, linear scan vs. 2D index.
+- [ ] Benchmarks.
+
+### Phase 3: Publishing
+- [ ] README with examples, CI on GitHub Actions, NuGet package.
+- [ ] `CITATION.cff` (citable software referencing the thesis).
+- [ ] Publish the explainer as part of the documentation.
+
+### Phase 4: Coverage (later)
+- [ ] Coverage as set cover over precomputed `A(b)` sets.
+- [ ] Heuristics: greedy (`H(n)` approximation), the `⌊n/2⌋` spanning-tree 2-coloring
+      construction for the vertex variant.
+- [ ] Exact solving (ILP or SAT) for small graphs.
+- [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
+      reductions).
+
+### Phase 5: Python (later)
+- [ ] Pure Python implementation passing the conformance suite.
+
+### Later options
+- Floating-point filter in front of the exact predicates.
+- 3D neighbor index (convex hull, Dobkin–Kirkpatrick).
+- Rust implementation or Rust core for Python.
+- Visualization helpers.

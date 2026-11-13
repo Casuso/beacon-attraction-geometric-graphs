@@ -1,0 +1,249 @@
+# Beacon Attraction Model — Specification
+
+**Spec version:** 0.1 (draft)
+**Status:** agreed in design discussions; open edge cases are tracked in [`TODO.md`](../TODO.md).
+
+This document is the language-neutral reference for every implementation in this
+repository (C# first, Python later, possibly Rust). Each implementation states the spec
+version it implements and must pass the shared conformance suite in `conformance/`.
+When behavior changes, this document changes first.
+
+The model follows the author's MSc thesis, *Cobertura por Beacons en Gráficas
+Geométricas* (UNAM, 2017), restated with vector algebra instead of half-plane case
+analysis. Section 10 maps the two notations.
+
+---
+
+## 1. Scope
+
+The library answers, for a geometric graph:
+
+- **Attraction:** where does every vertex and every edge end up when a single beacon is
+  active? Which vertices and edges are attracted?
+- **Kernels:** which vertices attract the whole graph on their own?
+- *(Later)* **Coverage:** small sets of beacons that together attract the whole graph.
+
+Routing problems are out of scope.
+
+## 2. Domain
+
+**M1. Graph.** `G = (V, E)` is a simple, undirected graph: no loops, no parallel edges.
+Each vertex is a point in ℚᵈ. Each edge is the closed straight segment between its
+endpoints. The core is dimension-agnostic; the plane (`d = 2`) is the primary case.
+
+**M2. General position (base model).** Vertex positions are distinct, and no three
+vertices are collinear. Behavior on violations is pending (see `TODO.md`).
+
+**M3. Crossings.** Edges may cross. A crossing point is **not** a junction: an object on
+an edge passes straight through it.
+
+**M4. Disconnected graphs** are allowed. Attraction never leaves a connected component,
+so the kernel of a disconnected graph is empty.
+
+**M5. Beacon.** A beacon is a vertex `b ∈ V`. One beacon is active at a time.
+
+**M6. Object.** A memoryless, momentum-free point located either at a vertex or in the
+interior of an edge.
+
+## 3. Principle
+
+> An object moves, among the directions available to it, in the direction along which its
+> distance to the beacon decreases fastest. It moves only while that rate is strictly
+> positive. It has no memory and no momentum.
+
+For an object at `p` moving along a unit direction `r̂`, the distance to `b` changes at
+rate `−cos θ`, where `θ = ∠(r̂, b − p)`. Fastest descent is therefore smallest angle.
+
+## 4. Rules
+
+**Available directions.** At a vertex `u`: one direction toward each neighbor. At an
+interior point of edge `uv`: exactly two directions, toward `u` and toward `v`.
+
+| Rule | Statement |
+|---|---|
+| **R1** Greedy first, monotone second | At a vertex, the object commits to the steepest available direction, even if that edge leads to a dead point inside it while a less steep edge would have reached `b`. |
+| **R2** Tie means stuck | If two or more available directions are equally steepest, there is no greedy direction and the object does not move. |
+| **R3** Zero rate means stuck | If the steepest available direction has `θ ≥ 90°`, the object does not move. |
+| **R4** Edge interiors | An interior point moves toward the endpoint with `θ < 90°`. It stays put only at the foot of the perpendicular from `b`. |
+| **R5** Re-evaluation | On arriving at a vertex, the object applies the rules again from scratch. |
+| **R6** Stopping inside an edge | An object that leaves `u` along `uv` and stops at the foot of the perpendicular stays there (R4: both directions have `θ = 90°`). |
+| **R7** Absorption | An object at `b` stays there. An object starting at `b` is attracted. |
+| **R8** Neighborhood of `b` *(consequence)* | Every edge incident to `b`, and every neighbor of `b`, is attracted. |
+| **R9** Closed boundary *(consequence)* | If `∠uvb = 90°` exactly, the interior points of `uv` reach `v`. |
+
+**Termination.** The distance to `b` strictly decreases from vertex to vertex, so every
+trajectory is a finite simple path. Every object ends in exactly one of three places:
+at `b`, at a dead vertex, or at a dead point inside an edge.
+
+## 5. Predicates
+
+All decisions reduce to three exact predicates. For an object at `p`:
+
+- `g = b − p` is the direction toward the beacon;
+- `r = q − p` is the direction of a possible move toward `q`.
+
+Neither vector is normalized.
+
+### P1. Does moving along `r` decrease the distance?
+
+```
+r · g > 0
+```
+
+**Why.** Moving to `p + s·r` gives squared distance `D(s) = |g|² − 2s(r·g) + s²|r|²`, whose
+slope at `s = 0` is `−2(r·g)`. Geometrically, `r·g = |r||g|cos θ`, which is positive exactly
+when `θ < 90°`.
+
+### P2. Is `r₁` strictly steeper than `r₂`?
+
+P2 is defined only for candidates that pass P1 (`r₁·g > 0` and `r₂·g > 0`). Without that
+filter, squaring loses the sign and a direction pointing straight away from `b` would win.
+P2 is a strict weak order (transitive, with transitive ties), so a single linear scan that
+keeps the current best and a tie flag finds the greedy direction.
+
+**Meaning:** `∠(r₁, g) < ∠(r₂, g)`. Two exact forms implement it:
+
+| Form | Dimension | Test (`r₁` steeper ⇔ …) | Degree |
+|---|---|---|---|
+| Tangent | 2 only | `|r₁ × g|·(r₂·g) < |r₂ × g|·(r₁·g)`, with `r × g = rₓg_y − r_yg_x` | 4 |
+| Cosine | any | `(r₁·g)²·|r₂|² > (r₂·g)²·|r₁|²` | 6 |
+
+Equality in either form is an exact tie (R2). Implementations must use the tangent form in
+2D and the cosine form otherwise. Tests check that both forms agree on every 2D input.
+
+### P3. Where does an edge take you?
+
+For an edge from `u` to `v`, project `b` onto the line through them:
+
+```
+t = ((b − u)·(v − u)) / |v − u|²        foot of the perpendicular: f = u + t(v − u)
+```
+
+| `t` | Interior points of `uv` |
+|---|---|
+| `t ≤ 0` | reach `u` |
+| `0 < t < 1` | stop at the dead point `f` |
+| `t ≥ 1` | reach `v` |
+
+An object leaving vertex `u` along its greedy edge `uv` has `t > 0` (by P1). It reaches
+`v` if `t ≥ 1`, and otherwise stops at `f`. The comparisons use the integer numerator and
+denominator of `t`. `f` is reported as an exact rational point.
+
+P1 and P3 are the same parabola `D(s)`: P1 is its slope at the start, and `t` is the
+location of its minimum.
+
+## 6. Fates, attracted sets, kernels
+
+**Fate** of a vertex: `attracted` (with its path to `b`), `dead_vertex` (with reason `tie` or
+`no_descent`, and its path), or `dead_point` (with the edge, `t` and the exact point).
+
+**Fate** of an edge: by P3 applied to `b`, its interior either reaches an endpoint (and
+then shares that endpoint's fate) or stops at its own dead point.
+
+| Symbol | Definition |
+|---|---|
+| `A_V(b)` | vertices whose fate is `attracted` (including `b` itself) |
+| `A_E(b)` | edges whose interior points all reach `b` |
+| `A(b)` | `A_V(b) ∪ A_E(b)` |
+| `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
+| `T_b` | the tree of `F_b` containing `b` |
+| `K_V(G)` | `{b : A_V(b) = V}` |
+| `K(G)` | `{b : A(b) = V ∪ E}` |
+
+Thesis results that implementations rely on, and that property tests check:
+
+1. `F_b` is a forest, with at most one outgoing greedy edge per vertex.
+2. `A_V(b) = V(T_b)`.
+3. `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (by P3) and that endpoint is in `A_V(b)`.
+4. `b ∈ K(G)` ⇔ `b ∈ K_V(G)` and every edge reaches one of its endpoints under `b`.
+5. A vertex inside the band of any edge (`0 < t < 1`) is not in `K(G)`.
+
+## 7. Dimensions
+
+| Works in any dimension | Planar only |
+|---|---|
+| The model, P1, P3, P2 (cosine form) | P2 tangent form |
+| Fates, `F_b`, attracted sets, kernels by linear scan | Circular sorting of neighbors and binary-search algorithms |
+| Kernel candidate elimination (at most `2d` survivors per vertex) | |
+
+Acceleration structures sit behind a **neighbor index** abstraction (linear scan in any
+dimension; circular-sorted in 2D; a 3D convex-hull index is a future option). The exact
+interface is decided during class design.
+
+## 8. Numeric representation
+
+### 8.1 Precision and scaling
+
+- A graph is created with a fixed number of decimal places `k`
+  (suggested default and recommended maximum: 4).
+- Every input coordinate must have at most `k` decimals; otherwise it is rejected.
+- Coordinates are stored as integers: `X = value × 10ᵏ`. Scaling the whole picture by a
+  positive constant changes no predicate result.
+- Accepted input types (C#): `int`, `long`, `decimal`, and `double`. A `double` is first
+  converted to `decimal` (rounded to 15 significant digits), then checked against `k`.
+- Outputs are divided by `10ᵏ`. Dead points are exact rationals, with a decimal or
+  floating-point approximation for display.
+
+### 8.2 Integer type and limits (C#)
+
+- Stored type: `Int128`. Hard limit: `|X| ≤ 2¹²⁶ − 1` (≈ 8.5 × 10³⁷), so the difference of
+  any two coordinates fits. Input beyond the limit is rejected when the vertex is added.
+- Each predicate evaluation checks `b`, the bit length of the largest component of the
+  difference vectors it uses, and computes in `Int128` when safe, otherwise in
+  `BigInteger`. Stored values never change.
+
+| Predicate | Largest intermediate value | `Int128` safe when |
+|---|---|---|
+| P1, P3 | `d · 2²ᵇ` | `b ≤ 62` |
+| P2 tangent form (2D) | `2⁴ᵇ⁺²` | `b ≤ 31` |
+| P2 cosine form (`d ≤ 5`) | `d³ · 2⁶ᵇ` | `b ≤ 20` |
+
+In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs in `Int128`.
+
+- The `Int128` path runs in **checked** arithmetic: an overflow throws instead of wrapping.
+- A **reference mode** forces `BigInteger` everywhere. Property tests compare both modes.
+- Planned later optimization: a floating-point filter (double plus a proven error bound)
+  in front of the exact evaluation. Ties and right angles always reach the exact path.
+
+### 8.3 Python (later)
+
+Python integers are unbounded, so the Python implementation stores plain `int` values
+(`value × 10ᵏ`) and needs no size tiers, bounds or checked mode. `float` input is read as
+`Decimal(repr(x))`.
+
+## 9. Algorithms (reference complexities)
+
+`V = |V|`, `E = |E|`, `Δ` = maximum degree. Circular sorting costs `O(E log Δ)` once.
+
+| Problem | Linear scan (any `d`) | 2D with circular sorting |
+|---|---|---|
+| `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
+| `A(b)` | `O(E)` | `O(V(1 + log(E/V)) + |A_E(b)|)` |
+| `K_V(G)` | `O(VE)` | `O(V²(1 + log(E/V)))` |
+| `K(G)` | `O(VE)` | `O(V²(1 + log(E/V)))`, by counting reaching edges |
+| Candidate elimination for `K(G)` | `O(E)`, at most `2d` survivors per vertex | at most 4 per vertex |
+
+## 10. Correspondence with the thesis
+
+| Thesis | This spec |
+|---|---|
+| `b ∈ H^u_{uv}` | `t ≤ 0` (P3) |
+| `b ∈ B_{uv}` (band) | `0 < t < 1` |
+| `b ∈ H^v_{uv}` | `t ≥ 1` |
+| `∠uvb ≥ 90°` | `(b − v)·(u − v) ≤ 0` |
+| Greedy direction (strictly smallest angle) | P1 filter + P2 maximum, unique (R2) |
+| Monotone greedy displacement | R1 + P1 + P2 + P3 |
+| Punto muerto | dead vertex or dead point |
+| Edges reaching `u`: `v ∈ H^u_{ub}` | `(v − u)·(b − u) ≤ 0` |
+| `A_V`, `A_E`, `A`, `E_b`, `F_b`, `T_b`, `K_V`, `K` | same symbols (Section 6) |
+
+**Corrections to the thesis:**
+
+- The Chapter 4 conjecture (circular sorting in `O(E log(E/V))`) is false: a star graph is
+  a counterexample. The tight bound is `O(E log Δ) ⊆ O(E log V)`.
+- Binary-search bounds should read `O(V(1 + log(E/V)))`.
+
+## 11. Open questions
+
+Edge cases outside general position (collinearity, overlapping edges, crossings as
+junctions, degenerate graphs) are listed in [`TODO.md`](../TODO.md).

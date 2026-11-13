@@ -1,0 +1,23 @@
+# Local, never committed
+CLAUDE.local.md
+.DS_Store
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+BenchmarkDotNet.Artifacts/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+
+# Rust
+target/

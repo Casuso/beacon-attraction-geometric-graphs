@@ -1,0 +1,557 @@
+<title>Attraction Predicates</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column of worked examples; each example = figure + computation table side by side, stacking on phones. */
+:root {
+  --bg: #f6f8fa; --panel: #ffffff; --fg: #1b2430; --soft: #4d5a6a; --muted: #8a96a6; --grid: #e2e7ed; --rule: #d3dae3;
+  --beacon: #d98a00; --accent: #2563c9; --ok: #138a6b; --dead: #c8382f;
+  --zone-u: rgba(37,99,201,.10); --zone-band: rgba(200,56,47,.09); --zone-v: rgba(19,138,107,.11);
+  --f-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161d; --panel: #18202a; --fg: #e3e9f0; --soft: #aab6c4; --muted: #6f7c8c; --grid: #222c38; --rule: #2c3846;
+  --beacon: #f2a93b; --accent: #6b9cf0; --ok: #3cc49b; --dead: #f06a5f;
+  --zone-u: rgba(107,156,240,.14); --zone-band: rgba(240,106,95,.12); --zone-v: rgba(60,196,155,.13); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11161d; --panel: #18202a; --fg: #e3e9f0; --soft: #aab6c4; --muted: #6f7c8c; --grid: #222c38; --rule: #2c3846;
+  --beacon: #f2a93b; --accent: #6b9cf0; --ok: #3cc49b; --dead: #f06a5f;
+  --zone-u: rgba(107,156,240,.14); --zone-band: rgba(240,106,95,.12); --zone-v: rgba(60,196,155,.13); color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 2.1rem; letter-spacing: -.01em; }
+h2 { font-size: 1.45rem; margin-top: 8px; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--soft); font-size: 1.05rem; margin-top: 10px; }
+.eyebrow { font-family: var(--f-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+code, .m { font-family: var(--f-mono); font-size: .88em; }
+section { margin-top: 56px; display: grid; gap: 14px; }
+.ex { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; align-items: start; margin-top: 6px; }
+@media (max-width: 760px) { .ex { grid-template-columns: minmax(0, 1fr); } }
+.fig { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 8px; }
+.fig svg { width: 100%; height: auto; display: block; }
+.calc { display: grid; gap: 12px; min-width: 0; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .9rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 600; color: var(--soft); font-size: .78rem; letter-spacing: .03em; }
+td { font-family: var(--f-mono); font-size: .85rem; }
+td.note { font-family: var(--f-body); white-space: normal; }
+tr.win td { color: var(--accent); font-weight: 500; }
+.verdict { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; color: var(--fg); }
+.verdict.dead { border-color: var(--dead); }
+.verdict.ok { border-color: var(--ok); }
+.formula { font-family: var(--f-mono); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; overflow-x: auto; white-space: nowrap; font-size: .9rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .8rem; color: var(--soft); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.ok-t { color: var(--ok); } .dead-t { color: var(--dead); } .acc-t { color: var(--accent); } .bea-t { color: var(--beacon); }
+
+/* SVG */
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--rule); stroke-width: 1.2; }
+.edge { stroke: var(--soft); stroke-width: 2; }
+.edge.faint { stroke: var(--rule); stroke-width: 1.5; }
+.edge.away { stroke: var(--muted); stroke-dasharray: 5 4; }
+.edge.greedy { stroke: var(--accent); stroke-width: 3.5; }
+.edge.ok { stroke: var(--ok); stroke-width: 3; }
+.edge.tie { stroke: var(--dead); stroke-width: 2.5; }
+.gvec { stroke: var(--beacon); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.perp { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.head { stroke: none; }
+.head.acc { fill: var(--accent); } .head.bea { fill: var(--beacon); } .head.ok { fill: var(--ok); } .head.dead { fill: var(--dead); } .head.mut { fill: var(--muted); }
+.arrow.bea { stroke: var(--beacon); stroke-width: 1.8; stroke-dasharray: 5 4; }
+.arrow.acc { stroke: var(--accent); stroke-width: 2.4; } .arrow.ok { stroke: var(--ok); stroke-width: 2.4; } .arrow.dead { stroke: var(--dead); stroke-width: 2.4; } .arrow.mut { stroke: var(--muted); stroke-width: 2; }
+.pt { fill: var(--panel); stroke: var(--fg); stroke-width: 2; }
+.pt.ok { fill: var(--ok); stroke: var(--ok); }
+.pt.deadv { fill: var(--panel); stroke: var(--dead); stroke-width: 3; }
+.pt.lost { fill: var(--muted); stroke: var(--muted); }
+.bea { fill: var(--beacon); stroke: var(--panel); stroke-width: 2; }
+.bea-ring { fill: none; stroke: var(--beacon); stroke-width: 1.5; opacity: .5; }
+.xmark { stroke: var(--dead); stroke-width: 2.6; stroke-linecap: round; }
+.lbl { fill: var(--fg); font-family: var(--f-mono); font-size: 12px; }
+.lbl.s { fill: var(--soft); font-size: 11px; }
+.lbl.bea-l { fill: var(--beacon); font-weight: 600; }
+.lbl.vid { fill: var(--panel); font-size: 10px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.lbl.vid.dark { fill: var(--fg); }
+.edge.shadow { stroke-width: 6; stroke-linecap: round; opacity: .85; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+label { font-size: .88rem; color: var(--soft); }
+.zone-u { fill: var(--zone-u); } .zone-band { fill: var(--zone-band); } .zone-v { fill: var(--zone-v); }
+.sphere { fill: none; stroke: var(--soft); stroke-width: 1.4; }
+.sphere.back { stroke-dasharray: 4 4; stroke: var(--muted); }
+.hemi { fill: var(--zone-v); }
+.dir { fill: var(--fg); } .dir.flank { fill: var(--accent); } .dir.reach { fill: var(--ok); }
+
+/* Playground */
+.play { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .play { grid-template-columns: minmax(0, 1fr); } }
+.play svg { touch-action: none; user-select: none; }
+.play .vtx { cursor: grab; }
+.play .vtx:focus-visible circle { outline: none; stroke: var(--accent); stroke-width: 4; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; min-width: 0; }
+.stat b { display: block; font-family: var(--f-mono); font-size: 1rem; font-weight: 500; overflow-wrap: anywhere; }
+.stat small { color: var(--soft); font-size: .75rem; letter-spacing: .03em; }
+.warn { background: var(--zone-band); border-radius: 6px; padding: 8px 12px; font-size: .88rem; }
+button { font: inherit; font-size: .85rem; background: var(--panel); color: var(--fg); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 760px) { .dims { grid-template-columns: minmax(0, 1fr); } }
+.dims .fig p { font-size: .88rem; color: var(--soft); padding: 4px 6px 6px; }
+ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Beacon attraction in geometric graphs · model spec</div>
+    <h1>Three predicates, worked by hand</h1>
+    <p class="lede">Every decision the attraction model makes comes down to the sign of a dot product or a comparison of two integers. This page runs each predicate on small examples with real coordinates. All numbers below are computed by the same exact code that drives the playground.</p>
+  </header>
+
+  <section>
+    <div class="eyebrow">Notation</div>
+    <p>An object sits at point <span class="m">p</span>, the beacon is at <span class="m">b</span>. Let <span class="m">g = b − p</span> be the direction toward the beacon. A possible move toward point <span class="m">q</span> has direction <span class="m">r = q − p</span>. Neither vector is normalized.</p>
+    <div class="formula">P1 descends:&nbsp;&nbsp; r·g &gt; 0<br>P2 steeper:&nbsp;&nbsp;&nbsp; r₁ beats r₂ ⇔ (r₁·g)²·|r₂|² &gt; (r₂·g)²·|r₁|²&nbsp;&nbsp;&nbsp;(both with r·g &gt; 0)<br>P3 edge fate:&nbsp; t = (b − u)·(v − u) / |v − u|²&nbsp;&nbsp;&nbsp; t ≤ 0 → u,&nbsp; 0 &lt; t &lt; 1 → stops at u + t(v − u),&nbsp; t ≥ 1 → v</div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Foundation · why P1 works</div>
+    <h2>What the dot product measures</h2>
+    <p>Here are three ways to look at <span class="m">r·g</span>. They describe the same number: what it is, why its sign decides whether the distance drops, and how fast the distance changes.</p>
+
+    <h3>View 1 · The shadow</h3>
+    <div class="ex">
+      <div class="calc">
+        <p>Shine a light straight down onto the line through <span class="m">g</span>, so that <span class="m">r</span> casts a shadow on it. The arrow <span class="m">r</span>, its shadow and the dotted drop line form a right triangle, with <span class="m">r</span> as the hypotenuse. So the shadow's signed length is <span class="m">|r|·cos θ</span>, where <span class="m">θ</span> is the angle between <span class="m">r</span> and <span class="m">g</span>. The dot product is that shadow scaled by the length of <span class="m">g</span>:</p>
+        <div class="formula">r·g = |g| × (shadow of r on g) = |g|·|r|·cos θ</div>
+        <p>The shadow is positive when <span class="m">r</span> leans toward the beacon (<span class="m">θ &lt; 90°</span>), zero when <span class="m">r</span> is perpendicular to <span class="m">g</span>, and negative when <span class="m">r</span> leans away (<span class="m">θ &gt; 90°</span>). <span class="m">|g|</span> is positive, so <span class="m">r·g</span> always has the same sign as the shadow.</p>
+        <p>In coordinates, the same number is <span class="m">r·g = rₓ·gₓ + r_y·g_y</span>, with <span class="m">+ r_z·g_z</span> added in 3D. The two formulas agree because of the law of cosines, applied to the triangle with sides <span class="m">g</span>, <span class="m">r</span> and <span class="m">g − r</span>:</p>
+        <div class="formula">|g − r|² = |g|² + |r|² − 2·|g|·|r|·cos θ&nbsp;&nbsp;&nbsp;(law of cosines)<br>|g − r|² = |g|² + |r|² − 2·(rₓ·gₓ + r_y·g_y)&nbsp;&nbsp;&nbsp;(expanding the coordinates)</div>
+        <p>Comparing the two lines gives <span class="m">|g|·|r|·cos θ = rₓ·gₓ + r_y·g_y</span>. So the code only multiplies and adds integers, yet it gets the cosine information without computing an angle.</p>
+      </div>
+      <div class="calc">
+        <div class="fig"><svg id="exS" role="img" aria-label="Direction r from p, its shadow on g, and the circle of equal distance around b"></svg></div>
+        <label for="ang">Rotate r: <span id="angv" class="m"></span></label>
+        <input type="range" id="ang" min="0" max="359" value="20">
+        <div class="tbl"><table id="tS"></table></div>
+        <p style="color:var(--soft);font-size:.82rem">This figure uses floating-point values for display only. The library never computes θ or cos θ.</p>
+      </div>
+    </div>
+
+    <h3>View 2 · The circle</h3>
+    <p>The same figure shows why the sign of the shadow decides everything. All points at the same distance from <span class="m">b</span> as <span class="m">p</span> form a circle centered at <span class="m">b</span> and passing through <span class="m">p</span>. Points inside the circle are closer to the beacon, and points outside are farther. At <span class="m">p</span>, the circle's tangent line is perpendicular to <span class="m">g</span>, because a radius always meets its tangent at a right angle. A short step toward the beacon's side of the tangent (shaded) enters the circle, so the distance drops. A step toward the other side leaves the circle, so the distance grows. The beacon's side of the tangent is exactly where the shadow on <span class="m">g</span> is positive, which is where <span class="m">r·g &gt; 0</span>. A step along the tangent itself (<span class="m">r·g = 0</span>) touches the circle and then curves outside it, so it never gets closer.</p>
+
+    <h3>View 3 · The slope</h3>
+    <div class="ex">
+      <div class="calc">
+        <p>Move the object from <span class="m">p</span> along <span class="m">r</span>. Its position is <span class="m">p + s·r</span>, where <span class="m">s = 0</span> is the start and <span class="m">s = 1</span> is the neighbor. Use the squared distance to the beacon, which rises and falls exactly when the distance does and needs no square root:</p>
+        <div class="formula">D(s) = |b − (p + s·r)|² = |g − s·r|²<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= |g|² − 2s·(r·g) + s²·|r|²</div>
+        <p>At the start, the slope is <span class="m">D′(0) = −2·(r·g)</span>. So the sign of <span class="m">r·g</span> says everything about the first step:</p>
+        <ul>
+          <li><span class="m">r·g &gt; 0</span>: the slope is negative, so the distance <span class="ok-t">decreases</span>.</li>
+          <li><span class="m">r·g &lt; 0</span>: the slope is positive, so the distance <span class="dead-t">increases</span>.</li>
+          <li><span class="m">r·g = 0</span>: the slope is zero, the direction is perpendicular to <span class="m">g</span>, and there is no descent, so rule R3 says the object is stuck.</li>
+        </ul>
+        <p>In plain distance rather than squared distance, the rate is simpler still. The derivative of <span class="m">|g − s·r|</span> at <span class="m">s = 0</span> is <span class="m">−(r·g)/|g|</span>. Per unit of length traveled, that is <span class="m">−cos θ</span>. So each unit you walk along <span class="m">r</span> first brings you <span class="m">cos θ</span> units closer to <span class="m">b</span>. Walking straight at the beacon, <span class="m">cos θ = 1</span> and the whole step counts. At 60°, half of each step counts. At 90°, none of it does.</p>
+      </div>
+      <div class="calc">
+        <div class="fig"><svg id="ex0" role="img" aria-label="Squared distance D(s) along three directions from Example 1"></svg></div>
+        <div class="legend"><span style="--c:var(--accent)">toward v₄: r·g = 14</span><span style="--c:var(--ok)">toward v₁: r·g = 12</span><span style="--c:var(--dead)">toward v₃: r·g = −5</span></div>
+        <div class="tbl"><table id="t0"></table></div>
+      </div>
+    </div>
+    <p>These numbers use Example 1 below: <span class="m">p = (0,0)</span>, <span class="m">b = (4,3)</span>, so <span class="m">|g|² = 25</span>. Toward <span class="m">v₄</span>, <span class="m">D(s) = 25 − 28s + 8s²</span>, and <span class="m">D(1) = 5</span> is the squared distance from <span class="m">v₄ = (2,2)</span> to <span class="m">b</span>. Toward <span class="m">v₃</span>, the curve rises from the start.</p>
+    <p class="verdict"><b>P1 and P3 are the same calculation.</b> <span class="m">D(s)</span> is a parabola with its lowest point at <span class="m">s* = (r·g) / |r|²</span>, which is exactly the <span class="m">t</span> of P3. P1 checks the slope at the start, and P3 finds where the descent ends. If <span class="m">s* ≥ 1</span>, the distance keeps falling all the way to the neighbor (for <span class="m">v₄</span>, <span class="m">s* = 14/8 = 7/4</span>). If <span class="m">0 &lt; s* &lt; 1</span>, the object stops at <span class="m">s*</span>, as in Example 4, where <span class="m">D(s) = 10 − 8s + 16s²</span> bottoms out at <span class="m">s* = 1/4</span> with <span class="m">D = 9</span>.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Example 1 · P1 and P2</div>
+    <h2>Choosing the greedy edge at a vertex</h2>
+    <div class="ex">
+      <div class="fig"><svg id="ex1" role="img" aria-label="Vertex u at the origin with four neighbors and beacon b at (4,3)"></svg></div>
+      <div class="calc">
+        <p>The object is at <span class="m">u = (0,0)</span> and the beacon at <span class="m">b = (4,3)</span>, so <span class="m">g = (4,3)</span>. Vertex <span class="m">u</span> has four neighbors.</p>
+        <div class="tbl"><table id="t1"></table></div>
+        <p><span class="m">v₃</span> fails P1 (<span class="m">r·g = −5</span>), so moving there increases the distance. Among the rest, P2 compares by cross-multiplication:</p>
+        <div class="tbl"><table id="t1b"></table></div>
+        <p class="verdict">The greedy edge is <span class="m">uv₄</span>. Then P3 for that edge gives <span class="m">t = (4,3)·(2,2) / 8 = 14/8 = 7/4 ≥ 1</span>, so the object travels the full edge and arrives at <span class="m">v₄</span>.</p>
+        <p style="color:var(--soft);font-size:.88rem">For reference only, since the code never computes angles: <span class="m">∠(r, g)</span> is 8.1° for v₄, 36.9° for v₁ and 53.1° for v₂. P2 gives the same order without any trigonometry.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Example 2 · rule R2</div>
+    <h2>An exact tie means the object is stuck</h2>
+    <div class="ex">
+      <div class="fig"><svg id="ex2" role="img" aria-label="Vertex u with two neighbors mirrored across the direction to the beacon"></svg></div>
+      <div class="calc">
+        <p><span class="m">u = (0,0)</span>, <span class="m">b = (4,0)</span>, neighbors <span class="m">v = (3,1)</span> and <span class="m">w = (3,−1)</span>. No three vertices are collinear, so this is in general position.</p>
+        <div class="tbl"><table id="t2"></table></div>
+        <p>P2: <span class="m">(12)²·10 = 1440</span> and <span class="m">(12)²·10 = 1440</span>. Both sides are equal.</p>
+        <p class="verdict dead">Both moves descend, but neither is strictly steepest, so there is no greedy direction and <span class="m">u</span> is a dead vertex. With floating-point angles, both would be about 18.43° and rounding could pick either one. With integers, the tie is exact.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Example 3 · P3</div>
+    <h2>One number decides the fate of an edge</h2>
+    <div class="ex">
+      <div class="fig"><svg id="ex3" role="img" aria-label="Edge from u to v with three shaded regions and four beacon positions"></svg></div>
+      <div class="calc">
+        <p>Edge <span class="m">u = (0,0)</span>, <span class="m">v = (4,0)</span>, so <span class="m">|v − u|² = 16</span>. Here are four separate beacon positions, each projected onto the line through the edge. The shaded regions are the thesis's <span class="m">H<sup>u</sup></span>, band <span class="m">B<sub>uv</sub></span> and <span class="m">H<sup>v</sup></span>, and they correspond exactly to the three ranges of <span class="m">t</span>.</p>
+        <div class="tbl"><table id="t3"></table></div>
+        <p class="verdict ok">Beacon <span class="m">b₄</span> is the R9 boundary case: <span class="m">t = 1</span> exactly, so all interior points slide to <span class="m">v</span>. The closed half-plane is simply <span class="m">t ≥ 1</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Example 4 · P1, P2 and P3 together</div>
+    <h2>A vertex that leaves along an edge and stops halfway</h2>
+    <div class="ex">
+      <div class="fig"><svg id="ex4" role="img" aria-label="Vertex u leaves toward v and stops at the foot of the perpendicular from b"></svg></div>
+      <div class="calc">
+        <p><span class="m">u = (0,0)</span>, <span class="m">b = (1,3)</span>, neighbors <span class="m">v = (4,0)</span> and <span class="m">w = (−3,−1)</span>. Here <span class="m">b</span> is drawn as a point for clarity; in a full graph it would be a vertex.</p>
+        <div class="tbl"><table id="t4"></table></div>
+        <p>Only <span class="m">v</span> passes P1, so <span class="m">uv</span> is the greedy edge (rule R1: the object commits to it). P3 gives <span class="m">t = (1,3)·(4,0) / 16 = 4/16 = 1/4</span>, which is between 0 and 1.</p>
+        <p class="verdict dead">The object stops at the dead point <span class="m">f = u + ¼(v − u) = (1, 0)</span>. Its squared distance to <span class="m">b</span> drops from 10 to 9, and nothing on the edge is closer. Coordinates stay rational, so the dead point is exact.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Playground</div>
+    <h2>The whole model on a small graph</h2>
+    <p>Click a vertex to make it the beacon. Drag a vertex to move it; positions snap to the integer grid, so everything stays exact. Arrows show each vertex's first move: green arrows lead to the beacon, red arrows end at a dead point inside an edge. A red ring marks a dead vertex. A red cross marks where objects stop inside an edge.</p>
+    <div class="play">
+      <div class="fig"><svg id="pg" role="application" aria-label="Interactive geometric graph"></svg></div>
+      <div class="calc">
+        <div class="legend">
+          <span style="--c:var(--beacon)">beacon</span><span style="--c:var(--ok)">attracted</span><span style="--c:var(--muted)">not attracted</span><span style="--c:var(--dead)">dead vertex / point</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><small>A_V(b)</small><b id="sAV"></b></div>
+          <div class="stat"><small>A_E(b)</small><b id="sAE"></b></div>
+          <div class="stat"><small>Kernel K_V(G)</small><b id="sKV"></b></div>
+          <div class="stat"><small>Kernel K(G)</small><b id="sK"></b></div>
+        </div>
+        <div id="warn" class="warn" hidden></div>
+        <div class="tbl"><table id="tpg"></table></div>
+        <div><button id="reset" type="button">Reset graph</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Dimensions</div>
+    <h2>Why circular sorting is a planar trick</h2>
+    <p>Predicates P1 to P3 use only dot products, so they work unchanged in any dimension. The thesis's faster algorithms rely on something else: the directions leaving a vertex can be put in circular order. That order exists only in the plane.</p>
+    <div class="dims">
+      <div class="fig"><svg id="d2" role="img" aria-label="Directions around a vertex in 2D on a circle"></svg>
+        <p><b>2D.</b> Neighbor directions lie on a circle, which has a cyclic order. Direction <span class="m">g</span> falls into one gap between two neighbors (blue). The angle to <span class="m">g</span> grows steadily as you walk away from <span class="m">g</span> in either direction, so the steepest neighbor must be one of those two. One binary search finds them. The edges that reach <span class="m">u</span> satisfy <span class="m">r·g ≤ 0</span>, which is a half-circle (green), always one contiguous arc. Two binary searches find its ends.</p>
+      </div>
+      <div class="fig"><svg id="d3" role="img" aria-label="Directions around a vertex in 3D on a sphere"></svg>
+        <p><b>3D.</b> Directions lie on a sphere, and no ordering of points on a sphere keeps nearby points next to each other. Finding the steepest neighbor becomes a nearest-neighbor query on the sphere, which needs a spherical Voronoi diagram. Counting edges with <span class="m">r·g ≤ 0</span> becomes a hemisphere (half-space) range-counting query. With near-linear space, the best known structures for that take polynomial time per query, not logarithmic.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:10px">The same predicates in 3D</h3>
+    <div class="ex">
+      <div class="calc">
+        <p><span class="m">u = (0,0,0)</span>, <span class="m">b = (1,2,2)</span>, so <span class="m">g = (1,2,2)</span>. With four neighbors, the linear scan with P1 and P2 works exactly as in 2D.</p>
+        <div class="tbl"><table id="t5"></table></div>
+        <p class="verdict">Greedy edge: toward <span class="m">(1,1,0)</span>, with score 9/2 against 4. The angles (45.0° and 48.2°) are close, and exact integers still separate them without rounding.</p>
+      </div>
+      <div class="calc">
+        <h3>What carries over, and what doesn't</h3>
+        <ul>
+          <li><b>Carries over to any dimension:</b> the model, all three predicates, the forest <span class="m">F_b</span>, attracted sets and kernels by linear scan. That's <span class="m">O(E)</span> per beacon and <span class="m">O(VE)</span> for the kernels.</li>
+          <li><b>Planar only:</b> circular sorting and the binary-search algorithms, <span class="m">O(V(1 + log(E/V)))</span> per beacon.</li>
+          <li><b>Generalizes cleanly:</b> the kernel candidate elimination. In vector form, two surviving neighbors <span class="m">w, w′</span> of <span class="m">u</span> always satisfy <span class="m">(w − u)·(w′ − u) ≤ 0</span>. At most <span class="m">2d</span> vectors in <span class="m">ℝᵈ</span> can be pairwise non-acute, so the bound is 4 survivors in 2D (as in the thesis) and 6 in 3D.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="core.js"></script>
+<script>
+(() => {
+const NS = 'http://www.w3.org/2000/svg';
+const {dot, sub, frac, buildAdj, greedyStep, projT, attracted, kernels, collinearTriples} = BA;
+
+function Plot(svg, [x0, x1, y0, y1], s = 40, pad = 28) {
+  const W = (x1 - x0) * s + 2 * pad, H = (y1 - y0) * s + 2 * pad;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  const X = x => pad + (x - x0) * s, Y = y => H - pad - (y - y0) * s;
+  const el = (tag, a, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e; };
+  const api = {
+    X, Y, el, s,
+    grid() {
+      for (let x = Math.ceil(x0); x <= x1; x++) el('line', {x1: X(x), x2: X(x), y1: Y(y0), y2: Y(y1), class: x === 0 ? 'axis' : 'grid'});
+      for (let y = Math.ceil(y0); y <= y1; y++) el('line', {x1: X(x0), x2: X(x1), y1: Y(y), y2: Y(y), class: y === 0 ? 'axis' : 'grid'});
+    },
+    seg(a, b, cls, parent) { return el('line', {x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), class: cls}, parent); },
+    arrow(a, b, cls, parent, back = 0) {
+      const ax = X(a[0]), ay = Y(a[1]); let bx = X(b[0]), by = Y(b[1]);
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      bx -= ux * back; by -= uy * back;
+      const h = 10, w = 4.5;
+      el('line', {x1: ax, y1: ay, x2: bx - ux * h * 0.8, y2: by - uy * h * 0.8, class: 'arrow ' + cls}, parent);
+      el('polygon', {points: `${bx},${by} ${bx - ux * h - uy * w},${by - uy * h + ux * w} ${bx - ux * h + uy * w},${by - uy * h - ux * w}`, class: 'head ' + cls}, parent);
+    },
+    pt(p, cls = 'pt', r = 5, parent) { return el('circle', {cx: X(p[0]), cy: Y(p[1]), r, class: cls}, parent); },
+    beacon(p, parent) { el('circle', {cx: X(p[0]), cy: Y(p[1]), r: 11, class: 'bea-ring'}, parent); return el('circle', {cx: X(p[0]), cy: Y(p[1]), r: 7, class: 'bea'}, parent); },
+    x(p, parent) { const cx = X(p[0]), cy = Y(p[1]), d = 5; el('line', {x1: cx - d, y1: cy - d, x2: cx + d, y2: cy + d, class: 'xmark'}, parent); el('line', {x1: cx - d, y1: cy + d, x2: cx + d, y2: cy - d, class: 'xmark'}, parent); },
+    text(p, str, dx = 8, dy = -8, cls = 'lbl', parent) { const t = el('text', {x: X(p[0]) + dx, y: Y(p[1]) + dy, class: cls}, parent); t.textContent = str; return t; },
+    rect(xa, xb, cls) { el('rect', {x: X(Math.max(xa, x0)), y: Y(y1), width: X(Math.min(xb, x1)) - X(Math.max(xa, x0)), height: Y(y0) - Y(y1), class: cls}); },
+  };
+  return api;
+}
+const fmtV = v => `(${v.join(', ')})`;
+const row = (cells, cls = '') => `<tr class="${cls}">${cells.map(c => `<td${c && c.note ? ' class="note"' : ''}>${c && c.note ? c.note : c}</td>`).join('')}</tr>`;
+const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
+
+// View 1/2: shadow and circle
+{
+  const p = [0, 0], b = [4, 3], g = sub(b, p), G = Math.hypot(g[0], g[1]), gh = [g[0] / G, g[1] / G], Lr = 2.5;
+  const tn = [-gh[1], gh[0]], far = 30;
+  const svg = document.getElementById('exS'), inp = document.getElementById('ang');
+  const f3 = x => (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3);
+  function draw() {
+    const deg = +inp.value, a = deg * Math.PI / 180, r = [Lr * Math.cos(a), Lr * Math.sin(a)];
+    const P = Plot(svg, [-3, 6, -3, 5], 34);
+    const poly = [[tn[0] * far, tn[1] * far], [tn[0] * far + gh[0] * far, tn[1] * far + gh[1] * far], [-tn[0] * far + gh[0] * far, -tn[1] * far + gh[1] * far], [-tn[0] * far, -tn[1] * far]];
+    P.el('polygon', {points: poly.map(q => `${P.X(q[0])},${P.Y(q[1])}`).join(' '), class: 'zone-v'});
+    P.grid();
+    P.el('circle', {cx: P.X(b[0]), cy: P.Y(b[1]), r: G * P.s, class: 'sphere'});
+    P.seg([-tn[0] * far, -tn[1] * far], [tn[0] * far, tn[1] * far], 'perp');
+    P.seg([-gh[0] * far, -gh[1] * far], [gh[0] * far, gh[1] * far], 'edge faint');
+    P.arrow(p, b, 'bea', undefined, 9);
+    const d = r[0] * g[0] + r[1] * g[1], sh = d / G, foot = [gh[0] * sh, gh[1] * sh];
+    P.seg(r, foot, 'perp');
+    if (Math.abs(sh) > 1e-3) P.seg(p, foot, sh > 0 ? 'edge ok shadow' : 'edge tie shadow');
+    P.arrow(p, r, d > 1e-9 ? 'acc' : d < -1e-9 ? 'dead' : 'mut');
+    P.text([-1.7, 2.25], 'tangent: r·g = 0', 6, 0, 'lbl s');
+    P.text([1.8, 0.9], 'r·g > 0 side', 0, 0, 'lbl s');
+    P.text([-2.9, -2.6], 'r·g < 0 side', 0, 0, 'lbl s');
+    P.text([2.3, -2.2], 'circle: same distance as p', 0, 0, 'lbl s');
+    P.pt(p); P.text(p, 'p', -14, 16); P.beacon(b); P.text(b, 'b', 12, 4, 'lbl bea-l'); P.text(r, 'r', 8, -6);
+    const cos = d / (G * Lr), th = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+    document.getElementById('angv').textContent = `${deg}°`;
+    const verdict = d > 1e-9 ? '<span class="ok-t">enters the circle: distance drops</span>' : d < -1e-9 ? '<span class="dead-t">leaves the circle: distance grows</span>' : 'along the tangent: no descent';
+    document.getElementById('tS').innerHTML = head(['quantity', 'value']) +
+      row(['g = b − p', '(4, 3),  |g| = 5']) +
+      row(['r', `(${r[0].toFixed(2)}, ${r[1].toFixed(2)}),  |r| = 2.5`]) +
+      row(['θ = angle(r, g)', `${th.toFixed(1)}°`]) +
+      row(['cos θ', f3(cos)]) +
+      row(['shadow = |r|·cos θ', f3(sh)]) +
+      row(['|g|·|r|·cos θ', f3(G * Lr * cos)]) +
+      row(['rₓ·gₓ + r_y·g_y', `${r[0].toFixed(2)}·4 + ${r[1].toFixed(2)}·3 = ${f3(d)}`]) +
+      row(['a short step along r', {note: verdict}]);
+  }
+  inp.addEventListener('input', draw); draw();
+}
+// Example 0: D(s) curves
+{
+  const g = [4, 3], gg = dot(g, g);
+  const C = [['v₄', [2, 2], 'acc'], ['v₁', [3, 0], 'ok'], ['v₃', [-2, 1], 'dead']];
+  const D = (r, s) => gg - 2 * s * dot(r, g) + s * s * dot(r, r);
+  const svg = document.getElementById('ex0'), W = 340, H = 220, L = 40, R = 14, T = 12, B = 32;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const X = s => L + s * (W - L - R), Y = d => H - B - d / 45 * (H - T - B);
+  [0, 10, 20, 30, 40].forEach(d => { el('line', {x1: L, x2: W - R, y1: Y(d), y2: Y(d), class: d ? 'grid' : 'axis'}); const t = el('text', {x: L - 8, y: Y(d) + 4, class: 'lbl s', 'text-anchor': 'end'}); t.textContent = d; });
+  [0, 0.25, 0.5, 0.75, 1].forEach(s => { const t = el('text', {x: X(s), y: H - B + 16, class: 'lbl s', 'text-anchor': 'middle'}); t.textContent = s; });
+  const ax = el('text', {x: W - R, y: H - 4, class: 'lbl s', 'text-anchor': 'end'}); ax.textContent = 's →';
+  const ay = el('text', {x: L, y: T + 2, class: 'lbl s'}); ay.textContent = ' D(s)';
+  C.forEach(([n, q, c]) => {
+    let d = ''; for (let i = 0; i <= 40; i++) { const s = i / 40; d += `${i ? 'L' : 'M'} ${X(s)} ${Y(D(q, s))} `; }
+    el('path', {d, class: 'arrow ' + c, fill: 'none'});
+    el('circle', {cx: X(1), cy: Y(D(q, 1)), r: 4, class: 'head ' + c});
+  });
+  el('circle', {cx: X(0), cy: Y(gg), r: 4, class: 'pt'});
+  document.getElementById('t0').innerHTML = head(['direction', 'D(s)', 's = 0', 's = ½', 's = 1']) +
+    C.map(([n, q]) => { const rg = dot(q, g), rr = dot(q, q); return row([`toward ${n}`, `25 ${rg > 0 ? '−' : '+'} ${Math.abs(2 * rg)}s + ${rr}s²`, D(q, 0), D(q, 0.5), D(q, 1)]); }).join('');
+}
+// Example 1
+{
+  const u = [0, 0], b = [4, 3], N = [['v₁', [3, 0]], ['v₂', [0, 2]], ['v₃', [-2, 1]], ['v₄', [2, 2]]];
+  const P = Plot(document.getElementById('ex1'), [-3, 5, -1, 4], 44); P.grid();
+  N.forEach(([n, q]) => P.seg(u, q, n === 'v₄' ? 'edge greedy' : n === 'v₃' ? 'edge away' : 'edge'));
+  P.arrow(u, b, 'bea', undefined, 9);
+  N.forEach(([n, q]) => { P.pt(q); P.text(q, `${n} ${fmtV(q)}`, n === 'v₃' ? -22 : 8, n === 'v₁' ? 18 : -9, 'lbl s'); });
+  P.pt(u); P.text(u, 'u', -16, 16); P.beacon(b); P.text(b, 'b (4, 3)', -30, -16, 'lbl bea-l');
+  const g = sub(b, u);
+  let h = head(['neighbor', 'r', 'r·g', '|r|²', 'P1']);
+  N.forEach(([n, q]) => { const r = sub(q, u), d = dot(r, g); h += row([n, fmtV(r), d, dot(r, r), d > 0 ? 'descends' : '<span class="dead-t">moves away</span>'], n === 'v₄' ? 'win' : ''); });
+  document.getElementById('t1').innerHTML = h;
+  const cmp = (a, c) => { const ra = sub(a[1], u), rc = sub(c[1], u), L = dot(ra, g) ** 2 * dot(rc, rc), R = dot(rc, g) ** 2 * dot(ra, ra); return [ `${a[0]} vs ${c[0]}`, `${dot(ra, g)}²·${dot(rc, rc)} = ${L}`, `${dot(rc, g)}²·${dot(ra, ra)} = ${R}`, L > R ? `${a[0]} steeper` : `${c[0]} steeper`]; };
+  document.getElementById('t1b').innerHTML = head(['pair', 'left side', 'right side', 'result']) + row(cmp(N[3], N[0]), 'win') + row(cmp(N[3], N[1]), 'win') + row(cmp(N[0], N[1]));
+}
+// Example 2
+{
+  const u = [0, 0], b = [4, 0], v = [3, 1], w = [3, -1];
+  const P = Plot(document.getElementById('ex2'), [-1, 5, -2, 2], 48); P.grid();
+  P.seg(u, v, 'edge tie'); P.seg(u, w, 'edge tie'); P.arrow(u, b, 'bea', undefined, 9);
+  P.pt(v); P.text(v, 'v (3, 1)'); P.pt(w); P.text(w, 'w (3, −1)', 8, 16);
+  P.pt(u, 'pt deadv', 6); P.text(u, 'u', -16, -10); P.beacon(b); P.text(b, 'b', 12, 4, 'lbl bea-l');
+  const g = sub(b, u);
+  document.getElementById('t2').innerHTML = head(['neighbor', 'r', 'r·g', '|r|²', '(r·g)²·|other r|²']) +
+    [['v', v], ['w', w]].map(([n, q]) => { const r = sub(q, u); return row([n, fmtV(r), dot(r, g), dot(r, r), dot(r, g) ** 2 * 10]); }).join('');
+}
+// Example 3
+{
+  const u = [0, 0], v = [4, 0], B = [['b₁', [6, 2]], ['b₂', [1, 3]], ['b₃', [-2, 1]], ['b₄', [4, 3]]];
+  const P = Plot(document.getElementById('ex3'), [-3, 7, -1, 4], 40);
+  P.rect(-3, 0, 'zone-u'); P.rect(0, 4, 'zone-band'); P.rect(4, 7, 'zone-v'); P.grid();
+  P.text([-3, -1], 'Hᵘ: t ≤ 0', 6, -8, 'lbl s'); P.text([0, -1], 'band: 0 < t < 1', 6, -8, 'lbl s'); P.text([4, -1], 'Hᵛ: t ≥ 1', 6, -8, 'lbl s');
+  P.seg(u, v, 'edge greedy');
+  let h = head(['beacon', '(b−u)·(v−u)', 't', 'fate of interior points']);
+  B.forEach(([n, b]) => {
+    const t = projT(u, v, b), f = [Math.min(Math.max(t.val, -0.75), 1.75) * 4, 0];
+    P.seg(b, [t.val * 4, 0], 'perp'); P.beacon(b); P.text(b, n, 10, -8, 'lbl bea-l');
+    const fate = t.n <= 0 ? '<span class="acc-t">reach u</span>' : t.n >= t.d ? '<span class="ok-t">reach v</span>' : `<span class="dead-t">stop at (${t.val * 4}, 0)</span>`;
+    h += row([`${n} ${fmtV(b)}`, dot(sub(b, u), sub(v, u)), `${t.str}`, fate]);
+  });
+  const t2 = projT(u, v, [1, 3]); P.x([t2.val * 4, 0]);
+  P.pt(u); P.text(u, 'u', -14, 16); P.pt(v); P.text(v, 'v', 6, 16);
+  document.getElementById('t3').innerHTML = h;
+}
+// Example 4
+{
+  const u = [0, 0], v = [4, 0], w = [-3, -1], b = [1, 3];
+  const P = Plot(document.getElementById('ex4'), [-4, 5, -2, 4], 40); P.grid();
+  P.seg(u, v, 'edge'); P.seg(u, w, 'edge away'); P.seg(b, [1, 0], 'perp');
+  P.arrow(u, [1, 0], 'dead', undefined, 4);
+  P.pt(v); P.text(v, 'v (4, 0)', -10, 18); P.pt(w); P.text(w, 'w (−3, −1)', -20, 18);
+  P.pt(u); P.text(u, 'u', -16, -8); P.x([1, 0]); P.text([1, 0], 'f (1, 0)', 6, 18, 'lbl');
+  P.beacon(b); P.text(b, 'b (1, 3)', 12, 4, 'lbl bea-l');
+  const g = sub(b, u);
+  document.getElementById('t4').innerHTML = head(['neighbor', 'r', 'r·g', 'P1']) +
+    [['v', v], ['w', w]].map(([n, q]) => { const r = sub(q, u), d = dot(r, g); return row([n, fmtV(r), d, d > 0 ? 'descends' : '<span class="dead-t">moves away</span>'], n === 'v' ? 'win' : ''); }).join('');
+}
+// 3D table
+{
+  const g = [1, 2, 2], d3 = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+  const N = [[2, 0, 0], [0, 0, 3], [1, 1, 0], [-1, 0, 1]];
+  const sc = N.map(r => frac(d3(r, g) ** 2, d3(r, r))), best = sc.reduce((m, s, i) => s.val > sc[m].val ? i : m, 0);
+  document.getElementById('t5').innerHTML = head(['r', 'r·g', '|r|²', 'score (r·g)²/|r|²']) +
+    N.map((r, i) => row([fmtV(r), d3(r, g), d3(r, r), sc[i].str], i === best ? 'win' : '')).join('');
+}
+// Dimension diagrams
+{
+  const svg = document.getElementById('d2'), W = 300, H = 230, cx = 150, cy = 115, R = 80;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const ga = 35 * Math.PI / 180, P = a => [cx + R * Math.cos(a), cy - R * Math.sin(a)];
+  const a0 = ga + Math.PI / 2, a1 = ga + 3 * Math.PI / 2, [sx, sy] = P(a0), [ex, ey] = P(a1);
+  el('path', {d: `M ${cx} ${cy} L ${sx} ${sy} A ${R} ${R} 0 0 1 ${ex} ${ey} Z`, class: 'hemi'});
+  el('circle', {cx, cy, r: R, class: 'sphere'});
+  const dirs = [10, 62, 125, 160, 200, 250, 300, 335];
+  dirs.forEach(d => { const a = d * Math.PI / 180, [x, y] = P(a); const flank = d === 10 || d === 62; const reach = Math.cos(a - ga) <= 0;
+    el('line', {x1: cx, y1: cy, x2: x, y2: y, class: 'edge faint'}); el('circle', {cx: x, cy: y, r: 5, class: 'dir' + (flank ? ' flank' : reach ? ' reach' : '')}); });
+  const [gx, gy] = [cx + (R + 28) * Math.cos(ga), cy - (R + 28) * Math.sin(ga)];
+  el('line', {x1: cx, y1: cy, x2: gx, y2: gy, class: 'gvec'});
+  const t = el('text', {x: gx + 4, y: gy - 2, class: 'lbl bea-l'}); t.textContent = 'g';
+  el('circle', {cx, cy, r: 4, class: 'pt'}); const tu = el('text', {x: cx + 6, y: cy + 16, class: 'lbl'}); tu.textContent = 'u';
+}
+{
+  const svg = document.getElementById('d3'), W = 300, H = 230, cx = 150, cy = 115, R = 85;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  el('path', {d: `M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} A ${R} ${R * 0.32} 0 0 0 ${cx - R} ${cy} Z`, class: 'hemi'});
+  el('circle', {cx, cy, r: R, class: 'sphere'});
+  el('path', {d: `M ${cx - R} ${cy} A ${R} ${R * 0.32} 0 0 1 ${cx + R} ${cy}`, class: 'sphere back'});
+  el('path', {d: `M ${cx - R} ${cy} A ${R} ${R * 0.32} 0 0 0 ${cx + R} ${cy}`, class: 'sphere'});
+  [[-40, -40], [20, -60], [55, -20], [-62, -10], [-20, 30], [35, 42], [62, 18], [-50, 45], [5, -25], [-15, 60]]
+    .forEach(([x, y]) => el('circle', {cx: cx + x, cy: cy + y, r: 4.5, class: 'dir' + (y < -5 ? ' reach' : '')}));
+  el('line', {x1: cx, y1: cy, x2: cx, y2: cy + R + 20, class: 'gvec'});
+  const t = el('text', {x: cx + 6, y: cy + R + 18, class: 'lbl bea-l'}); t.textContent = 'g';
+  const t2 = el('text', {x: 10, y: 20, class: 'lbl s'}); t2.textContent = 'r·g ≤ 0: a hemisphere, not an arc';
+}
+
+// Playground
+const P0 = [[0,0],[5,1],[10,0],[2,5],[7,4],[12,5],[4,9],[10,9],[0,10]];
+const EG = [[1,2],[0,3],[1,4],[2,5],[4,5],[3,4],[6,7],[5,7],[3,8],[8,6],[2,4],[6,5]];
+let PTS = P0.map(p => p.slice()), BEACON = 4;
+const BOX = [-1, 13, -1, 11];
+const svgPg = document.getElementById('pg');
+const fmtP = p => `(${p.map(x => Number.isInteger(x) ? x : x.toFixed(2)).join(', ')})`;
+
+function renderPlay() {
+  const P = Plot(svgPg, BOX, 34, 18); P.grid();
+  const A = attracted(PTS, EG, BEACON), adj = buildAdj(PTS.length, EG);
+  const inAE = new Set(A.AE), inAV = new Set(A.AV);
+  EG.forEach((e, i) => P.seg(PTS[e[0]], PTS[e[1]], inAE.has(i) ? 'edge ok' : 'edge faint'));
+  // first move of each vertex
+  PTS.forEach((p, u) => {
+    if (u === BEACON) return;
+    const s = greedyStep(PTS, adj, u, BEACON);
+    if (s.best === null || s.tie) return;
+    const t = projT(p, PTS[s.best], PTS[BEACON]);
+    const end = t.n >= t.d ? PTS[s.best] : [p[0] + t.val * (PTS[s.best][0] - p[0]), p[1] + t.val * (PTS[s.best][1] - p[1])];
+    P.arrow(p, end, inAV.has(u) ? 'ok' : 'dead', undefined, t.n >= t.d ? 10 : 3);
+  });
+  A.ef.forEach(f => { if (f.kind === 'deadPoint' && f.via === null) P.x(f.point); });
+  A.vf.forEach(f => { if (f.kind === 'deadPoint') P.x(f.point); });
+  PTS.forEach((p, u) => {
+    const g = P.el('g', {class: 'vtx', tabindex: 0, 'data-v': u, role: 'button', 'aria-label': `vertex ${u}`});
+    if (u === BEACON) { P.beacon(p, g); }
+    else { const f = A.vf[u]; P.pt(p, f.kind === 'beacon' ? 'pt ok' : f.kind === 'deadVertex' ? 'pt deadv' : 'pt lost', 9, g); }
+    const f = A.vf[u], dark = u !== BEACON && f.kind === 'deadVertex';
+    P.text(p, String(u), 0, 0, 'lbl vid' + (dark ? ' dark' : ''), g);
+  });
+  const K = kernels(PTS, EG);
+  document.getElementById('sAV').textContent = `{${A.AV.join(', ')}}  ${A.AV.length}/${PTS.length}`;
+  document.getElementById('sAE').textContent = `${A.AE.length}/${EG.length} edges`;
+  document.getElementById('sKV').textContent = K.KV.length ? `{${K.KV.join(', ')}}` : '∅';
+  document.getElementById('sK').textContent = K.K.length ? `{${K.K.join(', ')}}` : '∅';
+  const col = collinearTriples(PTS), warn = document.getElementById('warn');
+  warn.hidden = !col.length;
+  if (col.length) warn.textContent = `Outside the model: vertices ${col.map(c => c.join('–')).join(', ')} are collinear. Results may not match a decision we haven't made yet (see TODO).`;
+  let h = head(['vertex', 'fate under beacon ' + BEACON]);
+  A.vf.forEach((f, u) => {
+    let d;
+    if (u === BEACON) d = '<span class="bea-t">is the beacon</span>';
+    else if (f.kind === 'beacon') d = `<span class="ok-t">attracted</span> via ${f.path.join(' → ')}${f.path[f.path.length - 1] === BEACON ? '' : ' → ' + BEACON}`;
+    else if (f.kind === 'deadVertex') d = `<span class="dead-t">stuck at ${f.at}</span> (${f.reason})${f.path.length > 1 ? ', path ' + f.path.join(' → ') : ''}`;
+    else d = `<span class="dead-t">stops on edge ${f.edge.join('–')}</span> at ${fmtP(f.point)}, t = ${f.t.str}${f.path.length > 1 ? ', path ' + f.path.join(' → ') : ''}`;
+    h += row([u, {note: d}]);
+  });
+  document.getElementById('tpg').innerHTML = h;
+}
+
+let drag = null;
+svgPg.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.vtx'); if (!g) return;
+  drag = {v: +g.dataset.v, x: e.clientX, y: e.clientY, moved: false};
+  svgPg.setPointerCapture(e.pointerId);
+});
+svgPg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
+  drag.moved = true;
+  const pt = svgPg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svgPg.getScreenCTM().inverse());
+  const s = 34, pad = 18, H = (BOX[3] - BOX[2]) * s + 2 * pad;
+  let x = Math.round(BOX[0] + (q.x - pad) / s), y = Math.round(BOX[2] + (H - pad - q.y) / s);
+  x = Math.max(0, Math.min(12, x)); y = Math.max(0, Math.min(10, y));
+  if (PTS.some((p, i) => i !== drag.v && p[0] === x && p[1] === y)) return;
+  if (PTS[drag.v][0] !== x || PTS[drag.v][1] !== y) { PTS[drag.v] = [x, y]; renderPlay(); }
+});
+svgPg.addEventListener('pointerup', () => { if (drag && !drag.moved) { BEACON = drag.v; renderPlay(); } drag = null; });
+svgPg.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('.vtx'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); BEACON = +g.dataset.v; renderPlay(); svgPg.querySelector(`.vtx[data-v="${BEACON}"]`)?.focus(); } });
+document.getElementById('reset').addEventListener('click', () => { PTS = P0.map(p => p.slice()); BEACON = 4; renderPlay(); });
+renderPlay();
+})();
+</script>
