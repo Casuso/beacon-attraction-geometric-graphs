@@ -1,6 +1,6 @@
 {
   "spec_version": "0.1",
-  "description": "P3: projection parameter t of b on the edge from u to v, and where the edge's interior goes.",
+  "description": "P3: projection parameter t of b on the edge from u to v, and the region it falls in.",
   "cases": [
     {
       "name": "beyond-v",

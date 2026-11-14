@@ -61,8 +61,8 @@ beacon-attraction-geometric-graphs/
       validation errors.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
-- [ ] Result types: fates, attracted sets, dead points (decided: `decimal` coordinates,
-      exact value internal, no `t`), kernels.
+- [ ] Result types: vertex fates, attracted sets, dead points (decided: `decimal`
+      coordinates, exact value internal, no `t`), kernel.
 - [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
       `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
       reference mode.
@@ -73,10 +73,9 @@ beacon-attraction-geometric-graphs/
 ### Phase 2: C# implementation, v1
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
 - [ ] Graph construction and validation (precision, limits, general position).
-- [ ] Fates and attracted sets `A_V(b)`, `A_E(b)`, `A(b)`; the forest `F_b`.
-- [ ] Kernels `K_V(G)` and `K(G)`, by linear scan.
+- [ ] Vertex fates and attracted sets `A_V(b)`; the forest `F_b`.
+- [ ] Vertex kernel `K_V(G)`, by linear scan.
 - [ ] 2D acceleration: circular sorting and the binary-search algorithms.
-- [ ] Kernel candidate elimination.
 - [ ] Conformance runner.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index.
@@ -88,7 +87,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Publish the explainer as part of the documentation.
 
 ### Phase 4: Coverage (later)
-- [ ] Coverage as set cover over precomputed `A(b)` sets.
+- [ ] Coverage as set cover over precomputed `A_V(b)` sets.
 - [ ] Heuristics: greedy (`H(n)` approximation), the `⌊n/2⌋` spanning-tree 2-coloring
       construction for the vertex variant.
 - [ ] Exact solving (ILP or SAT) for small graphs.
@@ -99,6 +98,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Pure Python implementation passing the conformance suite.
 
 ### Later options
+- Edge attraction: `A_E(b)`, `A(b)`, `K(G)` and kernel candidate elimination (see `TODO.md`).
 - Floating-point filter in front of the exact predicates.
 - 3D neighbor index (convex hull, Dobkin–Kirkpatrick).
 - Rust implementation or Rust core for Python.

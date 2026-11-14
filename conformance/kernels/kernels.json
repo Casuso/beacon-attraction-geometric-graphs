@@ -1,10 +1,10 @@
 {
   "spec_version": "0.1",
-  "description": "Kernels K_V(G) and K(G) (MODEL.md §6).",
+  "description": "The vertex kernel K_V(G) (MODEL.md §6).",
   "cases": [
     {
       "name": "playground",
-      "description": "The explainer playground graph: K_V = {5, 8}, K = {8}.",
+      "description": "The explainer playground graph: K_V = {5, 8}.",
       "graph": {
         "decimals": 0,
         "vertices": [
@@ -20,19 +20,19 @@
         ],
         "edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
       },
-      "expected": {"vertex_kernel": [5, 8], "kernel": [8]}
+      "expected": {"vertex_kernel": [5, 8]}
     },
     {
       "name": "acute-triangle",
-      "description": "Acute triangle: every vertex is in K_V, none in K (thesis Ch. 5 argument).",
+      "description": "Acute triangle: every vertex is in K_V.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2], [2, 0]]},
-      "expected": {"vertex_kernel": [0, 1, 2], "kernel": []}
+      "expected": {"vertex_kernel": [0, 1, 2]}
     },
     {
       "name": "path-on-line",
       "description": "Collinear path: every vertex attracts everything.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": [[0, 1], [1, 2]]},
-      "expected": {"vertex_kernel": [0, 1, 2], "kernel": [0, 1, 2]}
+      "expected": {"vertex_kernel": [0, 1, 2]}
     },
     {
       "name": "tie-at-vertex",
@@ -42,29 +42,29 @@
         "vertices": [["0", "0"], ["4", "0"], ["3", "1"], ["3", "-1"]],
         "edges": [[0, 2], [0, 3], [2, 1], [3, 1]]
       },
-      "expected": {"vertex_kernel": [2, 3], "kernel": []}
+      "expected": {"vertex_kernel": [2, 3]}
     },
     {
       "name": "empty",
-      "description": "The empty graph has empty kernels.",
+      "description": "The empty graph has an empty kernel.",
       "graph": {"decimals": 0, "vertices": [], "edges": []},
-      "expected": {"vertex_kernel": [], "kernel": []}
+      "expected": {"vertex_kernel": []}
     },
     {
       "name": "single-vertex",
       "description": "A single vertex is its own kernel.",
       "graph": {"decimals": 0, "vertices": [["3", "3"]], "edges": []},
-      "expected": {"vertex_kernel": [0], "kernel": [0]}
+      "expected": {"vertex_kernel": [0]}
     },
     {
       "name": "disconnected",
-      "description": "A disconnected graph has empty kernels.",
+      "description": "A disconnected graph has an empty kernel.",
       "graph": {
         "decimals": 0,
         "vertices": [["0", "0"], ["2", "1"], ["10", "0"], ["12", "1"]],
         "edges": [[0, 1], [2, 3]]
       },
-      "expected": {"vertex_kernel": [], "kernel": []}
+      "expected": {"vertex_kernel": []}
     },
     {
       "name": "grid-3x3",
@@ -84,7 +84,7 @@
         ],
         "edges": [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [1, 4], [2, 5], [3, 6], [4, 7], [5, 8]]
       },
-      "expected": {"vertex_kernel": [], "kernel": []}
+      "expected": {"vertex_kernel": []}
     }
   ]
 }

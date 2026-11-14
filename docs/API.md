@@ -12,7 +12,29 @@ Items marked **open** are still being discussed.
 - **Frozen copy.** `Freeze()` returns an immutable, optimized copy of the graph. It
   builds the structures that need the whole graph (for example the 2D circular order
   of neighbors). Results computed from a frozen copy never go stale.
-- Dimension and fixed precision `k` are given when the graph is created.
+- Dimension and fixed precision `k` are given when the graph is created. A vertex with
+  the wrong number of coordinates is rejected.
+
+## Coordinate input
+
+Accepted types: `decimal`, `int`, `long`, `float` and `double`. (`Int128` input is not
+accepted for now; `long` covers ±9.2×10¹⁸. It can be added later without breaking changes.)
+
+- `float` and `double` are converted through `decimal` first (`double`: 15 significant
+  digits, `float`: 7), so `0.1f` and `0.1` both become exactly `0.1` (MODEL.md §8.1).
+- Every coordinate must fit the graph's precision `k`, and its scaled value
+  (`value × 10^k`) must satisfy `|scaled| ≤ 2^126 − 1` (MODEL.md §8.2). Only an extreme
+  `decimal` or `double` can exceed it.
+
+## Errors
+
+Every operation (add vertex, move vertex, add edge, remove edge) is checked individually
+when it is called and throws immediately. A rejected operation leaves the graph
+unchanged, so invalid data never enters it.
+
+Validation can be turned off when the graph is created (MODEL.md §2, E4). Nothing is
+checked then, and results on an invalid graph are unspecified. There is no separate
+"validate everything later" step.
 
 ## Operations
 
@@ -43,9 +65,5 @@ Items marked **open** are still being discussed.
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
 - The exact point (integer numerators over a common denominator) is kept internal, for
   the tests and the conformance runner.
-- **Edge direction in results.**
-  - A vertex stuck on an edge reports the edge in its direction of travel: `(u, v)` when
-    it left `u` toward `v`.
-  - An edge that stops at its own dead point has no direction of travel, so it is
-    reported in the order the caller named it: `EdgeFate(0, 1)` gives `(0, 1)`.
-  - An edge that reaches an endpoint reports that vertex (`reaches w`).
+- **Edge direction in results.** A vertex stuck on an edge reports the edge in its
+  direction of travel: `(u, v)` when it left `u` toward `v`.

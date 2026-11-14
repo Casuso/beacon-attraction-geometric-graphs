@@ -102,7 +102,7 @@ for name, desc, u, v, b in [
     t, region = p3(u, v, b)
     p3_cases.append({"name": name, "description": desc, "u": V(u)[0], "v": V(v)[0], "b": V(b)[0],
                      "expected": {"t": rat(t), "region": region}})
-write("predicates/p3.json", "P3: projection parameter t of b on the edge from u to v, and where the edge's interior goes.", p3_cases)
+write("predicates/p3.json", "P3: projection parameter t of b on the edge from u to v, and the region it falls in.", p3_cases)
 
 # ---------------- validation ----------------
 def gspec(decimals, verts, edges):
@@ -145,11 +145,11 @@ def att(name, desc, spec, beacons, full=True):
                       "queries": [{"beacon": b, "expected": G.attraction(b, full)} for b in beacons]})
 
 
-att("tie-at-vertex", "Explainer example 2 as a graph: vertex 0 is stuck by an exact tie, yet both its edges are attracted.",
+att("tie-at-vertex", "Explainer example 2 as a graph: vertex 0 is stuck by an exact tie.",
     gspec(0, [(0, 0), (4, 0), (3, 1), (3, -1)], [(0, 2), (0, 3), (2, 1), (3, 1)]), [1])
 att("rotated-tie-decimals", "The decimal tie: u = (0,0), b = (0.3,0.4), neighbors (0.7,0.1) and (-0.1,0.7). Exact arithmetic finds the tie.",
     gspec(1, [("0", "0"), ("0.3", "0.4"), ("0.7", "0.1"), ("-0.1", "0.7")], [(0, 2), (0, 3), (2, 1), (3, 1)]), [1])
-att("right-angle-decimals", "The decimal right angle: ∠uvb = 90° exactly, so edge u–v reaches v (R9); floating point says otherwise.",
+att("right-angle-decimals", "The decimal right angle: vertex 0 moves along 0–1 with ∠(0,1,2) = 90° exactly, so it reaches 1 (R9) and is attracted; floating point says otherwise.",
     gspec(1, [("0", "0"), ("0.1", "0.2"), ("0.3", "0.1")], [(0, 1), (1, 2)]), [2])
 att("greedy-edge-ex1", "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
     gspec(0, [(0, 0), (4, 3), (3, 0), (0, 2), (-2, 1), (2, 2)], [(0, 2), (0, 3), (0, 4), (0, 5), (5, 1)]), [1])
@@ -164,7 +164,7 @@ att("crossing-pass-through", "Vertex 2 slides along 2–3 and stops exactly at t
 att("disconnected", "Two components: nothing crosses from one to the other.",
     gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)]), [0])
 att("single-vertex", "A single vertex attracts itself.", gspec(0, [(3, 3)], []), [0])
-att("acute-triangle", "Acute triangle: each vertex attracts all vertices, but not the opposite edge (dead point inside it).",
+att("acute-triangle", "Acute triangle: each vertex attracts all vertices.",
     gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)]), [0, 1, 2])
 att("3d-path", "3D: a small graph in space.",
     gspec(0, [(0, 0, 0), (2, 0, 0), (2, 2, 0), (2, 2, 2), (0, 2, 1)], [(0, 1), (1, 2), (2, 3), (0, 4), (4, 3)]), [3, 0])
@@ -173,21 +173,21 @@ PG = [(0, 0), (5, 1), (10, 0), (2, 5), (7, 4), (12, 5), (4, 9), (10, 9), (0, 10)
 PGE = [(1, 2), (0, 3), (1, 4), (2, 5), (4, 5), (3, 4), (6, 7), (5, 7), (3, 8), (8, 6), (2, 4), (6, 5)]
 att("playground-full", "The explainer playground graph with beacon 4: full fates.", gspec(0, PG, PGE), [4])
 att("playground-sets", "The explainer playground graph: attracted sets for every beacon.", gspec(0, PG, PGE), list(range(9)), full=False)
-write("attraction/attraction.json", "Fates and attracted sets (MODEL.md §4–§6).", att_cases)
+write("attraction/attraction.json", "Vertex fates and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
 
 # ---------------- kernels ----------------
 ker_cases = []
 for name, desc, spec in [
-    ("playground", "The explainer playground graph: K_V = {5, 8}, K = {8}.", gspec(0, PG, PGE)),
-    ("acute-triangle", "Acute triangle: every vertex is in K_V, none in K (thesis Ch. 5 argument).", gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
+    ("playground", "The explainer playground graph: K_V = {5, 8}.", gspec(0, PG, PGE)),
+    ("acute-triangle", "Acute triangle: every vertex is in K_V.", gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
     ("path-on-line", "Collinear path: every vertex attracts everything.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)])),
     ("tie-at-vertex", "The tie graph: vertex 0 is stuck under beacon 1.", gspec(0, [(0, 0), (4, 0), (3, 1), (3, -1)], [(0, 2), (0, 3), (2, 1), (3, 1)])),
-    ("empty", "The empty graph has empty kernels.", gspec(0, [], [])),
+    ("empty", "The empty graph has an empty kernel.", gspec(0, [], [])),
     ("single-vertex", "A single vertex is its own kernel.", gspec(0, [(3, 3)], [])),
-    ("disconnected", "A disconnected graph has empty kernels.", gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)])),
+    ("disconnected", "A disconnected graph has an empty kernel.", gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)])),
     ("grid-3x3", "A 3×3 grid.", gspec(0, grid, grid_edges)),
 ]:
     G = Graph(spec)
     assert not G.violations(), name
-    ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernels()})
-write("kernels/kernels.json", "Kernels K_V(G) and K(G) (MODEL.md §6).", ker_cases)
+    ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
+write("kernels/kernels.json", "The vertex kernel K_V(G) (MODEL.md §6).", ker_cases)

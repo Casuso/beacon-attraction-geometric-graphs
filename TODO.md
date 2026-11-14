@@ -15,6 +15,19 @@ Possible variants for later:
 - [ ] Automatic edge splitting when a vertex lies inside an edge (instead of rejection).
 - [ ] Faster validation than `O(V·E)` (for example, a sweep in 2D).
 
+## Scope (deferred)
+- [ ] Edge attraction. The scope is vertex attraction only. If edges come back, restore
+      from the thesis and commit `00805ba`:
+      - `A_E(b)` (edges whose interior points all reach `b`), `A(b) = A_V(b) ∪ A_E(b)`,
+        `K(G) = {b : A(b) = V ∪ E}`;
+      - `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (P3) that is in `A_V(b)`;
+      - `b ∈ K(G)` ⇔ `b ∈ K_V(G)` and every edge reaches one of its endpoints;
+      - a vertex inside the band of any edge (`0 < n < m`) is not in `K(G)`, which gives
+        candidate elimination with at most `2d` survivors per vertex (4 in 2D);
+      - `K(G)` in `O(V²(1 + log(E/V)))` in 2D, by counting reaching edges;
+      - edge fates: "reaches `w`", or the edge's own dead point, reported in the order the
+        caller names the edge (points approach it from both sides).
+
 ## API (deferred)
 - [ ] Vertex removal. If added: ids stay stable and are never reused (tombstones);
       `Freeze()` packs vertices and translates ids. Removing a vertex with edges:

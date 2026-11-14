@@ -18,10 +18,14 @@ analysis. Section 10 maps the two notations.
 
 The library answers, for a geometric graph:
 
-- **Attraction:** where does every vertex and every edge end up when a single beacon is
-  active? Which vertices and edges are attracted?
-- **Kernels:** which vertices attract the whole graph on their own?
-- *(Later)* **Coverage:** small sets of beacons that together attract the whole graph.
+- **Attraction:** where does every vertex end up when a single beacon is active? Which
+  vertices are attracted?
+- **Kernel:** which vertices attract every vertex of the graph on their own?
+- *(Later)* **Coverage:** small sets of beacons that together attract every vertex.
+
+The scope is **vertex attraction** only. Attraction of edges (whether every interior point
+of an edge reaches the beacon), the sets `A_E(b)` and `A(b)`, and the kernel `K(G)` are out
+of scope for now; see `TODO.md`.
 
 Routing problems are out of scope.
 
@@ -57,9 +61,9 @@ and edge. Edges are never split automatically. Checking every vertex against eve
 costs `O(V·E)`. Validation can be disabled for trusted input; results on invalid input
 are then unspecified.
 
-**Degenerate graphs** need no special cases. The empty graph has empty kernels. A single
+**Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
 vertex `v` has `K_V = K = {v}`. Two or more vertices with no edges form a disconnected
-graph, so both kernels are empty (M4).
+graph, so its kernel is empty (M4).
 
 **M3. Crossings.** Edges may cross. A crossing point is **not** a junction: an object on
 an edge passes straight through it.
@@ -174,48 +178,35 @@ turns `t` into `1 − t`), while the dead point does not.
 P1 and P3 are the same parabola `D(s)`: P1 is its slope at the start, and `t` is the
 location of its minimum.
 
-## 6. Fates, attracted sets, kernels
+## 6. Fates, attracted sets, kernel
 
 **Fate** of a vertex: `attracted` (with its path to `b`), `dead_vertex` (with reason `tie` or
 `no_descent`, and its path), or `dead_point` (with the edge it stops on and the exact
 point). The edge of a vertex's dead point is reported **in the direction of travel**:
 `(u, v)` when the object leaves `u` toward `v`.
 
-**Fate** of an edge: by P3 applied to `b`, its interior either reaches one of its
-endpoints `w` (and then shares the fate of `w`) or stops at its own dead point. Interior
-points move toward that dead point from both sides, so there is no direction of travel:
-the edge is reported in the order the caller names it.
-
 Example: edge `{0, 1}` with `v0 = (0,0)`, `v1 = (4,1)`, beacon `b = (1,0)`. If each vertex's
 only move is along this edge, the fate of `v0` is a dead point on `(0, 1)` and the fate of
-`v1` a dead point on `(1, 0)`, both at `(16/17, 4/17)`. The edge itself also stops at
-`(16/17, 4/17)`.
+`v1` a dead point on `(1, 0)`, both at `(16/17, 4/17)`.
 
 | Symbol | Definition |
 |---|---|
 | `A_V(b)` | vertices whose fate is `attracted` (including `b` itself) |
-| `A_E(b)` | edges whose interior points all reach `b` |
-| `A(b)` | `A_V(b) ∪ A_E(b)` |
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
 | `K_V(G)` | `{b : A_V(b) = V}` |
-| `K(G)` | `{b : A(b) = V ∪ E}` |
 
 Thesis results that implementations rely on, and that property tests check:
 
 1. `F_b` is a forest, with at most one outgoing greedy edge per vertex.
 2. `A_V(b) = V(T_b)`.
-3. `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (by P3) and that endpoint is in `A_V(b)`.
-4. `b ∈ K(G)` ⇔ `b ∈ K_V(G)` and every edge reaches one of its endpoints under `b`.
-5. A vertex inside the band of any edge (`0 < t < 1`, i.e. `0 < n < m`) is not in `K(G)`.
 
 ## 7. Dimensions
 
 | Works in any dimension | Planar only |
 |---|---|
 | The model, P1, P3, P2 (cosine form) | P2 tangent form |
-| Fates, `F_b`, attracted sets, kernels by linear scan | Circular sorting of neighbors and binary-search algorithms |
-| Kernel candidate elimination (at most `2d` survivors per vertex) | |
+| Fates, `F_b`, attracted sets, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
 
 Acceleration structures sit behind a **neighbor index** abstraction (linear scan in any
 dimension; circular-sorted in 2D; a 3D convex-hull index is a future option). The exact
@@ -269,10 +260,7 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | Problem | Linear scan (any `d`) | 2D with circular sorting |
 |---|---|---|
 | `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
-| `A(b)` | `O(E)` | `O(V(1 + log(E/V)) + |A_E(b)|)` |
 | `K_V(G)` | `O(VE)` | `O(V²(1 + log(E/V)))` |
-| `K(G)` | `O(VE)` | `O(V²(1 + log(E/V)))`, by counting reaching edges |
-| Candidate elimination for `K(G)` | `O(E)`, at most `2d` survivors per vertex | at most 4 per vertex |
 
 ## 10. Correspondence with the thesis
 
@@ -286,7 +274,8 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | Monotone greedy displacement | R1 + P1 + P2 + P3 |
 | Punto muerto | dead vertex or dead point |
 | Edges reaching `u`: `v ∈ H^u_{ub}` | `(v − u)·(b − u) ≤ 0` |
-| `A_V`, `A_E`, `A`, `E_b`, `F_b`, `T_b`, `K_V`, `K` | same symbols (Section 6) |
+| `A_V`, `E_b`, `F_b`, `T_b`, `K_V` | same symbols (Section 6) |
+| `A_E`, `A`, `K` (edge attraction) | out of scope for now (Section 1) |
 
 **Corrections to the thesis:**
 

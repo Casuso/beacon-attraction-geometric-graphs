@@ -11,8 +11,8 @@ the expected values. The behavior being tested is specified in
 |---|---|
 | `predicates/` | P1, P2 and P3 on explicit vectors |
 | `validation/` | which graphs are valid, and which violations invalid graphs report |
-| `attraction/` | fates of vertices and edges, attracted sets `A_V(b)` and `A_E(b)` |
-| `kernels/` | the kernels `K_V(G)` and `K(G)` |
+| `attraction/` | vertex fates and attracted sets `A_V(b)` |
+| `kernels/` | the vertex kernel `K_V(G)` |
 
 ## File structure
 
@@ -56,7 +56,7 @@ Dead-point coordinates are exact rationals in the original units (not scaled by 
 
 - The dimension is the length of each coordinate list. All vertices have the same length.
 - `decimals` is the graph's fixed precision `k` (MODEL.md §8.1).
-- Edges are undirected. An edge fate reports the edge in the order it is listed.
+- Edges are undirected.
 
 ## Predicate cases
 
@@ -113,9 +113,7 @@ that implementation's own tests, not here.
       "beacon": 1,
       "expected": {
         "attracted_vertices": [1, 2, 3],
-        "attracted_edges": [[0, 2], [2, 1]],
-        "vertex_fates": [ ... one entry per vertex, in vertex order ... ],
-        "edge_fates":   [ ... one entry per edge, in edge order ... ]
+        "vertex_fates": [ ... one entry per vertex, in vertex order ... ]
       }
     }
   ]
@@ -123,7 +121,7 @@ that implementation's own tests, not here.
 ```
 
 **Every field under `expected` is optional.** Runners check exactly the fields present,
-so large graphs can list only the attracted sets. Sets are compared as sets.
+so large graphs can list only the attracted set. Sets are compared as sets.
 
 **Vertex fate** (MODEL.md §6). `path` lists the vertices visited, starting with the vertex
 itself.
@@ -134,21 +132,10 @@ itself.
 | `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`), `path` |
 | `dead_point` | `edge` (in the direction of travel: from the vertex it left), `point`, `path` (ends at the vertex it left) |
 
-**Edge fate.** P3 applied to the beacon decides where the interior points go. They
-either reach an endpoint and share its fate, or stop at the edge's own dead point:
-
-```json
-{"kind": "reaches", "vertex": 2, "fate": { ...the fate of vertex 2... }}
-{"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]}
-```
-
-Interior points approach an edge's dead point from both sides, so it has no direction
-of travel: `edge` is given as listed.
-
 ## Kernel cases
 
 ```json
-{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8], "kernel": [8]}}
+{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8]}}
 ```
 
 ## Generating the files
