@@ -65,5 +65,89 @@ checked then, and results on an invalid graph are unspecified. There is no separ
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
 - The exact point (integer numerators over a common denominator) is kept internal, for
   the tests and the conformance runner.
-- **Edge direction in results.** A vertex stuck on an edge reports the edge in its
-  direction of travel: `(u, v)` when it left `u` toward `v`.
+- **Edge direction in results.** In a path, a dead point's edge is in the direction of
+  travel: `(u, v)` when the object left `u` toward `v`. In a tree, a dead point has no
+  direction (both endpoints may slide into it), so its edge has the smaller id first.
+
+## Attraction
+
+Three methods, on both the mutable graph and the frozen copy. All three are computed
+eagerly and return self-contained results that never consult the graph again.
+
+| Method | Returns | Work |
+|---|---|---|
+| `graph.AttractionPath(b, v)` | `AttractionPath` | greedy steps from `v` only |
+| `graph.AttractedTree(b)` | `AttractionTree` | reverse search from `b`: the tree of `b` and its neighbors, at most `O(E)` |
+| `graph.AttractionForest(b)` | `AttractionForest` | one greedy step per vertex, `O(E)` |
+
+They share one internal greedy step, and their results agree:
+`AttractionForest(b).Trees[0]` has the same contents as `AttractedTree(b)`, and every
+vertex's place in a tree matches its `AttractionPath`. Property tests check both.
+
+Example (MODEL.md §6): beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`,
+`4 (2,4)`, `5 (−4,6)`, `6 (6,−4)`, `7 (8,−2)`; edges `{0,1} {1,2} {3,4} {5,3} {6,7}`.
+
+```
+ Tree A — Beacon 0       Tree B — DeadPoint (0,4) on {3,4}      Tree C — DeadVertex 6 (NoDescent)
+   0                       ✕ (0,4)                                6
+   └─ 1                    ├─ 3                                   └─ 7
+      └─ 2                 │  └─ 5
+                           └─ 4
+```
+
+### Ends
+
+```csharp
+abstract record AttractionEnd;
+record BeaconEnd(int Vertex) : AttractionEnd;
+record DeadVertexEnd(int Vertex, StuckReason Reason) : AttractionEnd;   // Tie | NoDescent
+record DeadPointEnd(Edge Edge, decimal[] Point) : AttractionEnd;
+```
+
+### Path
+
+```csharp
+AttractionPath p = graph.AttractionPath(beacon: 0, vertex: 5);
+p.Beacon       // 0
+p.Vertices     // [5, 3]
+p.End          // DeadPointEnd { Edge = (3, 4), Point = (0, 4) }: direction of travel
+p.IsAttracted  // false (End is the beacon)
+```
+
+`Vertices` is a list of vertex ids. It ends with the beacon, with the dead vertex, or with
+the vertex the object left.
+
+### Tree
+
+```csharp
+abstract class AttractionNode { IReadOnlyList<VertexNode> Children { get; } }  // ascending id
+sealed class VertexNode : AttractionNode
+{
+    int Vertex { get; }
+    AttractionNode? Parent { get; }        // null only for a vertex that is the root
+}
+sealed class DeadPointNode : AttractionNode { Edge Edge { get; } decimal[] Point { get; } }  // root only
+
+AttractionTree t = forest.Trees[1];        // tree B
+t.Beacon          // 0
+t.End             // DeadPointEnd { Edge = (3, 4), Point = (0, 4) }
+t.Root            // DeadPointNode; for beacon and dead-vertex trees, the VertexNode of that vertex
+t.Root.Children   // [VertexNode 3, VertexNode 4]
+t.Count           // 3 (vertices)
+t.Vertices        // 3, 4, 5: IEnumerable<int>, breadth-first from the root
+```
+
+Children are always vertices; only a root can be a dead point. There is no lookup from a
+vertex id to its node for now (traverse instead); it can be added later. Internally a
+tree can be stored as arrays, with nodes as small handles into them.
+
+### Forest
+
+```csharp
+AttractionForest f = graph.AttractionForest(beacon: 0);
+f.Beacon          // 0
+f.Trees           // [A, B, C]: the tree of the beacon first, then by smallest vertex id
+f.AttractedTree   // shorthand for Trees[0]
+```
+
+Every vertex is in exactly one tree.

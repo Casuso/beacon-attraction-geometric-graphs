@@ -11,7 +11,7 @@ the expected values. The behavior being tested is specified in
 |---|---|
 | `predicates/` | P1, P2 and P3 on explicit vectors |
 | `validation/` | which graphs are valid, and which violations invalid graphs report |
-| `attraction/` | vertex fates and attracted sets `A_V(b)` |
+| `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel `K_V(G)` |
 
 ## File structure
@@ -110,10 +110,11 @@ that implementation's own tests, not here.
   "graph": { ... },
   "queries": [
     {
-      "beacon": 1,
+      "beacon": 0,
       "expected": {
-        "attracted_vertices": [1, 2, 3],
-        "vertex_fates": [ ... one entry per vertex, in vertex order ... ]
+        "attracted_vertices": [0, 1, 2],
+        "paths": [ ... one entry per vertex, in vertex order ... ],
+        "trees": [ ... the attraction forest, the tree of the beacon first ... ]
       }
     }
   ]
@@ -121,16 +122,37 @@ that implementation's own tests, not here.
 ```
 
 **Every field under `expected` is optional.** Runners check exactly the fields present,
-so large graphs can list only the attracted set. Sets are compared as sets.
+so large graphs can list only the attracted set. `attracted_vertices` is compared as a
+set; `paths` and `trees` are compared exactly, in order.
 
-**Vertex fate** (MODEL.md §6). `path` lists the vertices visited, starting with the vertex
-itself.
+**End** (MODEL.md §6):
 
 | `kind` | Other fields |
 |---|---|
-| `attracted` | `path` (ends at the beacon) |
-| `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`), `path` |
-| `dead_point` | `edge` (in the direction of travel: from the vertex it left), `point`, `path` (ends at the vertex it left) |
+| `beacon` | `vertex` |
+| `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`) |
+| `dead_point` | `edge`, `point` |
+
+**Path.** `{"vertices": [...], "end": END}`. `vertices` starts with the vertex itself; it
+ends with the beacon, with the dead vertex, or with the vertex the object left. A
+`dead_point` edge is in the direction of travel.
+
+```json
+{"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}}
+```
+
+**Tree.** `{"end": END, "children": [NODE, ...]}`, where `children` are the children of
+the root and a node is `{"vertex": v, "children": [NODE, ...]}`. Children are in ascending
+vertex id. For `beacon` and `dead_vertex` the root is the end's vertex itself; for
+`dead_point` the root is the point, and its `edge` has the smaller vertex id first.
+
+```json
+{"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},
+ "children": [{"vertex": 3, "children": [{"vertex": 5, "children": []}]},
+              {"vertex": 4, "children": []}]}
+```
+
+Trees are ordered with the tree of the beacon first, then by their smallest vertex id.
 
 ## Kernel cases
 

@@ -1,6 +1,6 @@
 {
   "spec_version": "0.1",
-  "description": "Vertex fates and attracted sets A_V(b) (MODEL.md §4–§6).",
+  "description": "Paths, attraction forests and attracted sets A_V(b) (MODEL.md §4–§6).",
   "cases": [
     {
       "name": "tie-at-vertex",
@@ -15,11 +15,18 @@
           "beacon": 1,
           "expected": {
             "attracted_vertices": [1, 2, 3],
-            "vertex_fates": [
-              {"kind": "dead_vertex", "vertex": 0, "reason": "tie", "path": [0]},
-              {"kind": "attracted", "path": [1]},
-              {"kind": "attracted", "path": [2, 1]},
-              {"kind": "attracted", "path": [3, 1]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_vertex", "vertex": 0, "reason": "tie"}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [3, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 1},
+                "children": [{"vertex": 2, "children": []}, {"vertex": 3, "children": []}]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 0, "reason": "tie"}, "children": []}
             ]
           }
         }
@@ -38,11 +45,18 @@
           "beacon": 1,
           "expected": {
             "attracted_vertices": [1, 2, 3],
-            "vertex_fates": [
-              {"kind": "dead_vertex", "vertex": 0, "reason": "tie", "path": [0]},
-              {"kind": "attracted", "path": [1]},
-              {"kind": "attracted", "path": [2, 1]},
-              {"kind": "attracted", "path": [3, 1]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_vertex", "vertex": 0, "reason": "tie"}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [3, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 1},
+                "children": [{"vertex": 2, "children": []}, {"vertex": 3, "children": []}]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 0, "reason": "tie"}, "children": []}
             ]
           }
         }
@@ -57,10 +71,16 @@
           "beacon": 2,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 1, 2]},
-              {"kind": "attracted", "path": [1, 2]},
-              {"kind": "attracted", "path": [2]}
+            "paths": [
+              {"vertices": [0, 1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 2},
+                "children": [{"vertex": 1, "children": [{"vertex": 0, "children": []}]}]
+              }
             ]
           }
         }
@@ -79,13 +99,21 @@
           "beacon": 1,
           "expected": {
             "attracted_vertices": [0, 1, 4, 5],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 5, 1]},
-              {"kind": "attracted", "path": [1]},
-              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]},
-              {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent", "path": [3]},
-              {"kind": "attracted", "path": [4, 0, 5, 1]},
-              {"kind": "attracted", "path": [5, 1]}
+            "paths": [
+              {"vertices": [0, 5, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4, 0, 5, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [5, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 1},
+                "children": [{"vertex": 5, "children": [{"vertex": 0, "children": [{"vertex": 4, "children": []}]}]}]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "children": []},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "children": []}
             ]
           }
         }
@@ -104,11 +132,18 @@
           "beacon": 3,
           "expected": {
             "attracted_vertices": [1, 3],
-            "vertex_fates": [
-              {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"], "path": [0]},
-              {"kind": "attracted", "path": [1, 3]},
-              {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"], "path": [2, 0]},
-              {"kind": "attracted", "path": [3]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]}},
+              {"vertices": [1, 3], "end": {"kind": "beacon", "vertex": 3}},
+              {"vertices": [2, 0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]}},
+              {"vertices": [3], "end": {"kind": "beacon", "vertex": 3}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 3}, "children": [{"vertex": 1, "children": []}]},
+              {
+                "end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]},
+                "children": [{"vertex": 0, "children": [{"vertex": 2, "children": []}]}]
+              }
             ]
           }
         }
@@ -123,10 +158,58 @@
           "beacon": 2,
           "expected": {
             "attracted_vertices": [2],
-            "vertex_fates": [
-              {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"], "path": [0]},
-              {"kind": "dead_point", "edge": [1, 0], "point": ["16/17", "4/17"], "path": [1]},
-              {"kind": "attracted", "path": [2]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [1], "end": {"kind": "dead_point", "edge": [1, 0], "point": ["16/17", "4/17"]}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 2}, "children": []},
+              {
+                "end": {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]},
+                "children": [{"vertex": 0, "children": []}, {"vertex": 1, "children": []}]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "three-ends",
+      "description": "One tree per end (MODEL.md section 6): beacon 0 attracts 1 and 2; vertices 3 and 4 slide into the same dead point (0,4) and form one tree, with 5 behind 3; vertex 7 ends at dead vertex 6.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["2", "0"], ["4", "1"], ["-2", "4"], ["2", "4"], ["-4", "6"], ["6", "-4"], ["8", "-2"]],
+        "edges": [[0, 1], [1, 2], [3, 4], [5, 3], [6, 7]]
+      },
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}},
+              {"vertices": [4], "end": {"kind": "dead_point", "edge": [4, 3], "point": ["0", "4"]}},
+              {"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7, 6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 0},
+                "children": [{"vertex": 1, "children": [{"vertex": 2, "children": []}]}]
+              },
+              {
+                "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},
+                "children": [{"vertex": 3, "children": [{"vertex": 5, "children": []}]}, {"vertex": 4, "children": []}]
+              },
+              {
+                "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"},
+                "children": [{"vertex": 7, "children": []}]
+              }
             ]
           }
         }
@@ -141,10 +224,16 @@
           "beacon": 0,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0]},
-              {"kind": "attracted", "path": [1, 0]},
-              {"kind": "attracted", "path": [2, 1, 0]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 0},
+                "children": [{"vertex": 1, "children": [{"vertex": 2, "children": []}]}]
+              }
             ]
           }
         },
@@ -152,10 +241,16 @@
           "beacon": 2,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 1, 2]},
-              {"kind": "attracted", "path": [1, 2]},
-              {"kind": "attracted", "path": [2]}
+            "paths": [
+              {"vertices": [0, 1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 2},
+                "children": [{"vertex": 1, "children": [{"vertex": 0, "children": []}]}]
+              }
             ]
           }
         }
@@ -174,11 +269,21 @@
           "beacon": 1,
           "expected": {
             "attracted_vertices": [0, 1, 3],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 1]},
-              {"kind": "attracted", "path": [1]},
-              {"kind": "dead_point", "edge": [2, 3], "point": ["2", "2"], "path": [2]},
-              {"kind": "attracted", "path": [3, 1]}
+            "paths": [
+              {"vertices": [0, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2], "end": {"kind": "dead_point", "edge": [2, 3], "point": ["2", "2"]}},
+              {"vertices": [3, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 1},
+                "children": [{"vertex": 0, "children": []}, {"vertex": 3, "children": []}]
+              },
+              {
+                "end": {"kind": "dead_point", "edge": [2, 3], "point": ["2", "2"]},
+                "children": [{"vertex": 2, "children": []}]
+              }
             ]
           }
         }
@@ -197,11 +302,18 @@
           "beacon": 0,
           "expected": {
             "attracted_vertices": [0, 1],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0]},
-              {"kind": "attracted", "path": [1, 0]},
-              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [2]},
-              {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent", "path": [3, 2]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3, 2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 0}, "children": [{"vertex": 1, "children": []}]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"},
+                "children": [{"vertex": 3, "children": []}]
+              }
             ]
           }
         }
@@ -214,7 +326,11 @@
       "queries": [
         {
           "beacon": 0,
-          "expected": {"attracted_vertices": [0], "vertex_fates": [{"kind": "attracted", "path": [0]}]}
+          "expected": {
+            "attracted_vertices": [0],
+            "paths": [{"vertices": [0], "end": {"kind": "beacon", "vertex": 0}}],
+            "trees": [{"end": {"kind": "beacon", "vertex": 0}, "children": []}]
+          }
         }
       ]
     },
@@ -227,10 +343,16 @@
           "beacon": 0,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0]},
-              {"kind": "attracted", "path": [1, 0]},
-              {"kind": "attracted", "path": [2, 0]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [2, 0], "end": {"kind": "beacon", "vertex": 0}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 0},
+                "children": [{"vertex": 1, "children": []}, {"vertex": 2, "children": []}]
+              }
             ]
           }
         },
@@ -238,10 +360,16 @@
           "beacon": 1,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 1]},
-              {"kind": "attracted", "path": [1]},
-              {"kind": "attracted", "path": [2, 1]}
+            "paths": [
+              {"vertices": [0, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 1},
+                "children": [{"vertex": 0, "children": []}, {"vertex": 2, "children": []}]
+              }
             ]
           }
         },
@@ -249,10 +377,16 @@
           "beacon": 2,
           "expected": {
             "attracted_vertices": [0, 1, 2],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 2]},
-              {"kind": "attracted", "path": [1, 2]},
-              {"kind": "attracted", "path": [2]}
+            "paths": [
+              {"vertices": [0, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 2},
+                "children": [{"vertex": 0, "children": []}, {"vertex": 1, "children": []}]
+              }
             ]
           }
         }
@@ -271,12 +405,21 @@
           "beacon": 3,
           "expected": {
             "attracted_vertices": [0, 1, 2, 3, 4],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 4, 3]},
-              {"kind": "attracted", "path": [1, 2, 3]},
-              {"kind": "attracted", "path": [2, 3]},
-              {"kind": "attracted", "path": [3]},
-              {"kind": "attracted", "path": [4, 3]}
+            "paths": [
+              {"vertices": [0, 4, 3], "end": {"kind": "beacon", "vertex": 3}},
+              {"vertices": [1, 2, 3], "end": {"kind": "beacon", "vertex": 3}},
+              {"vertices": [2, 3], "end": {"kind": "beacon", "vertex": 3}},
+              {"vertices": [3], "end": {"kind": "beacon", "vertex": 3}},
+              {"vertices": [4, 3], "end": {"kind": "beacon", "vertex": 3}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 3},
+                "children": [
+                  {"vertex": 2, "children": [{"vertex": 1, "children": []}]},
+                  {"vertex": 4, "children": [{"vertex": 0, "children": []}]}
+                ]
+              }
             ]
           }
         },
@@ -284,12 +427,21 @@
           "beacon": 0,
           "expected": {
             "attracted_vertices": [0, 1, 2, 3, 4],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0]},
-              {"kind": "attracted", "path": [1, 0]},
-              {"kind": "attracted", "path": [2, 1, 0]},
-              {"kind": "attracted", "path": [3, 4, 0]},
-              {"kind": "attracted", "path": [4, 0]}
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [3, 4, 0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [4, 0], "end": {"kind": "beacon", "vertex": 0}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 0},
+                "children": [
+                  {"vertex": 1, "children": [{"vertex": 2, "children": []}]},
+                  {"vertex": 4, "children": [{"vertex": 3, "children": []}]}
+                ]
+              }
             ]
           }
         }
@@ -318,16 +470,35 @@
           "beacon": 4,
           "expected": {
             "attracted_vertices": [0, 1, 2, 3, 4, 5],
-            "vertex_fates": [
-              {"kind": "attracted", "path": [0, 3, 4]},
-              {"kind": "attracted", "path": [1, 4]},
-              {"kind": "attracted", "path": [2, 4]},
-              {"kind": "attracted", "path": [3, 4]},
-              {"kind": "attracted", "path": [4]},
-              {"kind": "attracted", "path": [5, 4]},
-              {"kind": "dead_point", "edge": [6, 5], "point": ["42/5", "34/5"], "path": [6]},
-              {"kind": "dead_point", "edge": [7, 5], "point": ["57/5", "31/5"], "path": [7]},
-              {"kind": "dead_point", "edge": [6, 5], "point": ["42/5", "34/5"], "path": [8, 6]}
+            "paths": [
+              {"vertices": [0, 3, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [1, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [2, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [3, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [5, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [6], "end": {"kind": "dead_point", "edge": [6, 5], "point": ["42/5", "34/5"]}},
+              {"vertices": [7], "end": {"kind": "dead_point", "edge": [7, 5], "point": ["57/5", "31/5"]}},
+              {"vertices": [8, 6], "end": {"kind": "dead_point", "edge": [6, 5], "point": ["42/5", "34/5"]}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 4},
+                "children": [
+                  {"vertex": 1, "children": []},
+                  {"vertex": 2, "children": []},
+                  {"vertex": 3, "children": [{"vertex": 0, "children": []}]},
+                  {"vertex": 5, "children": []}
+                ]
+              },
+              {
+                "end": {"kind": "dead_point", "edge": [5, 6], "point": ["42/5", "34/5"]},
+                "children": [{"vertex": 6, "children": [{"vertex": 8, "children": []}]}]
+              },
+              {
+                "end": {"kind": "dead_point", "edge": [5, 7], "point": ["57/5", "31/5"]},
+                "children": [{"vertex": 7, "children": []}]
+              }
             ]
           }
         }

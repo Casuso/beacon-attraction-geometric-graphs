@@ -157,6 +157,8 @@ att("stop-inside-edge", "Explainer example 4 as a graph: vertex 0 leaves along 0
     gspec(0, [(0, 0), (4, 0), (-3, -1), (1, 3)], [(0, 1), (0, 2), (1, 3)]), [3])
 att("dead-point-both-directions", "Vertices 0 and 1 both slide along edge 0–1 and stop at (16/17, 4/17): each fate reports the edge in its own direction of travel, (0,1) and (1,0).",
     gspec(0, [(0, 0), (4, 1), (1, 0)], [(0, 1)]), [2])
+att("three-ends", "One tree per end (MODEL.md section 6): beacon 0 attracts 1 and 2; vertices 3 and 4 slide into the same dead point (0,4) and form one tree, with 5 behind 3; vertex 7 ends at dead vertex 6.",
+    gspec(0, [(0, 0), (2, 0), (4, 1), (-2, 4), (2, 4), (-4, 6), (6, -4), (8, -2)], [(0, 1), (1, 2), (3, 4), (5, 3), (6, 7)]), [0])
 att("path-on-line", "Collinear path: everything is attracted from either end.",
     gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)]), [0, 2])
 att("crossing-pass-through", "Vertex 2 slides along 2–3 and stops exactly at the crossing (2,2): crossings are not junctions (M3).",
@@ -173,7 +175,7 @@ PG = [(0, 0), (5, 1), (10, 0), (2, 5), (7, 4), (12, 5), (4, 9), (10, 9), (0, 10)
 PGE = [(1, 2), (0, 3), (1, 4), (2, 5), (4, 5), (3, 4), (6, 7), (5, 7), (3, 8), (8, 6), (2, 4), (6, 5)]
 att("playground-full", "The explainer playground graph with beacon 4: full fates.", gspec(0, PG, PGE), [4])
 att("playground-sets", "The explainer playground graph: attracted sets for every beacon.", gspec(0, PG, PGE), list(range(9)), full=False)
-write("attraction/attraction.json", "Vertex fates and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
+write("attraction/attraction.json", "Paths, attraction forests and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
 
 # ---------------- kernels ----------------
 ker_cases = []

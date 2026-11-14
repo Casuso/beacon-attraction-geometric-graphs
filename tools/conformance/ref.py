@@ -120,29 +120,70 @@ class Graph:
                 tie = True
         return best, tie
 
-    def vertex_fate(self, u, b):
-        path, cur = [u], u
+    def path(self, u, b):
+        """The path of u under b: {"vertices": [...], "end": {...}} (MODEL.md section 6)."""
+        verts, cur = [u], u
         while True:
             if cur == b:
-                return {"kind": "attracted", "path": path}
+                return {"vertices": verts, "end": {"kind": "beacon", "vertex": b}}
             v, tie = self.greedy(cur, b)
             if v is None or tie:
-                return {"kind": "dead_vertex", "vertex": cur,
-                        "reason": "tie" if tie else "no_descent", "path": path}
+                return {"vertices": verts, "end": {"kind": "dead_vertex", "vertex": cur,
+                                                   "reason": "tie" if tie else "no_descent"}}
             t, _ = p3(self.P[cur], self.P[v], self.P[b])
             if t >= 1:
-                path.append(v)
+                verts.append(v)
                 cur = v
                 continue
             pt = [Fr(a) + t * (c - a) for a, c in zip(self.P[cur], self.P[v])]
-            return {"kind": "dead_point", "edge": [cur, v],
-                    "point": self.point(pt), "path": path}
+            return {"vertices": verts, "end": {"kind": "dead_point", "edge": [cur, v],
+                                               "point": self.point(pt)}}
+
+    def forest(self, b, paths=None):
+        """Attraction trees of b, the tree of b first, then by smallest vertex id."""
+        paths = paths or [self.path(u, b) for u in range(len(self.P))]
+        groups = {}
+        for u, p in enumerate(paths):
+            e = dict(p["end"])
+            if e["kind"] == "dead_point":
+                e["edge"] = sorted(e["edge"])  # a tree's dead point has no direction
+            key = (e["kind"], tuple(e.get("edge", [e.get("vertex")])))
+            groups.setdefault(key, (e, []))[1].append(u)
+        trees = []
+        for e, members in groups.values():
+            def parent(u):  # None = the root
+                vs = paths[u]["vertices"]
+                return vs[1] if len(vs) > 1 else None
+            def node(v):
+                return {"vertex": v, "children": [node(c) for c in sorted(members) if parent(c) == v and c != v]}
+            if e["kind"] == "dead_point":
+                tops = [u for u in sorted(members) if parent(u) is None]
+            else:  # the root is the end vertex itself; list its children
+                tops = [u for u in sorted(members) if parent(u) == e["vertex"]]
+            trees.append({"end": e, "children": [node(u) for u in tops]})
+            trees[-1]["_min"] = min(members)
+        trees.sort(key=lambda t: (t["end"]["kind"] != "beacon", t["_min"]))
+        for t in trees:
+            del t["_min"]
+        seen = []
+        def walk(n):
+            seen.append(n["vertex"])
+            for c in n["children"]:
+                walk(c)
+        for t in trees:
+            if t["end"]["kind"] != "dead_point":
+                seen.append(t["end"]["vertex"])
+            for c in t["children"]:
+                walk(c)
+        assert sorted(seen) == list(range(len(self.P))), "trees must cover every vertex once"
+        return trees
 
     def attraction(self, b, full=True):
-        vf = [self.vertex_fate(u, b) for u in range(len(self.P))]
-        res = {"attracted_vertices": [i for i, f in enumerate(vf) if f["kind"] == "attracted"]}
+        paths = [self.path(u, b) for u in range(len(self.P))]
+        res = {"attracted_vertices": [i for i, p in enumerate(paths) if p["end"]["kind"] == "beacon"]}
         if full:
-            res["vertex_fates"] = vf
+            res["paths"] = paths
+            res["trees"] = self.forest(b, paths)
         return res
 
     def kernel(self):

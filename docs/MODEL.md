@@ -178,20 +178,59 @@ turns `t` into `1 − t`), while the dead point does not.
 P1 and P3 are the same parabola `D(s)`: P1 is its slope at the start, and `t` is the
 location of its minimum.
 
-## 6. Fates, attracted sets, kernel
+## 6. Ends, paths, attraction trees, kernel
 
-**Fate** of a vertex: `attracted` (with its path to `b`), `dead_vertex` (with reason `tie` or
-`no_descent`, and its path), or `dead_point` (with the edge it stops on and the exact
-point). The edge of a vertex's dead point is reported **in the direction of travel**:
-`(u, v)` when the object leaves `u` toward `v`.
+**End.** An object that starts at a vertex under beacon `b` follows greedy steps until it
+stops. Where it stops is its **end**, one of:
+
+| End | Meaning |
+|---|---|
+| `beacon` | it reaches `b` (the vertex is **attracted**) |
+| `dead_vertex` | it stops at a vertex, with reason `tie` (R2) or `no_descent` (R3) |
+| `dead_point` | it stops inside an edge, at an exact rational point (P3) |
+
+**Path.** The path of vertex `v` is the list of vertices it visits, starting with `v`,
+followed by its end. For `beacon` the list ends with `b`; for `dead_vertex` it ends with
+the vertex where it stops; for `dead_point` it ends with the vertex it left. In a path, the
+edge of a `dead_point` is given **in the direction of travel**: `(u, v)` when the object
+leaves `u` toward `v`.
 
 Example: edge `{0, 1}` with `v0 = (0,0)`, `v1 = (4,1)`, beacon `b = (1,0)`. If each vertex's
-only move is along this edge, the fate of `v0` is a dead point on `(0, 1)` and the fate of
-`v1` a dead point on `(1, 0)`, both at `(16/17, 4/17)`.
+only move is along this edge, the path of `v0` is `[0]` with end `dead_point (0, 1)` and
+the path of `v1` is `[1]` with end `dead_point (1, 0)`, both at `(16/17, 4/17)`.
+
+**Attraction trees.** Vertices with the same end form one **attraction tree**. Its root
+is the end: the vertex `b`, the dead vertex, or the dead point. Its other nodes are
+vertices, and the parent of a vertex is the next vertex on its path (or the root, when the
+path ends there). A dead point is identified by its edge, so only the two endpoints of that
+edge can slide into it: a dead-point root has one or two children. Two dead points at the
+same coordinates on different (crossing) edges are different ends (M3). In a tree, a
+dead-point edge has no direction of travel and is given with the smaller vertex id first.
+
+**Attraction forest.** The attraction trees of `b`, one per distinct end, cover every
+vertex exactly once. They are ordered with the tree of `b` first, then by their smallest
+vertex id.
+
+Example (beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`, `4 (2,4)`,
+`5 (−4,6)`, `6 (6,−4)`, `7 (8,−2)`; edges `{0,1} {1,2} {3,4} {5,3} {6,7}`):
+
+```
+ beacon 0          dead_point (0,4) on (3,4)      dead_vertex 6 (no_descent)
+   0                 ✕                              6
+   └─ 1              ├─ 3                           └─ 7
+      └─ 2           │  └─ 5
+                     └─ 4
+```
+
+The path of `5` is `[5, 3]` with end `dead_point (3, 4)` at `(0, 4)`.
+
+The attraction forest is the structure of `F_b` (thesis): its trees are the trees of
+`F_b` with their edges reversed, except that the trees of `F_b` whose roots slide into the
+same dead point are joined under that point.
 
 | Symbol | Definition |
 |---|---|
-| `A_V(b)` | vertices whose fate is `attracted` (including `b` itself) |
+| `A_V(b)` | vertices whose end is `beacon` (including `b` itself): the vertices of the tree of `b` |
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
 | `K_V(G)` | `{b : A_V(b) = V}` |
@@ -201,12 +240,14 @@ Thesis results that implementations rely on, and that property tests check:
 1. `F_b` is a forest, with at most one outgoing greedy edge per vertex.
 2. `A_V(b) = V(T_b)`.
 
+The tree of `b` in the attraction forest is `T_b` with its edges reversed.
+
 ## 7. Dimensions
 
 | Works in any dimension | Planar only |
 |---|---|
 | The model, P1, P3, P2 (cosine form) | P2 tangent form |
-| Fates, `F_b`, attracted sets, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
+| Paths, attraction forest, `F_b`, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
 
 Acceleration structures sit behind a **neighbor index** abstraction (linear scan in any
 dimension; circular-sorted in 2D; a 3D convex-hull index is a future option). The exact

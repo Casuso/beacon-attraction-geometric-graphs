@@ -52,7 +52,7 @@ beacon-attraction-geometric-graphs/
 - [x] Decide the edge cases v1 must handle (validity rule, rejection, optional
       validation, degenerate graphs).
 - [x] Define the conformance JSON format (`conformance/README.md`) and write the first
-      cases: predicates, validation, attraction and kernels (65 cases).
+      cases: predicates, validation, attraction and kernels.
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
 - [ ] Package names and license (deferred).
 
@@ -61,8 +61,9 @@ beacon-attraction-geometric-graphs/
       validation errors.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
-- [ ] Result types: vertex fates, attracted sets, dead points (decided: `decimal`
-      coordinates, exact value internal, no `t`), kernel.
+- [x] Result types: `AttractionPath`, `AttractedTree`, `AttractionForest`; dead points
+      as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
+- [ ] Kernel result type.
 - [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
       `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
       reference mode.
@@ -73,7 +74,7 @@ beacon-attraction-geometric-graphs/
 ### Phase 2: C# implementation, v1
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
 - [ ] Graph construction and validation (precision, limits, general position).
-- [ ] Vertex fates and attracted sets `A_V(b)`; the forest `F_b`.
+- [ ] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6).
 - [ ] Vertex kernel `K_V(G)`, by linear scan.
 - [ ] 2D acceleration: circular sorting and the binary-search algorithms.
 - [ ] Conformance runner.
