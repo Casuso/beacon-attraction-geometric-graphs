@@ -63,7 +63,7 @@ beacon-attraction-geometric-graphs/
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
 - [x] Result types: `AttractionPath`, `AttractedTree`, `AttractionForest`; dead points
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
-- [ ] Kernel result type.
+- [x] Kernel result type: `VertexKernel` with the kernel and the attracted counts.
 - [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
       `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
       reference mode.

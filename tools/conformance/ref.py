@@ -100,6 +100,57 @@ class Graph:
                     out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [a, b]})
         return out
 
+    # ---------- per-operation checks (MODEL.md section 2, M2) ----------
+    def _scale(self, coords):
+        """Scaled integer position, or None if the precision is exceeded."""
+        ds = [Decimal(c) for c in coords]
+        if any(-d.normalize().as_tuple().exponent > self.k for d in ds):
+            return None
+        return tuple(int(d.scaleb(self.k)) for d in ds)
+
+    @staticmethod
+    def _inside(w, a, b):
+        r, s = sub(b, a), sub(w, a)
+        return dot(r, r) * dot(s, s) == dot(r, s) ** 2 and 0 < dot(s, r) < dot(r, r)
+
+    def check(self, op):
+        """Violations an operation would cause on this (valid) graph; [] if accepted."""
+        assert not self.violations(), "checks run against a valid graph"
+        (kind, arg), = op.items()
+        n, out = len(self.P), []
+        if kind in ("add_vertex", "move_vertex"):
+            w, coords = (n, arg) if kind == "add_vertex" else (arg["vertex"], arg["to"])
+            p = self._scale(coords)
+            if p is None:
+                return [{"kind": "precision_exceeded", "vertex": w}]
+            for i, q in enumerate(self.P):
+                if i != w and q == p:
+                    out.append({"kind": "coincident_vertices", "vertices": sorted([i, w])})
+            for (a, b) in self.edges:
+                if w not in (a, b) and self._inside(p, self.P[a], self.P[b]):
+                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [a, b]})
+            if kind == "move_vertex":
+                pos = list(self.P)
+                pos[w] = p
+                for (a, b) in self.edges:
+                    if w in (a, b):
+                        for x in range(n):
+                            if x not in (a, b) and self._inside(pos[x], pos[a], pos[b]):
+                                out.append({"kind": "vertex_inside_edge", "vertex": x, "edge": [a, b]})
+            return out
+        if kind == "add_edge":
+            u, v = arg
+            if u == v:
+                return [{"kind": "self_loop", "edge": [u, v]}]
+            if any({a, b} == {u, v} for (a, b) in self.edges):
+                return [{"kind": "duplicate_edge", "edge": [u, v]}]
+            return [{"kind": "vertex_inside_edge", "vertex": x, "edge": [u, v]}
+                    for x in range(n) if x not in (u, v) and self._inside(self.P[x], self.P[u], self.P[v])]
+        if kind == "remove_edge":
+            assert any({a, b} == set(arg) for (a, b) in self.edges)
+            return []
+        raise ValueError(kind)
+
     def point(self, xs):  # scaled rational point -> original units, as strings
         return [rat(Fr(x) / 10 ** self.k) for x in xs]
 
@@ -188,5 +239,5 @@ class Graph:
 
     def kernel(self):
         n = len(self.P)
-        return {"vertex_kernel": [b for b in range(n)
-                                  if len(self.attraction(b, full=False)["attracted_vertices"]) == n]}
+        counts = [len(self.attraction(b, full=False)["attracted_vertices"]) for b in range(n)]
+        return {"vertex_kernel": [b for b in range(n) if counts[b] == n], "attracted_counts": counts}

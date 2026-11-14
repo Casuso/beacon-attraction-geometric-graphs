@@ -10,7 +10,7 @@ the expected values. The behavior being tested is specified in
 | Folder | What it tests |
 |---|---|
 | `predicates/` | P1, P2 and P3 on explicit vectors |
-| `validation/` | which graphs are valid, and which violations invalid graphs report |
+| `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel `K_V(G)` |
 
@@ -76,31 +76,46 @@ For 2D P2 cases, runners must check **both** the tangent form and the cosine for
 
 ## Validation cases
 
+Each case is a **valid** graph and one operation on it (MODEL.md §2, M2). The runner
+builds the graph, applies the operation, and checks whether it is accepted and which
+violations it reports. A rejected operation must leave the graph unchanged.
+
 ```json
 {
-  "name": "...",
-  "graph": { ... },
+  "name": "vertex-at-crossing",
+  "graph": {"decimals": 0, "vertices": [["0","0"], ["4","4"], ["0","4"], ["4","0"]], "edges": [[0,1], [2,3]]},
+  "operation": {"add_vertex": ["2", "2"]},
   "expected": {
-    "valid": false,
+    "accepted": false,
     "violations": [
-      {"kind": "vertex_inside_edge", "vertex": 1, "edge": [0, 2]}
+      {"kind": "vertex_inside_edge", "vertex": 4, "edge": [0, 1]},
+      {"kind": "vertex_inside_edge", "vertex": 4, "edge": [2, 3]}
     ]
   }
 }
 ```
 
-`violations` is the complete set a full validation reports, compared as a set. The kinds:
+| Operation | Form |
+|---|---|
+| `add_vertex` | coordinates: `["2", "2"]` |
+| `add_edge` | `[u, v]` |
+| `move_vertex` | `{"vertex": v, "to": [coordinates]}` |
+| `remove_edge` | `[u, v]` (always accepted) |
+
+`violations` is every violation the operation would cause, compared as a set. A vertex
+being added is referred to by the id it would get (the current vertex count). The kinds:
 
 | Kind | Fields |
 |---|---|
 | `coincident_vertices` | `vertices`: two ids, ascending |
 | `vertex_inside_edge` | `vertex`, `edge` |
-| `precision_exceeded` | `vertex` |
-| `self_loop` | `edge` |
-| `duplicate_edge` | `edge` (the second occurrence, as listed) |
+| `precision_exceeded` | `vertex` (reported alone: nothing else is checked) |
+| `self_loop` | `edge` (reported alone) |
+| `duplicate_edge` | `edge`, as named in the operation |
 
-Implementation-specific limits (such as the C# `Int128` coordinate limit) are tested in
-that implementation's own tests, not here.
+Usage errors (an unknown vertex id, the wrong number of coordinates, removing an edge that
+does not exist) and implementation-specific limits (such as the C# `Int128` coordinate
+limit) are tested in each implementation's own tests, not here.
 
 ## Attraction cases
 
@@ -157,8 +172,11 @@ Trees are ordered with the tree of the beacon first, then by their smallest vert
 ## Kernel cases
 
 ```json
-{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8]}}
+{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8], "attracted_counts": [3, 4, 8, 5, 6, 9, 4, 5, 9]}}
 ```
+
+`attracted_counts[b]` is `|A_V(b)|`, one entry per vertex in vertex order. Both fields are
+optional.
 
 ## Generating the files
 

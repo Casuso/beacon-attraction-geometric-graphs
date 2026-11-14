@@ -112,27 +112,58 @@ def gspec(decimals, verts, edges):
 grid = [(x, y) for y in range(3) for x in range(3)]
 grid_edges = [(i, i + 1) for i in range(9) if i % 3 != 2] + [(i, i + 3) for i in range(6)]
 val_cases = []
-for name, desc, spec in [
-    ("grid-3x3", "A 3×3 grid: many collinear triples, all valid.", gspec(0, grid, grid_edges)),
-    ("path-on-line", "Three vertices on a line joined as a path: valid.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)])),
-    ("decimals-ok", "Two decimals with decimals = 2: valid.", gspec(2, [("0.25", "1.5"), ("3", "-0.75")], [(0, 1)])),
-    ("trailing-zero-ok", "\"0.10\" has one significant decimal: valid with decimals = 1.", gspec(1, [("0.10", "0"), ("2", "1")], [(0, 1)])),
-    ("empty", "The empty graph is valid.", gspec(0, [], [])),
-    ("single-vertex", "A single vertex is valid.", gspec(0, [(5, 5)], [])),
-    ("crossing", "Two crossing edges (crossings are pass-through): valid.", gspec(0, [(0, 0), (4, 4), (0, 4), (4, 0)], [(0, 1), (2, 3)])),
-    ("coincident", "Two vertices at the same position.", gspec(0, [(1, 1), (3, 0), (1, 1)], [(0, 1), (1, 2)])),
-    ("same-direction-edges", "Edges 0–1 and 0–2 leave vertex 0 in the same direction: vertex 1 lies inside edge 0–2.", gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (0, 2)])),
-    ("vertex-on-foreign-edge", "Vertex 2 lies on edge 0–1 without being connected to it.", gspec(0, [(0, 0), (4, 0), (2, 0), (2, 3)], [(0, 1), (2, 3)])),
-    ("overlapping-edges", "Collinear overlapping edges 0–1 and 2–3: vertices 2 and 3 lie inside edge 0–1.", gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(0, 1), (2, 3)])),
-    ("3d-vertex-inside-edge", "3D: vertex 2 = (1,1,1) lies inside edge (0,0,0)–(2,2,2).", gspec(0, [(0, 0, 0), (2, 2, 2), (1, 1, 1), (1, 1, 5)], [(0, 1), (2, 3)])),
-    ("precision-exceeded", "\"0.25\" has two decimals but the graph allows one.", gspec(1, [("0", "0"), ("0.25", "1")], [(0, 1)])),
-    ("self-loop", "Edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1), (1, 1)])),
-    ("duplicate-edge", "The same edge listed twice, in opposite orientations.", gspec(0, [(0, 0), (1, 2)], [(0, 1), (1, 0)])),
+LINE2 = [(0, 0), (2, 0), (4, 0)]
+CROSS = [(0, 0), (4, 4), (0, 4), (4, 0)]
+TRI = [(0, 0), (4, 0), (2, 3)]
+for name, desc, spec, op in [
+    # add_vertex
+    ("first-vertex", "The first vertex of an empty graph.", gspec(0, [], []), {"add_vertex": ["5", "5"]}),
+    ("collinear-outside-edge", "A vertex on the line through an edge, but beyond it: allowed.",
+     gspec(0, LINE2[:2], [(0, 1)]), {"add_vertex": ["4", "0"]}),
+    ("decimals-ok", "Two decimals with decimals = 2.", gspec(2, [("3", "-0.75")], []), {"add_vertex": ["0.25", "1.5"]}),
+    ("trailing-zero-ok", "\"0.10\" has one significant decimal: allowed with decimals = 1.",
+     gspec(1, [("2", "1")], []), {"add_vertex": ["0.10", "0"]}),
+    ("precision-exceeded", "\"0.25\" has two decimals but the graph allows one.",
+     gspec(1, [("0", "0")], []), {"add_vertex": ["0.25", "1"]}),
+    ("coincident", "A new vertex at the position of vertex 0.", gspec(0, [(1, 1), (3, 0)], [(0, 1)]), {"add_vertex": ["1", "1"]}),
+    ("vertex-inside-edge", "A new vertex inside edge 0–1.", gspec(0, LINE2[:2] + [(1, 3)], [(0, 1)]), {"add_vertex": ["1", "0"]}),
+    ("vertex-at-crossing", "A new vertex at the crossing of two edges lies inside both: both are reported.",
+     gspec(0, CROSS, [(0, 1), (2, 3)]), {"add_vertex": ["2", "2"]}),
+    ("3d-vertex-inside-edge", "3D: (1,1,1) lies inside edge (0,0,0)–(2,2,2).",
+     gspec(0, [(0, 0, 0), (2, 2, 2)], [(0, 1)]), {"add_vertex": ["1", "1", "1"]}),
+    # add_edge
+    ("path-on-line", "Completing a path along a line: allowed.", gspec(0, LINE2, [(0, 1)]), {"add_edge": [1, 2]}),
+    ("crossing", "An edge crossing another (crossings are pass-through): allowed.",
+     gspec(0, CROSS, [(0, 1)]), {"add_edge": [2, 3]}),
+    ("grid-3x3", "The last edge of a 3×3 grid: many collinear triples, allowed.",
+     gspec(0, grid, grid_edges[1:]), {"add_edge": list(grid_edges[0])}),
+    ("same-direction-edges", "Edge 0–2 would leave vertex 0 in the same direction as 0–1: vertex 1 lies inside it.",
+     gspec(0, LINE2, [(0, 1)]), {"add_edge": [0, 2]}),
+    ("edge-over-foreign-vertex", "Edge 0–1 would pass through vertex 2, which is not its endpoint.",
+     gspec(0, [(0, 0), (4, 0), (2, 0), (2, 3)], [(2, 3)]), {"add_edge": [0, 1]}),
+    ("overlapping-edges", "Edge 0–1 would overlap edge 2–3: vertices 2 and 3 lie inside it.",
+     gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(2, 3)]), {"add_edge": [0, 1]}),
+    ("self-loop", "An edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 1]}),
+    ("duplicate-edge", "Edge 0–1 again, named in the opposite order.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 0]}),
+    # move_vertex
+    ("move-ok", "Moving a vertex to a free position.", gspec(0, TRI, [(0, 1), (1, 2), (2, 0)]), {"move_vertex": {"vertex": 2, "to": ["2", "5"]}}),
+    ("move-same-position", "Moving a vertex to where it already is: allowed.",
+     gspec(0, TRI, [(0, 1), (1, 2), (2, 0)]), {"move_vertex": {"vertex": 2, "to": ["2", "3"]}}),
+    ("move-precision-exceeded", "Moving to a position with too many decimals.",
+     gspec(0, TRI, [(0, 1)]), {"move_vertex": {"vertex": 2, "to": ["2.5", "3"]}}),
+    ("move-coincident", "Moving vertex 2 onto vertex 0.", gspec(0, TRI, [(0, 1)]), {"move_vertex": {"vertex": 2, "to": ["0", "0"]}}),
+    ("move-into-edge", "Moving vertex 2 inside edge 0–1.", gspec(0, TRI, [(0, 1)]), {"move_vertex": {"vertex": 2, "to": ["2", "0"]}}),
+    ("move-edge-over-vertex", "Moving vertex 1 makes its edge 0–1 pass through vertex 2.",
+     gspec(0, [(0, 0), (4, 4), (2, 0)], [(0, 1)]), {"move_vertex": {"vertex": 1, "to": ["4", "0"]}}),
+    # remove_edge
+    ("remove-edge", "Removing an edge never creates a violation.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [2, 1]}),
 ]:
-    viol = Graph(spec).violations()
-    val_cases.append({"name": name, "description": desc, "graph": spec,
-                      "expected": {"valid": not viol, "violations": viol}})
-write("validation/validity.json", "Graph validity (MODEL.md §2, M2) and structural checks.", val_cases)
+    G = Graph(spec)
+    assert not G.violations(), name
+    viol = G.check(op)
+    val_cases.append({"name": name, "description": desc, "graph": spec, "operation": op,
+                      "expected": {"accepted": not viol, "violations": viol}})
+write("validation/validity.json", "Per-operation validity checks (MODEL.md §2, M2).", val_cases)
 
 # ---------------- attraction ----------------
 att_cases = []
@@ -192,4 +223,4 @@ for name, desc, spec in [
     G = Graph(spec)
     assert not G.violations(), name
     ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
-write("kernels/kernels.json", "The vertex kernel K_V(G) (MODEL.md §6).", ker_cases)
+write("kernels/kernels.json", "The vertex kernel K_V(G) and attracted counts (MODEL.md §6).", ker_cases)

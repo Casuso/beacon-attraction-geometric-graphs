@@ -56,13 +56,28 @@ the two edges leave `u` in the same direction. With beacon `v`, P2 gives `8²·1
 tie, so `u` would be stuck although it is adjacent to the beacon. A vertex lying on a
 foreign edge is ambiguous in the drawing (junction or not), so it is also excluded.
 
-**Validation.** Violations are rejected with an error that names the offending vertices
-and edge. Edges are never split automatically. Checking every vertex against every edge
-costs `O(V·E)`. Validation can be disabled for trusted input; results on invalid input
-are then unspecified.
+**Validation.** A graph is built and changed one operation at a time, and each operation
+is checked on its own against the current (valid) graph. An operation that would make
+the graph invalid is rejected with an error listing every violation it would cause, and
+the graph is left unchanged, so a graph is always valid. Edges are never split
+automatically.
+
+| Operation | Checks | Cost |
+|---|---|---|
+| Add vertex `w` | precision; `w` against every position; `w` against every edge | `O(V + E)` |
+| Add edge `uv` | self-loop; duplicate; every vertex against `uv` | `O(V)` |
+| Move vertex `w` | as adding `w`, plus every vertex against each edge at `w` | `O(V + E + deg(w)·V)` |
+| Remove edge | none: removing an edge cannot create a violation | `O(1)` |
+
+A vertex whose coordinates exceed the precision is rejected for that reason alone (its
+position cannot be represented), and a self-loop is rejected without further checks.
+Building a graph of `V` vertices and `E` edges this way costs `O(V·E)` in total.
+
+Validation can be disabled for trusted input. Nothing is checked then, and results on an
+invalid graph are unspecified.
 
 **Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
-vertex `v` has `K_V = K = {v}`. Two or more vertices with no edges form a disconnected
+vertex `v` has `K_V = {v}`. Two or more vertices with no edges form a disconnected
 graph, so its kernel is empty (M4).
 
 **M3. Crossings.** Edges may cross. A crossing point is **not** a junction: an object on
@@ -233,7 +248,8 @@ same dead point are joined under that point.
 | `A_V(b)` | vertices whose end is `beacon` (including `b` itself): the vertices of the tree of `b` |
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
-| `K_V(G)` | `{b : A_V(b) = V}` |
+| `K_V(G)` | `{b : A_V(b) = V}`: the **vertex kernel** |
+| attracted count of `b` | `|A_V(b)|`; `b ∈ K_V(G)` ⇔ its count is `|V|` |
 
 Thesis results that implementations rely on, and that property tests check:
 

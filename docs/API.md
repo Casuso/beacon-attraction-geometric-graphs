@@ -151,3 +151,14 @@ f.AttractedTree   // shorthand for Trees[0]
 ```
 
 Every vertex is in exactly one tree.
+
+## Kernel
+
+```csharp
+VertexKernel k = graph.VertexKernel();
+k.Vertices          // [5, 8]: K_V(G), ascending
+k.AttractedCounts   // [3, 4, 8, 5, 6, 9, 4, 5, 9]: |A_V(b)| for each vertex b, by id
+```
+
+(The explainer playground graph.) The counts come for free: deciding whether `b` is in
+the kernel already measures its attracted tree. They are useful later for coverage.
