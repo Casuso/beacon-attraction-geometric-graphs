@@ -135,26 +135,24 @@ class Graph:
                 cur = v
                 continue
             pt = [Fr(a) + t * (c - a) for a, c in zip(self.P[cur], self.P[v])]
-            return {"kind": "dead_point", "edge": [cur, v], "t": rat(t),
+            return {"kind": "dead_point", "edge": [cur, v],
                     "point": self.point(pt), "path": path}
 
     def edge_fate(self, e, b):
         u, v = e
         t, region = p3(self.P[u], self.P[v], self.P[b])
-        if region == "reach_u":
-            return {"reaches": "u", "t": rat(t), "fate": self.vertex_fate(u, b)}
-        if region == "reach_v":
-            return {"reaches": "v", "t": rat(t), "fate": self.vertex_fate(v, b)}
+        if region != "interior":
+            w = u if region == "reach_u" else v
+            return {"kind": "reaches", "vertex": w, "fate": self.vertex_fate(w, b)}
         pt = [Fr(a) + t * (c - a) for a, c in zip(self.P[u], self.P[v])]
-        return {"reaches": "interior", "t": rat(t),
-                "fate": {"kind": "dead_point", "edge": [u, v], "t": rat(t),
-                         "point": self.point(pt), "path": []}}
+        return {"kind": "dead_point", "edge": [u, v], "point": self.point(pt)}
 
     def attraction(self, b, full=True):
         vf = [self.vertex_fate(u, b) for u in range(len(self.P))]
         ef = [self.edge_fate(e, b) for e in self.edges]
         res = {"attracted_vertices": [i for i, f in enumerate(vf) if f["kind"] == "attracted"],
-               "attracted_edges": [list(e) for e, f in zip(self.edges, ef) if f["fate"]["kind"] == "attracted"]}
+               "attracted_edges": [list(e) for e, f in zip(self.edges, ef)
+                                   if f["kind"] == "reaches" and f["fate"]["kind"] == "attracted"]}
         if full:
             res["vertex_fates"] = vf
             res["edge_fates"] = ef

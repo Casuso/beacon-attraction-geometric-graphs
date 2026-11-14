@@ -153,8 +153,23 @@ t = ((b − u)·(v − u)) / |v − u|²        foot of the perpendicular: f = u
 | `t ≥ 1` | reach `v` |
 
 An object leaving vertex `u` along its greedy edge `uv` has `t > 0` (by P1). It reaches
-`v` if `t ≥ 1`, and otherwise stops at `f`. The comparisons use the integer numerator and
-denominator of `t`. `f` is reported as an exact rational point.
+`v` if `t ≥ 1`, and otherwise stops at `f`.
+
+**Exact form.** `t` explains the geometry, but it is never computed as a fraction. With the
+integers `n = (b − u)·(v − u)` and `m = |v − u|²` (`m > 0`):
+
+| Integer test | Same as | Interior points of `uv` |
+|---|---|---|
+| `n ≤ 0` | `t ≤ 0` | reach `u` |
+| `0 < n < m` | `0 < t < 1` | stop at `f` |
+| `n ≥ m` | `t ≥ 1` | reach `v` |
+
+The dead point is the exact rational point `f = (m·u + n·(v − u)) / m`: integer
+numerators over one common denominator. Example: `u = (0,0)`, `v = (4,1)`, `b = (1,0)`
+gives `n = 4`, `m = 17`, so `0 < 4 < 17` and `f = (16, 4)/17`.
+
+`t` is not part of any result. It depends on the orientation of the edge (reversing it
+turns `t` into `1 − t`), while the dead point does not.
 
 P1 and P3 are the same parabola `D(s)`: P1 is its slope at the start, and `t` is the
 location of its minimum.
@@ -162,10 +177,19 @@ location of its minimum.
 ## 6. Fates, attracted sets, kernels
 
 **Fate** of a vertex: `attracted` (with its path to `b`), `dead_vertex` (with reason `tie` or
-`no_descent`, and its path), or `dead_point` (with the edge, `t` and the exact point).
+`no_descent`, and its path), or `dead_point` (with the edge it stops on and the exact
+point). The edge of a vertex's dead point is reported **in the direction of travel**:
+`(u, v)` when the object leaves `u` toward `v`.
 
-**Fate** of an edge: by P3 applied to `b`, its interior either reaches an endpoint (and
-then shares that endpoint's fate) or stops at its own dead point.
+**Fate** of an edge: by P3 applied to `b`, its interior either reaches one of its
+endpoints `w` (and then shares the fate of `w`) or stops at its own dead point. Interior
+points move toward that dead point from both sides, so there is no direction of travel:
+the edge is reported in the order the caller names it.
+
+Example: edge `{0, 1}` with `v0 = (0,0)`, `v1 = (4,1)`, beacon `b = (1,0)`. If each vertex's
+only move is along this edge, the fate of `v0` is a dead point on `(0, 1)` and the fate of
+`v1` a dead point on `(1, 0)`, both at `(16/17, 4/17)`. The edge itself also stops at
+`(16/17, 4/17)`.
 
 | Symbol | Definition |
 |---|---|
@@ -183,7 +207,7 @@ Thesis results that implementations rely on, and that property tests check:
 2. `A_V(b) = V(T_b)`.
 3. `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (by P3) and that endpoint is in `A_V(b)`.
 4. `b ∈ K(G)` ⇔ `b ∈ K_V(G)` and every edge reaches one of its endpoints under `b`.
-5. A vertex inside the band of any edge (`0 < t < 1`) is not in `K(G)`.
+5. A vertex inside the band of any edge (`0 < t < 1`, i.e. `0 < n < m`) is not in `K(G)`.
 
 ## 7. Dimensions
 

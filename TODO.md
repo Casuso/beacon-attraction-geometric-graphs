@@ -15,6 +15,11 @@ Possible variants for later:
 - [ ] Automatic edge splitting when a vertex lies inside an edge (instead of rejection).
 - [ ] Faster validation than `O(V·E)` (for example, a sweep in 2D).
 
+## API (deferred)
+- [ ] Vertex removal. If added: ids stay stable and are never reused (tombstones);
+      `Freeze()` packs vertices and translates ids. Removing a vertex with edges:
+      cascade or refuse, to decide then. See `docs/API.md`.
+
 ## Future (not v1)
 - [ ] 3D neighbor index: extreme-point queries on the convex hull of the unit
       neighbor directions (Dobkin–Kirkpatrick), `O(log d)` per greedy step.

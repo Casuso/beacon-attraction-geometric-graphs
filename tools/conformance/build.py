@@ -153,8 +153,10 @@ att("right-angle-decimals", "The decimal right angle: ∠uvb = 90° exactly, so 
     gspec(1, [("0", "0"), ("0.1", "0.2"), ("0.3", "0.1")], [(0, 1), (1, 2)]), [2])
 att("greedy-edge-ex1", "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
     gspec(0, [(0, 0), (4, 3), (3, 0), (0, 2), (-2, 1), (2, 2)], [(0, 2), (0, 3), (0, 4), (0, 5), (5, 1)]), [1])
-att("stop-inside-edge", "Explainer example 4 as a graph: vertex 0 leaves along 0–1 and stops at the dead point (1,0) with t = 1/4.",
+att("stop-inside-edge", "Explainer example 4 as a graph: vertex 0 leaves along 0–1 and stops at the dead point (1,0).",
     gspec(0, [(0, 0), (4, 0), (-3, -1), (1, 3)], [(0, 1), (0, 2), (1, 3)]), [3])
+att("dead-point-both-directions", "Vertices 0 and 1 both slide along edge 0–1 and stop at (16/17, 4/17): each fate reports the edge in its own direction of travel, (0,1) and (1,0).",
+    gspec(0, [(0, 0), (4, 1), (1, 0)], [(0, 1)]), [2])
 att("path-on-line", "Collinear path: everything is attracted from either end.",
     gspec(0, [(0, 0), (2, 0), (4, 0)], [(0, 1), (1, 2)]), [0, 2])
 att("crossing-pass-through", "Vertex 2 slides along 2–3 and stops exactly at the crossing (2,2): crossings are not junctions (M3).",

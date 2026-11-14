@@ -52,15 +52,17 @@ beacon-attraction-geometric-graphs/
 - [x] Decide the edge cases v1 must handle (validity rule, rejection, optional
       validation, degenerate graphs).
 - [x] Define the conformance JSON format (`conformance/README.md`) and write the first
-      cases: predicates, validation, attraction and kernels (64 cases).
+      cases: predicates, validation, attraction and kernels (65 cases).
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
 - [ ] Package names and license (deferred).
 
 ### Phase 1: C# design (discussion)
 - [ ] Public API sketch: creating graphs (fixed precision `k`), adding vertices and edges,
       validation errors.
-- [ ] Mutable builder vs. immutable graph.
-- [ ] Result types: fates, attracted sets, dead points (exact and approximate), kernels.
+- [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
+      immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
+- [ ] Result types: fates, attracted sets, dead points (decided: `decimal` coordinates,
+      exact value internal, no `t`), kernels.
 - [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
       `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
       reference mode.

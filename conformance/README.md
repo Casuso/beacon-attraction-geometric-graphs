@@ -56,7 +56,7 @@ Dead-point coordinates are exact rationals in the original units (not scaled by 
 
 - The dimension is the length of each coordinate list. All vertices have the same length.
 - `decimals` is the graph's fixed precision `k` (MODEL.md §8.1).
-- An edge `[u, v]` is oriented as listed. That orientation defines the `t` reported for it.
+- Edges are undirected. An edge fate reports the edge in the order it is listed.
 
 ## Predicate cases
 
@@ -68,6 +68,9 @@ All vectors are integer strings. P2 cases always satisfy the P1 precondition
 | `p1.json` | `g`, `r` | `true` if `r·g > 0` |
 | `p2.json` | `g`, `r1`, `r2` | `1` if `r1` is strictly steeper, `-1` if `r2` is, `0` on a tie |
 | `p3.json` | `u`, `v`, `b` | `{"t": "n/d", "region": "reach_u" \| "interior" \| "reach_v"}` |
+
+`t` appears only in P3 predicate cases, where it is the quantity under test. No fate
+reports it (MODEL.md §5).
 
 For 2D P2 cases, runners must check **both** the tangent form and the cosine form.
 
@@ -129,16 +132,18 @@ itself.
 |---|---|
 | `attracted` | `path` (ends at the beacon) |
 | `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`), `path` |
-| `dead_point` | `edge` (oriented from the vertex it left), `t` (along that orientation), `point`, `path` (ends at the vertex it left) |
+| `dead_point` | `edge` (in the direction of travel: from the vertex it left), `point`, `path` (ends at the vertex it left) |
 
-**Edge fate.** P3 applied to the beacon decides where the interior points go:
+**Edge fate.** P3 applied to the beacon decides where the interior points go. They
+either reach an endpoint and share its fate, or stop at the edge's own dead point:
 
 ```json
-{"reaches": "v", "t": "6/5", "fate": { ...the fate of vertex v... }}
-{"reaches": "interior", "t": "1/2", "fate": {"kind": "dead_point", "edge": [0, 1], "t": "1/2", "point": ["2", "2"], "path": []}}
+{"kind": "reaches", "vertex": 2, "fate": { ...the fate of vertex 2... }}
+{"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]}
 ```
 
-`reaches` is `"u"`, `"v"` or `"interior"`, relative to the edge as listed.
+Interior points approach an edge's dead point from both sides, so it has no direction
+of travel: `edge` is given as listed.
 
 ## Kernel cases
 
