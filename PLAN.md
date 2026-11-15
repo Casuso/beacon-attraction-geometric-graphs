@@ -76,7 +76,9 @@ beacon-attraction-geometric-graphs/
 
 ### Phase 2: C# implementation, v1
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
-- [ ] Graph construction and validation (precision, limits, general position).
+- [ ] Graph construction and validation (precision, limits, general position): hash set of
+      positions, linear scan with bounding-box filter, behind an internal validator
+      interface (see `TODO.md`).
 - [ ] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6).
 - [ ] Vertex kernel `K_V(G)` and `IsInVertexKernel(b)`: connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).

@@ -13,10 +13,14 @@ definitions; ties and right angles follow R2, R3 and R9.
 Possible variants for later:
 - [ ] Crossings treated as junctions (instead of pass-through).
 - [ ] Automatic edge splitting when a vertex lies inside an edge (instead of rejection).
-- [ ] Faster validation than `O(V·E)`: a sweep in 2D, or a spatial index (k-d tree, grid)
-      so that "which edges contain this point?" and "which vertices lie on this segment?"
-      no longer scan the whole graph. (Spatial indexes do not help the greedy step, which
-      is a query on neighbor directions, not positions.)
+- [ ] Faster validation than `O(V·E)`. v1 uses a hash set of positions (coincidence in
+      `O(1)`) and a linear scan with an integer bounding-box filter before the exact
+      collinearity test, behind an internal validator interface. Decide after the Phase 2
+      benchmarks whether to add a spatial index for "which edges contain this point?" and
+      "which vertices lie on this segment?": preferably an R-tree (any graph shape, any
+      dimension, supports moves and edge removal); a uniform grid is the simpler
+      alternative. A k-d tree is a poor fit (segments, updates). Spatial indexes do not
+      help the greedy step, which is a query on neighbor directions, not positions.
 
 ## Scope (deferred)
 - [ ] Edge attraction. The scope is vertex attraction only. If edges come back, restore

@@ -72,6 +72,8 @@ automatically.
 A vertex whose coordinates exceed the precision is rejected for that reason alone (its
 position cannot be represented), and a self-loop is rejected without further checks.
 Building a graph of `V` vertices and `E` edges this way costs `O(V·E)` in total.
+Implementations may use any index to find candidate vertices and edges faster, as long
+as every decision is made by the exact tests above.
 
 Validation can be disabled for trusted input. Nothing is checked then, and results on an
 invalid graph are unspecified.
