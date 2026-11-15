@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BeaconAttraction</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BeaconAttraction.Tests" />
+    <InternalsVisibleTo Include="BeaconAttraction.Benchmarks" />
+  </ItemGroup>
+
+</Project>

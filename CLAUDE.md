@@ -35,10 +35,14 @@ and discussion.
 - The `Int128` path uses `checked` arithmetic.
 - .NET 10 (LTS), `net10.0`. Nullable enabled, warnings as errors.
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
+- Package versions live only in `dotnet/Directory.Packages.props`.
 - Benchmarks: BenchmarkDotNet.
-- Commands (planned; confirm when the projects exist in Phase 2), from `dotnet/`:
+- Commands, from `dotnet/`:
   - build: `dotnet build BeaconAttraction.slnx`
-  - test: `dotnet test BeaconAttraction.slnx`
+  - test: `dotnet test --solution BeaconAttraction.slnx`
+  - conformance tests only: `dotnet test --solution BeaconAttraction.slnx --filter-trait "Category=Conformance"`
   - format check: `dotnet format BeaconAttraction.slnx --verify-no-changes`
   - benchmarks: `dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks`
+- Tests run on Microsoft.Testing.Platform (opted in via `global.json`), so `dotnet test`
+  takes `--solution` and xUnit's `--filter-trait`, not VSTest's `--filter`.
 - Regenerate conformance cases: `python3 tools/conformance/build.py` (repository root).

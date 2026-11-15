@@ -92,6 +92,8 @@ beacon-attraction-geometric-graphs/
       - Coverage with Microsoft's built-in tool, reported, not enforced.
 
 ### Phase 2: C# implementation, v1
+- [x] Projects: solution, shared settings, library, tests (with a check of the
+      conformance files), benchmarks. Build, tests and format check pass.
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
 - [ ] Graph construction and validation (precision, limits, general position): hash set of
       positions, linear scan with bounding-box filter, behind an internal validator
