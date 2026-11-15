@@ -223,4 +223,4 @@ for name, desc, spec in [
     G = Graph(spec)
     assert not G.violations(), name
     ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
-write("kernels/kernels.json", "The vertex kernel K_V(G) and attracted counts (MODEL.md §6).", ker_cases)
+write("kernels/kernels.json", "The vertex kernel K_V(G) (MODEL.md §6).", ker_cases)

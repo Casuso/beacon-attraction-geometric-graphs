@@ -249,7 +249,6 @@ same dead point are joined under that point.
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
 | `K_V(G)` | `{b : A_V(b) = V}`: the **vertex kernel** |
-| attracted count of `b` | `|A_V(b)|`; `b ∈ K_V(G)` ⇔ its count is `|V|` |
 
 Thesis results that implementations rely on, and that property tests check:
 
@@ -257,6 +256,22 @@ Thesis results that implementations rely on, and that property tests check:
 2. `A_V(b) = V(T_b)`.
 
 The tree of `b` in the attraction forest is `T_b` with its edges reversed.
+
+A consequence used to compute the kernel (not stated in the thesis):
+
+3. `b ∈ K_V(G)` ⇔ every vertex `v ≠ b` has a greedy step that reaches its neighbor (it is
+   neither a dead vertex nor stops at a dead point).
+
+   *Proof.* In `F_b` every vertex has at most one outgoing edge, and each tree has exactly
+   one vertex without one (its root), so the number of trees equals the number of vertices
+   without an outgoing edge. `b` has none. If it is the only one, `F_b` is a single tree,
+   which is `T_b`, so `A_V(b) = V` by result 2. Conversely, if `A_V(b) = V`, every `v ≠ b`
+   moves along its path toward `b`, so its first greedy step reaches a neighbor.
+
+   Testing `b` can therefore stop at the first vertex that fails, without building any
+   tree. Example (MODEL.md §6 forest example, `b = 0`): vertex 1 steps to 0, vertex 2 to 1,
+   vertex 3 stops at a dead point on `(3, 4)`, so `0 ∉ K_V(G)` and vertices 4–7 are never
+   examined.
 
 ## 7. Dimensions
 
@@ -318,6 +333,7 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 |---|---|---|
 | `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
 | `K_V(G)` | `O(VE)` | `O(V²(1 + log(E/V)))` |
+| `b ∈ K_V(G)`? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
 
 ## 10. Correspondence with the thesis
 
@@ -339,6 +355,11 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 - The Chapter 4 conjecture (circular sorting in `O(E log(E/V))`) is false: a star graph is
   a counterexample. The tight bound is `O(E log Δ) ⊆ O(E log V)`.
 - Binary-search bounds should read `O(V(1 + log(E/V)))`.
+
+**Additions to the thesis:**
+
+- The early-exit kernel test (§6, result 3), a consequence of the forest theorem. The
+  thesis computes `|A_V(b)|` for every `b` instead.
 
 ## 11. Open questions
 

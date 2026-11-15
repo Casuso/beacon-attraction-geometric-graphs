@@ -172,11 +172,8 @@ Trees are ordered with the tree of the beacon first, then by their smallest vert
 ## Kernel cases
 
 ```json
-{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8], "attracted_counts": [3, 4, 8, 5, 6, 9, 4, 5, 9]}}
+{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8]}}
 ```
-
-`attracted_counts[b]` is `|A_V(b)|`, one entry per vertex in vertex order. Both fields are
-optional.
 
 ## Generating the files
 

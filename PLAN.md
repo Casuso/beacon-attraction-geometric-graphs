@@ -63,7 +63,8 @@ beacon-attraction-geometric-graphs/
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
 - [x] Result types: `AttractionPath`, `AttractedTree`, `AttractionForest`; dead points
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
-- [x] Kernel result type: `VertexKernel` with the kernel and the attracted counts.
+- [x] Kernel: `VertexKernel()` (a list) and `IsInVertexKernel(b)`, by the early-exit test
+      (MODEL.md §6, result 3).
 - [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
       `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
       reference mode.
@@ -75,7 +76,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
 - [ ] Graph construction and validation (precision, limits, general position).
 - [ ] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6).
-- [ ] Vertex kernel `K_V(G)`, by linear scan.
+- [ ] Vertex kernel `K_V(G)` and `IsInVertexKernel(b)`, by the early-exit test.
 - [ ] 2D acceleration: circular sorting and the binary-search algorithms.
 - [ ] Conformance runner.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,

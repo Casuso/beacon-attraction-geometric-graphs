@@ -237,7 +237,20 @@ class Graph:
             res["trees"] = self.forest(b, paths)
         return res
 
+    def in_vertex_kernel(self, b):
+        """Early-exit test (MODEL.md section 6, result 3): every v != b steps to a neighbor."""
+        for v in range(len(self.P)):
+            if v == b:
+                continue
+            w, tie = self.greedy(v, b)
+            if w is None or tie or p3(self.P[v], self.P[w], self.P[b])[0] < 1:
+                return False
+        return True
+
     def kernel(self):
         n = len(self.P)
-        counts = [len(self.attraction(b, full=False)["attracted_vertices"]) for b in range(n)]
-        return {"vertex_kernel": [b for b in range(n) if counts[b] == n], "attracted_counts": counts}
+        by_definition = [b for b in range(n)
+                         if len(self.attraction(b, full=False)["attracted_vertices"]) == n]
+        early_exit = [b for b in range(n) if self.in_vertex_kernel(b)]
+        assert by_definition == early_exit, (by_definition, early_exit)
+        return {"vertex_kernel": by_definition}

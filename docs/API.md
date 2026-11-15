@@ -155,10 +155,11 @@ Every vertex is in exactly one tree.
 ## Kernel
 
 ```csharp
-VertexKernel k = graph.VertexKernel();
-k.Vertices          // [5, 8]: K_V(G), ascending
-k.AttractedCounts   // [3, 4, 8, 5, 6, 9, 4, 5, 9]: |A_V(b)| for each vertex b, by id
+IReadOnlyList<int> k = graph.VertexKernel();   // [5, 8]: K_V(G), ascending
+bool inside = graph.IsInVertexKernel(5);       // true
 ```
 
-(The explainer playground graph.) The counts come for free: deciding whether `b` is in
-the kernel already measures its attracted tree. They are useful later for coverage.
+(The explainer playground graph.) Both use the early-exit test of MODEL.md §6, result 3:
+`b` is in the kernel when every other vertex has a greedy step that reaches its neighbor,
+and the test stops at the first vertex that does not. No tree is built. The size of an
+attracted set is available as `graph.AttractedTree(b).Count`.
