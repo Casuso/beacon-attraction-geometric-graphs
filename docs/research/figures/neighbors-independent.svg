@@ -1,0 +1,75 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 686 548' width='686' height='548' role='img' aria-label='Two kernel vertices separated by a vertex outside the kernel'>
+<title>Two kernel vertices separated by a vertex outside the kernel</title>
+<rect width='686' height='548' fill='#ffffff'/>
+<line x1='28' y1='448' x2='28' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='58' y1='448' x2='58' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='88' y1='448' x2='88' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='118' y1='448' x2='118' y2='28' stroke='#d0d7de' stroke-width='1'/>
+<text x='118' y='464' font-size='11' fill='#6e7781' text-anchor='middle' font-family='Helvetica, Arial, sans-serif'>0</text>
+<line x1='148' y1='448' x2='148' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='178' y1='448' x2='178' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='208' y1='448' x2='208' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='238' y1='448' x2='238' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='268' y1='448' x2='268' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<text x='268' y='464' font-size='11' fill='#6e7781' text-anchor='middle' font-family='Helvetica, Arial, sans-serif'>10</text>
+<line x1='298' y1='448' x2='298' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='328' y1='448' x2='328' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='358' y1='448' x2='358' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='388' y1='448' x2='388' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='418' y1='448' x2='418' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<text x='418' y='464' font-size='11' fill='#6e7781' text-anchor='middle' font-family='Helvetica, Arial, sans-serif'>20</text>
+<line x1='448' y1='448' x2='448' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='478' y1='448' x2='478' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='508' y1='448' x2='508' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='538' y1='448' x2='538' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='568' y1='448' x2='568' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<text x='568' y='464' font-size='11' fill='#6e7781' text-anchor='middle' font-family='Helvetica, Arial, sans-serif'>30</text>
+<line x1='598' y1='448' x2='598' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='628' y1='448' x2='628' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='658' y1='448' x2='658' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='448' x2='658' y2='448' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='418' x2='658' y2='418' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='388' x2='658' y2='388' stroke='#eaeef2' stroke-width='1'/>
+<text x='20' y='392' font-size='11' fill='#6e7781' text-anchor='end' font-family='Helvetica, Arial, sans-serif'>-10</text>
+<line x1='28' y1='358' x2='658' y2='358' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='328' x2='658' y2='328' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='298' x2='658' y2='298' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='268' x2='658' y2='268' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='238' x2='658' y2='238' stroke='#d0d7de' stroke-width='1'/>
+<text x='20' y='242' font-size='11' fill='#6e7781' text-anchor='end' font-family='Helvetica, Arial, sans-serif'>0</text>
+<line x1='28' y1='208' x2='658' y2='208' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='178' x2='658' y2='178' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='148' x2='658' y2='148' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='118' x2='658' y2='118' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='88' x2='658' y2='88' stroke='#eaeef2' stroke-width='1'/>
+<text x='20' y='92' font-size='11' fill='#6e7781' text-anchor='end' font-family='Helvetica, Arial, sans-serif'>10</text>
+<line x1='28' y1='58' x2='658' y2='58' stroke='#eaeef2' stroke-width='1'/>
+<line x1='28' y1='28' x2='658' y2='28' stroke='#eaeef2' stroke-width='1'/>
+<polygon points='28,238 658,238 658,28 28,28' fill='#f7cfc9' fill-opacity='1.0' stroke='none' stroke-width='1'/>
+<line x1='28' y1='238' x2='658' y2='238' stroke='#b3261e' stroke-width='1.4' stroke-linecap='round'/>
+<line x1='118' y1='88' x2='118' y2='238' stroke='#1f2328' stroke-width='3' stroke-linecap='round'/>
+<line x1='118' y1='238' x2='268' y2='223' stroke='#1f2328' stroke-width='3' stroke-linecap='round'/>
+<line x1='268' y1='223' x2='568' y2='388' stroke='#1f2328' stroke-width='3' stroke-linecap='round'/>
+<circle cx='118' cy='238' r='5.5' fill='#1f2328' stroke='none' stroke-width='0'/>
+<circle cx='118' cy='238' r='11' fill='none' stroke='#1a7f37' stroke-width='2.6'/>
+<text x='106' y='260' font-size='13' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>a (0, 0)</text>
+<text x='106' y='260' font-size='13' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#1f2328'>a (0, 0)</text>
+<circle cx='118' cy='88' r='5.5' fill='#1f2328' stroke='none' stroke-width='0'/>
+<text x='130' y='93' font-size='13' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>d (0, 10)</text>
+<text x='130' y='93' font-size='13' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#1f2328'>d (0, 10)</text>
+<circle cx='268' cy='223' r='5.5' fill='#1f2328' stroke='none' stroke-width='0'/>
+<text x='272' y='209' font-size='13' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>m (10, 1)</text>
+<text x='272' y='209' font-size='13' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#1f2328'>m (10, 1)</text>
+<circle cx='568' cy='388' r='5.5' fill='#1f2328' stroke='none' stroke-width='0'/>
+<circle cx='568' cy='388' r='11' fill='none' stroke='#1a7f37' stroke-width='2.6'/>
+<text x='580' y='393' font-size='13' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>c (30, −10)</text>
+<text x='580' y='393' font-size='13' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#1f2328'>c (30, −10)</text>
+<text x='328' y='103' font-size='14' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>dead zone of the leaf d</text>
+<text x='328' y='103' font-size='14' text-anchor='start' font-weight='bold' font-family='Helvetica, Arial, sans-serif' fill='#b3261e'>dead zone of the leaf d</text>
+<text x='328' y='139.0' font-size='12' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#ffffff' stroke='#ffffff' stroke-width='4' stroke-linejoin='round'>(beacons short of the perpendicular through a)</text>
+<text x='328' y='139.0' font-size='12' text-anchor='start' font-weight='normal' font-family='Helvetica, Arial, sans-serif' fill='#b3261e'>(beacons short of the perpendicular through a)</text>
+<circle cx='37' cy='478' r='6.5' fill='none' stroke='#1a7f37' stroke-width='2.4'/>
+<text x='56' y='482' font-size='13' fill='#1f2328' font-family='Helvetica, Arial, sans-serif'>In the kernel: a and c</text>
+<rect x='28' y='492' width='18' height='14' fill='#f7cfc9' stroke='#d0d7de'/>
+<text x='56' y='503' font-size='13' fill='#1f2328' font-family='Helvetica, Arial, sans-serif'>Dead zone of d: it contains m, so m is not in the kernel although both its neighbors are</text>
+</svg>

@@ -45,6 +45,12 @@ Possible variants for later:
 - [ ] 3D counting of reaching edges (`r·g ≤ 0`) is half-space range counting:
       no free `O(log d)` analog; evaluate if ever needed.
 
+## Research
+- [ ] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
+      Its section 8 has two proposals awaiting a decision: the move-to-front witness
+      order for v1, and a witness-side search with a k-d tree for the 2D frozen copy.
+      Open questions: a reduction from Hopcroft's problem, exact integer pruning, 3D.
+
 ## Project (deferred)
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
 - [ ] Package names (NuGet, PyPI) and license.
