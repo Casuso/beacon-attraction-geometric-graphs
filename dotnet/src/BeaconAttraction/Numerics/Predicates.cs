@@ -55,12 +55,7 @@ internal static class Predicates
         // r1 steeper ⇔ (r1·g)²·|r2|² > (r2·g)²·|r1|²
         var left = checked(checked(d1 * d1) * Dot(r2, r2));
         var right = checked(checked(d2 * d2) * Dot(r1, r1));
-        return left.CompareTo(right) switch
-        {
-            > 0 => 1,
-            < 0 => -1,
-            _ => 0,
-        };
+        return Math.Sign(left.CompareTo(right));
     }
 
     /// <summary>
@@ -80,12 +75,7 @@ internal static class Predicates
         // r1 steeper ⇔ |r1 × g|·(r2·g) < |r2 × g|·(r1·g)
         var left = checked(c1 * d2);
         var right = checked(c2 * d1);
-        return left.CompareTo(right) switch
-        {
-            < 0 => 1,
-            > 0 => -1,
-            _ => 0,
-        };
+        return Math.Sign(right.CompareTo(left));
     }
 
     /// <summary>
