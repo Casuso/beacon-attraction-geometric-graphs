@@ -26,15 +26,25 @@ beacon-attraction-geometric-graphs/
 ├── CLAUDE.md                  # conventions for working in this repo
 ├── docs/
 │   ├── MODEL.md               # the specification
+│   ├── API.md                 # the C# API design
+│   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
 ├── conformance/               # language-neutral JSON test cases
 │   ├── predicates/
+│   ├── validation/
 │   ├── attraction/
 │   └── kernels/
+├── tools/
+│   ├── conformance/           # exact reference and generator of the JSON cases
+│   └── research/              # research prototypes and measurements
 ├── dotnet/                    # C# implementation (first)
-│   ├── BeaconAttraction.sln
+│   ├── BeaconAttraction.slnx
+│   ├── global.json            # SDK 10.0.x
+│   ├── Directory.Build.props  # shared build settings
+│   ├── Directory.Packages.props  # central package versions
+│   ├── .editorconfig
 │   ├── src/BeaconAttraction/
-│   ├── tests/BeaconAttraction.Tests/
+│   ├── tests/BeaconAttraction.Tests/       # Unit/, Properties/, Conformance/
 │   └── benchmarks/BeaconAttraction.Benchmarks/
 ├── python/                    # pure Python implementation (later)
 ├── rust/                      # optional, later
@@ -71,8 +81,15 @@ beacon-attraction-geometric-graphs/
       from the graph's tracked maximum coordinate difference, once per query.
 - [x] Neighbor index: linear scan (mutable graph, any dimension); 2D circular-sorted
       (frozen copy). Higher dimensions: see `TODO.md`.
-- [ ] Tooling: .NET version (current LTS), test framework (xUnit), property testing
-      (CsCheck or FsCheck), BenchmarkDotNet.
+- [x] Tooling:
+      - .NET 10 (LTS), target `net10.0` only; `global.json` pins SDK 10.0.x.
+      - `BeaconAttraction.slnx`; `Directory.Build.props` (nullable, warnings as errors,
+        latest language version, .NET analyzers at the recommended level, deterministic);
+        central package management; `.editorconfig` checked with `dotnet format`.
+      - One test project with xUnit v3: unit tests, CsCheck property tests, and the
+        conformance runner (`System.Text.Json`, one test per case, tagged `Conformance`).
+      - BenchmarkDotNet, reusing the research graph families.
+      - Coverage with Microsoft's built-in tool, reported, not enforced.
 
 ### Phase 2: C# implementation, v1
 - [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
@@ -93,7 +110,10 @@ beacon-attraction-geometric-graphs/
 - [ ] Benchmarks, including the parallel thresholds.
 
 ### Phase 3: Publishing
-- [ ] README with examples, CI on GitHub Actions, NuGet package.
+- [ ] README with examples, NuGet package.
+- [ ] CI on GitHub Actions: build, format check and tests on Linux, Windows and macOS;
+      regenerate `conformance/` with Python and fail if it differs; coverage report.
+- [ ] Public API tracking (Microsoft's public API analyzer) before the first release.
 - [ ] `CITATION.cff` (citable software referencing the thesis).
 - [ ] Publish the explainer as part of the documentation.
 

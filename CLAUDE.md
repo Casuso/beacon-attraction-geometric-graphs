@@ -27,10 +27,18 @@ and discussion.
 - **Explaining math.** The author prefers small worked examples with concrete numbers,
   and visuals where they help.
 
-## C# conventions (to be completed in Phase 1)
+## C# conventions
 
 - Coordinates stored as `Int128` (`value × 10^k`, fixed `k` per graph).
 - Predicates are generic over `IBinaryInteger<T>`. Each evaluation uses `Int128` when the
   bit-length bound allows it, otherwise `BigInteger`.
 - The `Int128` path uses `checked` arithmetic.
-- Build, test and benchmark commands: to be added when the projects exist.
+- .NET 10 (LTS), `net10.0`. Nullable enabled, warnings as errors.
+- Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
+- Benchmarks: BenchmarkDotNet.
+- Commands (planned; confirm when the projects exist in Phase 2), from `dotnet/`:
+  - build: `dotnet build BeaconAttraction.slnx`
+  - test: `dotnet test BeaconAttraction.slnx`
+  - format check: `dotnet format BeaconAttraction.slnx --verify-no-changes`
+  - benchmarks: `dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks`
+- Regenerate conformance cases: `python3 tools/conformance/build.py` (repository root).
