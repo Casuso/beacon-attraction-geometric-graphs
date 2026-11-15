@@ -41,9 +41,9 @@ internal static class Predicates
         Dot(r, g) > T.Zero;
 
     /// <summary>
-    /// P2, cosine form (any dimension): <c>+1</c> if <paramref name="r1"/> is strictly steeper
-    /// toward <paramref name="g"/>, <c>−1</c> if <paramref name="r2"/> is, <c>0</c> on a tie.
-    /// Both directions must pass P1.
+    /// P2, cosine form (any dimension). Like <see cref="IComparable{T}.CompareTo"/>: positive if
+    /// <paramref name="r1"/> is strictly steeper toward <paramref name="g"/>, negative if
+    /// <paramref name="r2"/> is, zero on a tie. Both directions must pass P1.
     /// </summary>
     public static int P2Cosine<T>(ReadOnlySpan<T> r1, ReadOnlySpan<T> r2, ReadOnlySpan<T> g)
         where T : IBinaryInteger<T>
@@ -55,12 +55,12 @@ internal static class Predicates
         // r1 steeper ⇔ (r1·g)²·|r2|² > (r2·g)²·|r1|²
         var left = checked(checked(d1 * d1) * Dot(r2, r2));
         var right = checked(checked(d2 * d2) * Dot(r1, r1));
-        return Math.Sign(left.CompareTo(right));
+        return left.CompareTo(right);
     }
 
     /// <summary>
-    /// P2, tangent form (2D only), same result as <see cref="P2Cosine{T}"/>. Both directions
-    /// must pass P1.
+    /// P2, tangent form (2D only), with the same sign as <see cref="P2Cosine{T}"/>. Both
+    /// directions must pass P1.
     /// </summary>
     public static int P2Tangent<T>(T r1x, T r1y, T r2x, T r2y, T gx, T gy)
         where T : IBinaryInteger<T>
@@ -72,10 +72,10 @@ internal static class Predicates
         var c1 = T.Abs(checked(checked(r1x * gy) - checked(r1y * gx)));
         var c2 = T.Abs(checked(checked(r2x * gy) - checked(r2y * gx)));
 
-        // r1 steeper ⇔ |r1 × g|·(r2·g) < |r2 × g|·(r1·g)
+        // r1 steeper ⇔ |r1 × g|·(r2·g) < |r2 × g|·(r1·g), so the comparison is reversed.
         var left = checked(c1 * d2);
         var right = checked(c2 * d1);
-        return Math.Sign(right.CompareTo(left));
+        return right.CompareTo(left);
     }
 
     /// <summary>

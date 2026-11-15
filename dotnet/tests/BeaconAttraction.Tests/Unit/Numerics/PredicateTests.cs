@@ -24,12 +24,12 @@ public class PredicateTests
     public void P2_Example1_BothForms_SayV4IsSteeper()
     {
         // Cosine: 14²·9 = 1764 > 12²·8 = 1152.
-        Assert.Equal(1, Predicates.P2Cosine<Int128>(_towardV4, _towardV1, _g));
-        Assert.Equal(-1, Predicates.P2Cosine<Int128>(_towardV1, _towardV4, _g));
+        Assert.True(Predicates.P2Cosine<Int128>(_towardV4, _towardV1, _g) > 0);
+        Assert.True(Predicates.P2Cosine<Int128>(_towardV1, _towardV4, _g) < 0);
 
         // Tangent: |r × g|·(other r·g): 2·12 = 24 < 9·14 = 126.
-        Assert.Equal(1, Predicates.P2Tangent<Int128>(2, 2, 3, 0, 4, 3));
-        Assert.Equal(-1, Predicates.P2Tangent<Int128>(3, 0, 2, 2, 4, 3));
+        Assert.True(Predicates.P2Tangent<Int128>(2, 2, 3, 0, 4, 3) > 0);
+        Assert.True(Predicates.P2Tangent<Int128>(3, 0, 2, 2, 4, 3) < 0);
     }
 
     [Fact]

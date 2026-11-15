@@ -41,11 +41,12 @@ public class PredicateConformanceTests
         var r2 = Vector(c, "r2");
         var expected = c.GetProperty("expected").GetInt32();
 
-        Assert.Equal(expected, Predicates.P2Cosine<BigInteger>(r1, r2, g));
+        // The JSON gives 1, -1 or 0; P2 promises only the sign, like CompareTo.
+        Assert.Equal(expected, Math.Sign(Predicates.P2Cosine<BigInteger>(r1, r2, g)));
         if (g.Length == 2)
         {
             // conformance/README.md: 2D cases are checked with both forms.
-            Assert.Equal(expected, Predicates.P2Tangent<BigInteger>(r1[0], r1[1], r2[0], r2[1], g[0], g[1]));
+            Assert.Equal(expected, Math.Sign(Predicates.P2Tangent<BigInteger>(r1[0], r1[1], r2[0], r2[1], g[0], g[1])));
         }
     }
 

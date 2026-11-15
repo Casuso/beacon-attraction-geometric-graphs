@@ -45,9 +45,9 @@ public class PredicateProperties
                 Predicates.Dot<BigInteger>(AsBig(r1), AsBig(g)) > 0 && Predicates.Dot<BigInteger>(AsBig(r2), AsBig(g)) > 0)
             .Sample((r1, r2, g) =>
             {
-                var tangent = Predicates.P2Tangent<Int128>(r1[0], r1[1], r2[0], r2[1], g[0], g[1]);
-                var tangentBig = Predicates.P2Tangent<BigInteger>(r1[0], r1[1], r2[0], r2[1], g[0], g[1]);
-                var cosineBig = Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g));
+                var tangent = Math.Sign(Predicates.P2Tangent<Int128>(r1[0], r1[1], r2[0], r2[1], g[0], g[1]));
+                var tangentBig = Math.Sign(Predicates.P2Tangent<BigInteger>(r1[0], r1[1], r2[0], r2[1], g[0], g[1]));
+                var cosineBig = Math.Sign(Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g)));
                 return tangent == tangentBig && tangent == cosineBig;
             }, iter: Iterations);
     }
@@ -59,8 +59,8 @@ public class PredicateProperties
             .Where((r1, r2, g) =>
                 Predicates.Dot<BigInteger>(AsBig(r1), AsBig(g)) > 0 && Predicates.Dot<BigInteger>(AsBig(r2), AsBig(g)) > 0)
             .Sample((r1, r2, g) =>
-                Predicates.P2Cosine<Int128>(AsInt128(r1), AsInt128(r2), AsInt128(g))
-                == Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g)), iter: Iterations);
+                Math.Sign(Predicates.P2Cosine<Int128>(AsInt128(r1), AsInt128(r2), AsInt128(g)))
+                == Math.Sign(Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g))), iter: Iterations);
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public class PredicateProperties
             .Where((r1, r2, g) =>
                 Predicates.Dot<BigInteger>(AsBig(r1), AsBig(g)) > 0 && Predicates.Dot<BigInteger>(AsBig(r2), AsBig(g)) > 0)
             .Sample((r1, r2, g) =>
-                Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g))
-                == -Predicates.P2Cosine<BigInteger>(AsBig(r2), AsBig(r1), AsBig(g)), iter: Iterations);
+                Math.Sign(Predicates.P2Cosine<BigInteger>(AsBig(r1), AsBig(r2), AsBig(g)))
+                == -Math.Sign(Predicates.P2Cosine<BigInteger>(AsBig(r2), AsBig(r1), AsBig(g))), iter: Iterations);
     }
 
     [Fact]
