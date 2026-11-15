@@ -65,10 +65,12 @@ beacon-attraction-geometric-graphs/
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
 - [x] Kernel: `VertexKernel()` (a list) and `IsInVertexKernel(b)`, by the early-exit test
       (MODEL.md §6, result 3).
-- [ ] Internal numeric layer: scaled `Int128` storage, generic predicates over
-      `IBinaryInteger<T>`, per-evaluation promotion to `BigInteger`, checked arithmetic,
-      reference mode.
-- [ ] Neighbor index interface (linear scan; 2D circular-sorted).
+- [x] Internal numeric layer: scaled `Int128` storage (permanent), generic predicates
+      over `IBinaryInteger<T>`, checked arithmetic, reference mode. The `Int128` or
+      `BigInteger` path is chosen per evaluation, never by changing storage; in practice
+      from the graph's tracked maximum coordinate difference, once per query.
+- [x] Neighbor index: linear scan (mutable graph, any dimension); 2D circular-sorted
+      (frozen copy). Higher dimensions: see `TODO.md`.
 - [ ] Tooling: .NET version (current LTS), test framework (xUnit), property testing
       (CsCheck or FsCheck), BenchmarkDotNet.
 
