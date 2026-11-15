@@ -67,8 +67,8 @@ beacon-attraction-geometric-graphs/
 - [ ] Package names and license (deferred).
 
 ### Phase 1: C# design (discussion)
-- [ ] Public API sketch: creating graphs (fixed precision `k`), adding vertices and edges,
-      validation errors.
+- [x] Public API sketch ([`docs/API.md`](docs/API.md)): graph lifecycle, coordinate input,
+      errors, operations, attraction, kernel, parallel execution.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
 - [x] Result types: `AttractionPath`, `AttractedTree`, `AttractionForest`; dead points
