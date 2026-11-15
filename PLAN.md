@@ -87,7 +87,10 @@ beacon-attraction-geometric-graphs/
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
       by definition (`AttractedTree(b).Count == V`).
-- [ ] Benchmarks.
+- [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
+      `IsInVertexKernel`, then the attracted tree (split strategy). See `docs/API.md`.
+- [ ] Property tests: parallel results equal sequential results.
+- [ ] Benchmarks, including the parallel thresholds.
 
 ### Phase 3: Publishing
 - [ ] README with examples, CI on GitHub Actions, NuGet package.
@@ -106,6 +109,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Pure Python implementation passing the conformance suite.
 
 ### Later options
+- Attracted tree in parallel: switch to all greedy steps for large narrow trees.
 - Edge attraction: `A_E(b)`, `A(b)`, `K(G)` and kernel candidate elimination (see `TODO.md`).
 - Floating-point filter in front of the exact predicates.
 - 3D neighbor index (convex hull, Dobkin–Kirkpatrick).

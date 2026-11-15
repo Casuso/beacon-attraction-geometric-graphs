@@ -4,6 +4,7 @@ Run from the repository root, for example:
     python3 tools/research/measure.py --sizes 500 1000 2000 --families kings delaunay
     python3 tools/research/measure.py --witnesses 1000
     python3 tools/research/measure.py --reasons 1000
+    python3 tools/research/measure.py --trees 16000
 
 For every graph it computes the vertex kernel with
   id      the plain early-exit test, witnesses tried by id (the current algorithm);
@@ -321,6 +322,131 @@ def reason_statistics(name, n, seed):
             "outside": sum(outside), "by_cone": sum(in_cone)}
 
 
+def greedy_next(g, v, bx, by):
+    """The neighbor that v reaches with its first step under a beacon at (bx, by), or -1."""
+    vx, vy = g.P[v]
+    gx = bx - vx
+    gy = by - vy
+    bd = 0
+    brr = 1
+    bw = -1
+    tie = False
+    adj = g.adj[v]
+    for j, (rx, ry, rr) in enumerate(g.nb[v]):
+        d = rx * gx + ry * gy
+        if d <= 0:
+            continue
+        if bd == 0:
+            bd, brr, bw = d, rr, adj[j]
+            continue
+        lhs = d * d * brr
+        rhs = bd * bd * rr
+        if lhs > rhs:
+            bd, brr, bw, tie = d, rr, adj[j], False
+        elif lhs == rhs:
+            tie = True
+    if bd == 0 or tie or bd < brr:
+        return -1
+    return bw
+
+
+def tree_profile(g, b):
+    """Reverse search for the attracted tree of b, level by level.
+    Returns (tree size, greedy steps computed, [(level width, greedy steps computed in it)])."""
+    bx, by = g.P[b]
+    nxt = {}
+    in_tree = {b}
+    frontier = [b]
+    levels = []
+    while frontier:
+        steps = 0
+        nf = []
+        for w in frontier:
+            for u in g.adj[w]:
+                if u in in_tree:
+                    continue
+                if u not in nxt:
+                    nxt[u] = greedy_next(g, u, bx, by)
+                    steps += 1
+                if nxt[u] == w:
+                    in_tree.add(u)
+                    nf.append(u)
+        levels.append((len(frontier), steps))
+        frontier = nf
+    return len(in_tree), len(nxt), levels
+
+
+def tree_statistics(name, n, seed, cores=8, wide=256, overhead=100, sample=200, queue=64):
+    """Cost model for a parallel AttractedTree. The unit is one greedy step.
+    seq:    the sequential reverse search;
+    all:    every greedy step of the graph in parallel, then collect the tree;
+    levels: reverse search, a level of at least `wide` vertices runs in parallel
+            (cost steps / cores + overhead), a narrower one sequentially;
+    net:    `levels`, but once V / cores units are spent, compute every remaining greedy
+            step in parallel;
+    split:  sequential until a level holds at least `queue` vertices, then the queued
+            subtrees are explored in parallel (cost rest / cores, plus the overhead for
+            every `cores * 2000` steps);
+    split_net: `split`, and when the queue never gets that long, the `net` rule;
+    split_flag: `split` with a second trigger: the parallel exploration also starts once
+            V / cores units are spent and the queue holds at least two vertices. A level
+            of width w then costs steps / min(cores, w)."""
+    g = build(name, n, seed)
+    V = g.n
+    rng = np.random.default_rng(seed + 1)
+    beacons = rng.choice(V, size=min(sample, V), replace=False).tolist()
+    sizes, t_seq, t_all, t_lvl, t_net = [], 0.0, 0.0, 0.0, 0.0
+    t_split = t_split_net = t_split_flag = 0.0
+    medium = 0
+    depth, width, all_slower = [], [], 0
+    for b in beacons:
+        T, N, levels = tree_profile(g, b)
+        sizes.append(T / V)
+        depth.append(len(levels))
+        width.append(max(w for w, _ in levels))
+        seq = sum(s for _, s in levels)
+        t_seq += seq
+        t_all += V / cores
+        all_slower += V / cores > seq
+        lvl = 0.0
+        net = None
+        done = 0
+        for w, s in levels:
+            if net is None and lvl >= V / cores:
+                net = lvl + (V - done) / cores
+            lvl += s / cores + overhead if w >= wide else s
+            done += s
+        t_lvl += lvl
+        t_net += lvl if net is None else min(net, 10 ** 18)
+        medium += V / 64 <= T < V / 2
+        first = next((i for i, (w, _) in enumerate(levels) if w >= queue), None)
+        if first is None:
+            t_split += seq
+            t_split_net += seq if seq <= V / cores else V / cores + (V - V / cores) / cores
+            spent = 0.0
+            started = False
+            for w, st in levels:
+                if not started and spent >= V / cores and w >= 2:
+                    started = True
+                    spent += overhead
+                spent += st / min(cores, w) if started else st
+            t_split_flag += spent
+        else:
+            prefix = sum(s for _, s in levels[:first])
+            rest = seq - prefix
+            cost = prefix + rest / cores + overhead * (1 + rest / (cores * 2000))
+            t_split += cost
+            t_split_net += cost
+            t_split_flag += cost
+    sizes.sort()
+    med = lambda xs: sorted(xs)[len(xs) // 2]
+    return {"family": name, "V": V, "median_size": med(sizes), "small": sum(x < 1 / cores for x in sizes) / len(sizes),
+            "full": sum(x == 1 for x in sizes) / len(sizes), "depth": med(depth), "width": med(width),
+            "all": t_seq / t_all, "levels": t_seq / t_lvl, "net": t_seq / t_net, "all_slower": all_slower / len(beacons),
+            "split": t_seq / t_split, "split_net": t_seq / t_split_net, "split_flag": t_seq / t_split_flag,
+            "medium": medium / len(beacons)}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sizes", type=int, nargs="*", default=[500, 1000, 2000])
@@ -330,7 +456,18 @@ def main():
                     help="skip the candidate-side algorithms when they need more pair tests than this")
     ap.add_argument("--witnesses", type=int, default=0, help="print witness statistics at this size instead")
     ap.add_argument("--reasons", type=int, default=0, help="print failure reasons at this size instead")
+    ap.add_argument("--trees", type=int, default=0, help="print the parallel attracted-tree cost model at this size instead")
     args = ap.parse_args()
+    if args.trees:
+        print("| Family | V | Median tree size | Trees under V/8 | Trees V/64 to V/2 | Trees = V | Median depth | "
+              "Median widest level | All steps | Wide levels | Net | Split | Split + net | Split + second trigger |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for name in args.families:
+            r = tree_statistics(name, args.trees, args.seed)
+            print(f"| {r['family']} | {r['V']:,} | {100 * r['median_size']:.1f}% | {100 * r['small']:.0f}% | {100 * r['medium']:.0f}% | "
+                  f"{100 * r['full']:.0f}% | {r['depth']:,} | {r['width']:,} | {r['all']:.2f}x | {r['levels']:.1f}x | {r['net']:.1f}x | "
+                  f"{r['split']:.1f}x | {r['split_net']:.1f}x | {r['split_flag']:.1f}x |", flush=True)
+        return
     if args.reasons:
         print("| Family | V | Failing pairs | No descent | Short of the perpendicular | Tie | Outside the kernel | In some dead cone |")
         print("|---|---|---|---|---|---|---|---|")

@@ -165,3 +165,47 @@ and the test stops at the first vertex that does not. No tree is built. `VertexK
 tries the vertices in the move-to-front order of MODEL.md §9; `IsInVertexKernel(b)` tries
 them fewest edges first. The size of an
 attracted set is available as `graph.AttractedTree(b).Count`.
+
+## Parallel execution
+
+```csharp
+var forest = graph.AttractionForest(0);                                       // sequential (default)
+var forest = graph.AttractionForest(0, new ParallelOptions());                // parallel, all cores
+var kernel = graph.VertexKernel(new ParallelOptions { MaxDegreeOfParallelism = 4 });
+```
+
+- `AttractedTree`, `AttractionForest`, `VertexKernel` and `IsInVertexKernel` take an
+  optional `ParallelOptions` (standard .NET: thread limit and `CancellationToken`).
+  `AttractionPath` has no parallel form: each step needs the previous one.
+- **Sequential by default.** Parallel runs only when asked.
+- **Same results as sequential**, always (same trees, same order). Property tests check it.
+- **Mutable graph:** a parallel call (like any call) must not run while the graph is
+  modified. A version counter detects it and the call throws `InvalidOperationException`.
+  The frozen copy has no such restriction.
+
+How each method runs in parallel (internal; thresholds tuned by benchmarks):
+
+| Method | Strategy |
+|---|---|
+| `AttractionForest` | Phase 1 in parallel: the greedy step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
+| `AttractedTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` greedy steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Greedy steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
+| `VertexKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
+| `IsInVertexKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
+
+`Freeze()` also sorts the neighbors of each vertex in parallel, internally.
+
+Measurements behind the `AttractedTree` strategy (cost model, 8 cores, 200 beacons per
+family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):
+
+| Family | All greedy steps in parallel | Split at queue `S` + step trigger |
+|---|---|---|
+| King's grid, Delaunay, dense random geometric | 6.9–8.0× | 5.9–6.4× |
+| Gabriel | 5.4× | 4.1× |
+| Sparse random geometric, spanning tree (small trees) | 0.01–0.14× (much slower) | 1.0× |
+| Cycle on a circle (large, narrow tree) | 8.0× | 1.6× |
+
+Computing every greedy step in parallel wastes work on small trees, so it is used only by
+`AttractionForest`. Starting the search sequentially and splitting into subtrees never
+loses. A further option, for large narrow trees, is to switch to all greedy steps in
+parallel once `V / cores` steps are spent (4.3× on the cycle); it is not in v1.
+
