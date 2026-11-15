@@ -53,4 +53,17 @@ internal static class ArithmeticBounds
         var largest = BigInteger.Pow(dimension, 3) << (6 * bits);
         return largest <= BigInteger.One << 127 ? ArithmeticPath.Int128 : ArithmeticPath.BigInteger;
     }
+
+    /// <summary>
+    /// The arithmetic for products of two coordinate differences, summed over the axes: dot
+    /// products and 2×2 minors (validation, MODEL.md §2 M2). They stay below
+    /// <c>d · 2^(2b)</c> in absolute value.
+    /// </summary>
+    public static ArithmeticPath ChooseDegreeTwo(int bits, int dimension)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bits);
+        ArgumentOutOfRangeException.ThrowIfLessThan(dimension, 1);
+        var largest = new BigInteger(Math.Max(dimension, 2)) << (2 * bits);
+        return largest <= BigInteger.One << 127 ? ArithmeticPath.Int128 : ArithmeticPath.BigInteger;
+    }
 }

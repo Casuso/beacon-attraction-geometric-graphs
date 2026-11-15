@@ -42,7 +42,8 @@ endpoints. The core is dimension-agnostic; the plane (`d = 2`) is the primary ca
    endpoint of. Vertex `w` lies in the interior of edge `uv` exactly when, with
    `r = v − u` and `s = w − u`:
    - `w` is collinear with `u` and `v`: `r × s = 0` in 2D, or `|r|²·|s|² = (r·s)²` in any
-     dimension; and
+     dimension (equivalently, every 2×2 minor `rᵢsⱼ − rⱼsᵢ` is zero, which needs only
+     products of two coordinates); and
    - `w` is strictly between them: `0 < s·r < r·r`.
 
 Other collinear configurations are allowed (for example, paths along a line, grids, or a
@@ -75,8 +76,11 @@ Building a graph of `V` vertices and `E` edges this way costs `O(V·E)` in total
 Implementations may use any index to find candidate vertices and edges faster, as long
 as every decision is made by the exact tests above.
 
-Validation can be disabled for trusted input. Nothing is checked then, and results on an
-invalid graph are unspecified.
+Validation can be disabled for trusted input. That skips the geometric checks (distinct
+positions, no vertex inside an edge), and results on a graph that breaks them are
+unspecified. Three checks always run: the precision and size of every coordinate (it must
+be stored exactly), self-loops, and duplicate edges (both cheap, and either would corrupt
+the neighbor lists).
 
 **Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
 vertex `v` has `K_V = {v}`. Two or more vertices with no edges form a disconnected

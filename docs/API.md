@@ -33,9 +33,29 @@ Every operation (add vertex, move vertex, add edge, remove edge) is checked indi
 when it is called and throws immediately. A rejected operation leaves the graph
 unchanged, so invalid data never enters it.
 
-Validation can be turned off when the graph is created (MODEL.md §2, E4). Nothing is
-checked then, and results on an invalid graph are unspecified. There is no separate
-"validate everything later" step.
+Validation can be turned off when the graph is created (MODEL.md §2, E4):
+`new GeometricGraph(2, 1, validate: false)`. That skips the geometric checks (coincident
+positions, vertex inside an edge); results on a graph that breaks them are unspecified.
+Precision, size limits, self-loops and duplicate edges are always checked. There is no
+separate "validate everything later" step.
+
+A rejected operation throws `GraphValidationException`, which lists every violation the
+operation would cause:
+
+```csharp
+public abstract record Violation;
+public sealed record CoincidentVertices(int First, int Second) : Violation;
+public sealed record VertexInsideEdge(int Vertex, Edge Edge) : Violation;
+public sealed record PrecisionExceeded(int Vertex) : Violation;
+public sealed record CoordinateOutOfRange(int Vertex) : Violation;   // |value · 10^k| > 2^126 − 1
+public sealed record SelfLoop(int Vertex) : Violation;
+public sealed record DuplicateEdge(Edge Edge) : Violation;
+```
+
+A vertex being added is referred to by the id it would get. Usage errors are not
+violations and throw the standard exceptions: an unknown vertex id
+(`ArgumentOutOfRangeException`), the wrong number of coordinates, NaN or infinity
+(`ArgumentException`).
 
 ## Operations
 
@@ -45,7 +65,34 @@ checked then, and results on an invalid graph are unspecified. There is no separ
 | Move vertex | yes | Checked like an addition, plus every edge at the vertex against all vertices. Rejected moves leave the graph unchanged. |
 | Remove vertex | **no** | Deferred (see `TODO.md`). |
 | Add edge | yes | Checked against all vertices (vertex inside the edge), self-loops and duplicates. |
-| Remove edge | yes | Removing an edge cannot create a violation, so it is never rejected. |
+| Remove edge | yes | Removing an edge cannot create a violation, so it is never rejected. Returns `false` if there was no such edge. |
+
+```csharp
+public sealed class GeometricGraph : IGeometricGraph
+{
+    public GeometricGraph(int dimension, int decimals, bool validate = true);
+
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates);   // also double, float, long
+    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);  // same overloads
+    public void AddEdge(int u, int v);
+    public bool RemoveEdge(int u, int v);
+}
+
+public interface IGeometricGraph          // also implemented by the frozen copy
+{
+    int Dimension { get; }
+    int Decimals { get; }
+    int VertexCount { get; }
+    int EdgeCount { get; }
+    IReadOnlyList<decimal> Coordinates(int vertex);   // original units
+    IReadOnlyList<int> Neighbors(int vertex);
+    bool HasEdge(int u, int v);
+    IEnumerable<Edge> Edges { get; }                  // each edge once, smaller id first
+}
+```
+
+Integer literals pick the `long` overload (`g.AddVertex(4, 1)`); a literal with a decimal
+point picks `double` (`g.AddVertex(2, 0.5)`).
 
 ## Identity
 
@@ -55,6 +102,12 @@ checked then, and results on an invalid graph are unspecified. There is no separ
 - **Edges** have no id and no stored orientation. An edge is identified by its two
   endpoints: `(u, v)` and `(v, u)` name the same edge. Duplicates are rejected, so the
   pair is unique.
+- **`Edge` values** are ordered pairs, `readonly record struct Edge(int U, int V)`, because
+  a path reports a dead point's edge in the direction of travel. `Edge(0, 1)` and
+  `Edge(1, 0)` are different values; `edge.Normalized()` puts the smaller id first.
+- **Storage.** A vertex is its id: there are no vertex objects. Coordinates live in one
+  flat `Int128` array, neighbors in one list per vertex. There is no separate edge set:
+  duplicate checks and `HasEdge` scan the shorter neighbor list.
 
 ## Reported values
 
