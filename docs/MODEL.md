@@ -273,6 +273,28 @@ A consequence used to compute the kernel (not stated in the thesis):
    vertex 3 stops at a dead point on `(3, 4)`, so `0 ∉ K_V(G)` and vertices 4–7 are never
    examined.
 
+4. **Dead zones.** The dead zone `D(v)` of a vertex `v` is the set of positions `x ≠ v`
+   such that the first greedy step of `v` fails when the beacon is at `x`. Then
+   `K_V(G) = { b : b ∉ D(v) for every vertex v ≠ b }`.
+
+   *Proof.* By result 3, `b ∈ K_V(G)` exactly when no `v ≠ b` fails its first step under
+   `b`, that is, when `b ∉ D(v)` for every `v ≠ b`. ∎
+
+   The shape of `D(v)` follows from R1–R3 and P3. Outside `D(v)` the positions form one
+   convex piece per edge `vw`: those where `vw` is strictly steepest and that are not short
+   of the perpendicular through `w` (`(x − w)·(w − v) ≥ 0`). So `D(v)` is star-shaped
+   around `v`: along any ray from `v`, the dead positions are a first stretch of the ray,
+   or the whole ray. It contains the **dead cone** of `v`, the positions at 90° or more
+   from every edge of `v` (no descending edge, R3).
+
+   Example: `v = (0,0)` with neighbors `(4,0)`, `(0,3)`, `(−3,2)`. A beacon at `(3,2)` is
+   in `D(v)` (steepest edge to `(4,0)`, `n = 12 < m = 16`); at `(6,3)` it is not
+   (`24 ≥ 16`); at `(5,5)` it is (a tie); at `(−2,−5)` it is (dead cone).
+
+   Consequence used by the kernel algorithm (§9): a vertex `v` that eliminates one
+   candidate eliminates every candidate inside `D(v)`, so it is worth testing first.
+   Details and measurements: [`research/vertex-kernel.md`](research/vertex-kernel.md).
+
 ## 7. Dimensions
 
 | Works in any dimension | Planar only |
@@ -335,6 +357,15 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | `K_V(G)` | `O(VE)` | `O(V²(1 + log(E/V)))` |
 | `b ∈ K_V(G)`? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
 
+**Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
+which is checked first in `O(V + E)`. Otherwise every candidate gets the early-exit test,
+and the vertices are tried in a **move-to-front** order: start with the vertices sorted by
+number of edges, fewest first (their dead zones are the largest), and whenever a vertex
+fails for a candidate, move it to the front of the list (§6, result 4). The order changes
+only the number of tests, never the result. Confirming a kernel vertex always needs all
+`V − 1` tests, so the bounds above do not change; the order helps when the kernel is
+small or empty. A single `b ∈ K_V(G)` test uses the fewest-edges-first order.
+
 ## 10. Correspondence with the thesis
 
 | Thesis | This spec |
@@ -360,6 +391,7 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 
 - The early-exit kernel test (§6, result 3), a consequence of the forest theorem. The
   thesis computes `|A_V(b)|` for every `b` instead.
+- Dead zones (§6, result 4) and the move-to-front order of the kernel algorithm (§9).
 
 ## 11. Open questions
 

@@ -161,5 +161,7 @@ bool inside = graph.IsInVertexKernel(5);       // true
 
 (The explainer playground graph.) Both use the early-exit test of MODEL.md §6, result 3:
 `b` is in the kernel when every other vertex has a greedy step that reaches its neighbor,
-and the test stops at the first vertex that does not. No tree is built. The size of an
+and the test stops at the first vertex that does not. No tree is built. `VertexKernel()`
+tries the vertices in the move-to-front order of MODEL.md §9; `IsInVertexKernel(b)` tries
+them fewest edges first. The size of an
 attracted set is available as `graph.AttractedTree(b).Count`.

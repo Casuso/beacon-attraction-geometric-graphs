@@ -46,10 +46,11 @@ Possible variants for later:
       no free `O(log d)` analog; evaluate if ever needed.
 
 ## Research
-- [ ] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
-      Its section 8 has two proposals awaiting a decision: the move-to-front witness
-      order for v1, and a witness-side search with a k-d tree for the 2D frozen copy.
-      Open questions: a reduction from Hopcroft's problem, exact integer pruning, 3D.
+- [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
+      Decided: v1 uses the move-to-front order (MODEL.md §9) and dead zones are in the
+      spec (MODEL.md §6, result 4). Not planned: the witness-side k-d tree search and the
+      range-searching structures (complex, and no gain for dense graphs).
+      Still open, for interest only: a reduction from Hopcroft's problem.
 
 ## Project (deferred)
 - [x] Repository name: `beacon-attraction-geometric-graphs`.

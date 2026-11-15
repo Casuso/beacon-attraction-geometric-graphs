@@ -1,8 +1,10 @@
 # Vertex kernel: can it be computed faster?
 
-Research note, November 2026. It is not part of the specification: nothing here
-changes [`MODEL.md`](../MODEL.md) or [`API.md`](../API.md). Section 8 lists what I
-propose to change.
+Research note, November 2026. It is not part of the specification.
+
+**Decision (November 2026).** Adopted: the move-to-front order (MODEL.md §9) and dead
+zones as result 4 of MODEL.md §6. Not adopted: the witness-side search of section 6 and
+the range-searching structures of section 5.
 
 ## The question
 
