@@ -12,7 +12,8 @@ Items marked **open** are still being discussed.
 - **Frozen copy.** `Freeze()` returns an immutable, optimized copy of the graph. It
   builds the structures that need the whole graph (for example the 2D circular order
   of neighbors). Results computed from a frozen copy never go stale.
-- Dimension and fixed precision `k` are given when the graph is created. A vertex with
+- Dimension and fixed precision `k` are given when the graph is created, both required:
+  `new GeometricGraph(dimension: 2, decimals: 2)`, with `0 ≤ k ≤ 28`. A vertex with
   the wrong number of coordinates is rejected.
 
 ## Coordinate input

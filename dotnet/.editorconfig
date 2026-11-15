@@ -47,3 +47,5 @@ dotnet_naming_style.pascal.capitalization = pascal_case
 [tests/**.cs]
 # Test names read as sentences: Method_Condition_Result
 dotnet_diagnostic.CA1707.severity = none
+# Literal arrays in assertions are clearer than static fields
+dotnet_diagnostic.CA1861.severity = none

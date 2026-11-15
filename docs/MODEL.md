@@ -312,8 +312,9 @@ interface is decided during class design.
 
 ### 8.1 Precision and scaling
 
-- A graph is created with a fixed number of decimal places `k`
-  (suggested default and recommended maximum: 4).
+- A graph is created with a fixed number of decimal places `k`, chosen explicitly (there is
+  no default). Allowed: `0 ≤ k ≤ 28` (the most decimals a C# `decimal` holds).
+  Recommended maximum: 4.
 - Every input coordinate must have at most `k` decimals; otherwise it is rejected.
 - Coordinates are stored as integers: `X = value × 10ᵏ`. Scaling the whole picture by a
   positive constant changes no predicate result.
@@ -326,20 +327,26 @@ interface is decided during class design.
 
 - Stored type: `Int128`. Hard limit: `|X| ≤ 2¹²⁶ − 1` (≈ 8.5 × 10³⁷), so the difference of
   any two coordinates fits. Input beyond the limit is rejected when the vertex is added.
-- Each predicate evaluation checks `b`, the bit length of the largest component of the
-  difference vectors it uses, and computes in `Int128` when safe, otherwise in
-  `BigInteger`. Stored values never change.
+- The arithmetic is chosen once per query from `b`, the bit length of the largest
+  coordinate difference in the graph (largest `max − min` over the axes, tracked as
+  vertices are added or moved). Every difference vector a predicate uses has components
+  below `2ᵇ`. The query computes in `Int128` when the most demanding predicate it uses is
+  safe, otherwise in `BigInteger`. Stored values never change.
 
 | Predicate | Largest intermediate value | `Int128` safe when |
 |---|---|---|
 | P1, P3 | `d · 2²ᵇ` | `b ≤ 62` |
 | P2 tangent form (2D) | `2⁴ᵇ⁺²` | `b ≤ 31` |
-| P2 cosine form (`d ≤ 5`) | `d³ · 2⁶ᵇ` | `b ≤ 20` |
+| P2 cosine form (`d ≤ 5`) | `d³ · 2⁶ᵇ` | `b ≤ 20` (in general: `d³ · 2⁶ᵇ ≤ 2¹²⁷`) |
+
+A 2D query uses the tangent form, so it runs in `Int128` when `b ≤ 31`. A query in any
+other dimension uses the cosine form.
 
 In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs in `Int128`.
 
 - The `Int128` path runs in **checked** arithmetic: an overflow throws instead of wrapping.
-- A **reference mode** forces `BigInteger` everywhere. Property tests compare both modes.
+- A **reference mode** forces `BigInteger` everywhere. It is internal (for tests), not a
+  public option. Property tests compare both modes.
 - Planned later optimization: a floating-point filter (double plus a proven error bound)
   in front of the exact evaluation. Ties and right angles always reach the exact path.
 

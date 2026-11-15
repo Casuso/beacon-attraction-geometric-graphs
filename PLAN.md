@@ -94,7 +94,9 @@ beacon-attraction-geometric-graphs/
 ### Phase 2: C# implementation, v1
 - [x] Projects: solution, shared settings, library, tests (with a check of the
       conformance files), benchmarks. Build, tests and format check pass.
-- [ ] Numeric layer and predicates P1–P3, with unit tests on the worked examples.
+- [x] Numeric layer and predicates P1–P3, with unit tests on the worked examples,
+      property tests (Int128 vs. BigInteger, tangent vs. cosine) and the predicate
+      conformance cases.
 - [ ] Graph construction and validation (precision, limits, general position): hash set of
       positions, linear scan with bounding-box filter, behind an internal validator
       interface (see `TODO.md`).
@@ -102,7 +104,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Vertex kernel `K_V(G)` and `IsInVertexKernel(b)`: connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).
 - [ ] 2D acceleration: circular sorting and the binary-search algorithms.
-- [ ] Conformance runner.
+- [ ] Conformance runner: predicates done; validation, attraction and kernels to come.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
       by definition (`AttractedTree(b).Count == V`).
