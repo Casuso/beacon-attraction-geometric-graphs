@@ -29,4 +29,19 @@ public interface IGeometricGraph
 
     /// <summary>Whether the edge <c>u–v</c> exists (in either order).</summary>
     bool HasEdge(int u, int v);
+
+    /// <summary>
+    /// Where an object starting at <paramref name="vertex"/> ends up under <paramref name="beacon"/>,
+    /// read from the end back to the vertex (MODEL.md §6). Computes only the steps along the path.
+    /// </summary>
+    AttractionPath AttractionPath(int beacon, int vertex);
+
+    /// <summary>
+    /// The vertices attracted by <paramref name="beacon"/>, as a tree rooted at the beacon
+    /// (MODEL.md §6). Computes the steps of that tree and its neighbors only.
+    /// </summary>
+    AttractionTree AttractedTree(int beacon);
+
+    /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One greedy step per vertex.</summary>
+    AttractionForest AttractionForest(int beacon);
 }

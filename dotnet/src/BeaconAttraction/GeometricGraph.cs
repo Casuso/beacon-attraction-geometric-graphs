@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using BeaconAttraction.Attraction;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 
@@ -14,7 +15,7 @@ namespace BeaconAttraction;
 /// Storage: a vertex is its id. Coordinates live in one flat array of scaled integers
 /// (<c>value · 10^k</c>), neighbors in one list per vertex.
 /// </remarks>
-public sealed class GeometricGraph : IGeometricGraph
+public sealed class GeometricGraph : IGeometricGraph, IGraphView
 {
     private readonly Precision _precision;
     private readonly bool _validate;
@@ -75,6 +76,14 @@ public sealed class GeometricGraph : IGeometricGraph
 
     /// <summary>Increases with every change; used to detect changes during a query.</summary>
     internal int Version { get; private set; }
+
+    /// <summary>Reference mode (tests only): every query computes with <see cref="System.Numerics.BigInteger"/>.</summary>
+    internal bool ReferenceMode { get; set; }
+
+    Precision IGraphView.Precision => _precision;
+
+    ArithmeticPath IGraphView.QueryArithmetic =>
+        ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width([])), Dimension, ReferenceMode);
 
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <remarks>
@@ -199,6 +208,29 @@ public sealed class GeometricGraph : IGeometricGraph
     }
 
     /// <inheritdoc/>
+    /// <inheritdoc/>
+    public AttractionPath AttractionPath(int beacon, int vertex)
+    {
+        CheckVertex(beacon);
+        CheckVertex(vertex);
+        return Unchanged(Version, AttractionBuilder.Path(this, beacon, vertex));
+    }
+
+    /// <inheritdoc/>
+    public AttractionTree AttractedTree(int beacon)
+    {
+        CheckVertex(beacon);
+        return Unchanged(Version, AttractionBuilder.AttractedTree(this, beacon));
+    }
+
+    /// <inheritdoc/>
+    public AttractionForest AttractionForest(int beacon)
+    {
+        CheckVertex(beacon);
+        return Unchanged(Version, AttractionBuilder.Forest(this, beacon));
+    }
+
+    /// <inheritdoc/>
     public bool HasEdge(int u, int v)
     {
         CheckVertex(u);
@@ -208,6 +240,10 @@ public sealed class GeometricGraph : IGeometricGraph
     }
 
     /// <summary>The scaled coordinates of a vertex (no copy).</summary>
+    ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_neighbors[vertex]);
+
+    ReadOnlySpan<Int128> IGraphView.Position(int vertex) => Position(vertex);
+
     internal ReadOnlySpan<Int128> Position(int vertex) =>
         CollectionsMarshal.AsSpan(_coords).Slice(vertex * Dimension, Dimension);
 
@@ -215,7 +251,14 @@ public sealed class GeometricGraph : IGeometricGraph
     /// The arithmetic for validation tests (products of two differences), with the
     /// bounding box extended by <paramref name="extra"/> (a position not yet stored).
     /// </summary>
-    internal ArithmeticPath ValidationArithmetic(ReadOnlySpan<Int128> extra)
+    internal ArithmeticPath ValidationArithmetic(ReadOnlySpan<Int128> extra) =>
+        ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(Width(extra)), Dimension);
+
+    /// <summary>
+    /// The widest extent of the bounding box over the axes, extended by <paramref name="extra"/>
+    /// (a position not yet stored). Every coordinate difference is at most this wide.
+    /// </summary>
+    private Int128 Width(ReadOnlySpan<Int128> extra)
     {
         Int128 largest = 0;
         for (var i = 0; i < Dimension; i++)
@@ -235,8 +278,13 @@ public sealed class GeometricGraph : IGeometricGraph
             largest = Int128.Max(largest, hi - lo);
         }
 
-        return ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(largest), Dimension);
+        return largest;
     }
+
+    private T Unchanged<T>(int version, T result) =>
+        Version == version
+            ? result
+            : throw new InvalidOperationException("The graph was modified while the query ran.");
 
     private Int128[] Scale(ReadOnlySpan<decimal> coordinates, int vertex)
     {
