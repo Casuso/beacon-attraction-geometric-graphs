@@ -79,58 +79,58 @@ public sealed class GeometricGraph : IGeometricGraph
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <exception cref="GraphValidationException">The vertex would make the graph invalid.</exception>
     public int AddVertex(params ReadOnlySpan<decimal> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount));
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<double> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount));
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<float> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount));
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<long> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount));
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<int> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount));
 
     /// <summary>Moves a vertex to a new position.</summary>
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex));
     }
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<double> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex));
     }
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<float> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex));
     }
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<long> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex));
     }
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<int> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex));
     }
 
     /// <summary>Adds the edge <c>u–v</c>.</summary>
@@ -241,36 +241,73 @@ public sealed class GeometricGraph : IGeometricGraph
         return ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(largest), Dimension);
     }
 
-    private delegate (ScaleResult Result, Int128 Scaled) Scaler<T>(Precision precision, T value);
-
-    private Int128[] Scale<T>(ReadOnlySpan<T> coordinates, int vertex, Scaler<T> scaler)
+    private Int128[] Scale(ReadOnlySpan<decimal> coordinates, int vertex)
     {
-        if (coordinates.Length != Dimension)
-        {
-            throw new ArgumentException(
-                $"Expected {Dimension} coordinates, got {coordinates.Length}.", nameof(coordinates));
-        }
-
-        var scaled = new Int128[Dimension];
+        var scaled = NewPosition(coordinates.Length);
         for (var i = 0; i < scaled.Length; i++)
         {
-            var (result, value) = scaler(_precision, coordinates[i]);
-            switch (result)
-            {
-                case ScaleResult.Ok:
-                    scaled[i] = value;
-                    break;
-                case ScaleResult.TooManyDecimals:
-                    throw new GraphValidationException([new PrecisionExceeded(vertex)]);
-                case ScaleResult.OverLimit:
-                    throw new GraphValidationException([new CoordinateOutOfRange(vertex)]);
-                default:
-                    throw new ArgumentException("Coordinates must be finite numbers.", nameof(coordinates));
-            }
+            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
         }
 
         return scaled;
     }
+
+    private Int128[] Scale(ReadOnlySpan<double> coordinates, int vertex)
+    {
+        var scaled = NewPosition(coordinates.Length);
+        for (var i = 0; i < scaled.Length; i++)
+        {
+            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
+        }
+
+        return scaled;
+    }
+
+    private Int128[] Scale(ReadOnlySpan<float> coordinates, int vertex)
+    {
+        var scaled = NewPosition(coordinates.Length);
+        for (var i = 0; i < scaled.Length; i++)
+        {
+            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
+        }
+
+        return scaled;
+    }
+
+    private Int128[] Scale(ReadOnlySpan<long> coordinates, int vertex)
+    {
+        var scaled = NewPosition(coordinates.Length);
+        for (var i = 0; i < scaled.Length; i++)
+        {
+            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
+        }
+
+        return scaled;
+    }
+
+    private Int128[] Scale(ReadOnlySpan<int> coordinates, int vertex)
+    {
+        var scaled = NewPosition(coordinates.Length);
+        for (var i = 0; i < scaled.Length; i++)
+        {
+            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
+        }
+
+        return scaled;
+    }
+
+    private Int128[] NewPosition(int count) =>
+        count == Dimension
+            ? new Int128[Dimension]
+            : throw new ArgumentException($"Expected {Dimension} coordinates, got {count}.");
+
+    private static Int128 Accept(ScaleResult result, Int128 scaled, int vertex) => result switch
+    {
+        ScaleResult.Ok => scaled,
+        ScaleResult.TooManyDecimals => throw new GraphValidationException([new PrecisionExceeded(vertex)]),
+        ScaleResult.OverLimit => throw new GraphValidationException([new CoordinateOutOfRange(vertex)]),
+        _ => throw new ArgumentException("Coordinates must be finite numbers."),
+    };
 
     private int AddScaled(Int128[] position)
     {
