@@ -218,7 +218,7 @@ public sealed class GeometricGraph : IGeometricGraph
     /// The arithmetic for validation tests (products of two differences), with the
     /// bounding box extended by <paramref name="extra"/> (a position not yet stored).
     /// </summary>
-    internal ArithmeticPath DegreeTwoPath(ReadOnlySpan<Int128> extra)
+    internal ArithmeticPath ValidationArithmetic(ReadOnlySpan<Int128> extra)
     {
         Int128 largest = 0;
         for (var i = 0; i < Dimension; i++)
