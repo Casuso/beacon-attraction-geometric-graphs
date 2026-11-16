@@ -122,6 +122,33 @@ public class PrecisionTests
     }
 
     [Theory]
+    [InlineData("0.25", 2)]
+    [InlineData("-3.5", 2)]
+    [InlineData("0", 0)]
+    [InlineData("-0.0001", 4)]
+    [InlineData("79228162514264337593543950335", 0)]   // decimal.MaxValue
+    [InlineData("1000000000", 28)]                     // stored as 10^37: needs its zeros dropped
+    [InlineData("0.0000000000000000000000000001", 28)]
+    public void ToDecimal_IsTheExactInverseOfTryScale(string text, int k)
+    {
+        var p = Precision.Create(k);
+        var value = decimal.Parse(text, CultureInfo.InvariantCulture);
+
+        Assert.Equal(ScaleResult.Ok, p.TryScale(value, out var scaled));
+        Assert.Equal(value, p.ToDecimal(scaled));
+    }
+
+    [Fact]
+    public void ToDecimal_DropsTrailingZeros()
+    {
+        var p = Precision.Create(2);
+        p.TryScale(0.10m, out var scaled);
+
+        Assert.Equal("0.1", p.ToDecimal(scaled).ToString(CultureInfo.InvariantCulture));
+        Assert.Equal("3", p.ToDecimal(300).ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(29)]
     public void Create_OutsideTheRange_Throws(int k)

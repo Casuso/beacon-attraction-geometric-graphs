@@ -169,7 +169,7 @@ public sealed class GeometricGraph : IGeometricGraph
         var result = new decimal[Dimension];
         for (var i = 0; i < result.Length; i++)
         {
-            result[i] = ExactPoint.RationalToDecimal(position[i], _precision.Scale);
+            result[i] = _precision.ToDecimal(position[i]);
         }
 
         return result;

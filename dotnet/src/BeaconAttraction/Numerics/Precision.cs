@@ -32,6 +32,8 @@ internal readonly struct Precision
 
     private static readonly Int128[] _powersOf10 = BuildPowersOf10();
 
+    private static readonly Int128 _maxDecimalMantissa = (Int128.One << 96) - 1;
+
     private Precision(int decimals)
     {
         Decimals = decimals;
@@ -194,6 +196,36 @@ internal readonly struct Precision
 
         scaled = (Int128)value * Scale;
         return ScaleResult.Ok;
+    }
+
+    /// <summary>
+    /// The inverse of <c>TryScale</c>: a stored value back in original units,
+    /// <c>scaled / 10^k</c>, exactly. Trailing zeros are dropped, so <c>0.10</c> comes back as
+    /// <c>0.1</c>.
+    /// </summary>
+    /// <exception cref="OverflowException">
+    /// The value does not fit a <see cref="decimal"/>. Values stored through <c>TryScale</c>
+    /// always fit, because each came from a <see cref="decimal"/>.
+    /// </exception>
+    public decimal ToDecimal(Int128 scaled)
+    {
+        var negative = scaled < Int128.Zero;
+        var mantissa = Int128.Abs(scaled);
+        var scale = Decimals;
+        while (scale > 0 && mantissa % 10 == Int128.Zero)
+        {
+            mantissa /= 10;
+            scale--;
+        }
+
+        if (mantissa > _maxDecimalMantissa)
+        {
+            throw new OverflowException("The value does not fit a decimal.");
+        }
+
+        var bits = (UInt128)mantissa;
+        return new decimal(
+            (int)(uint)bits, (int)(uint)(bits >> 32), (int)(uint)(bits >> 64), negative && mantissa != Int128.Zero, (byte)scale);
     }
 
     private static Int128[] BuildPowersOf10()
