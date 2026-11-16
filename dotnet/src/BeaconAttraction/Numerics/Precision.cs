@@ -139,7 +139,10 @@ internal readonly struct Precision
         return TryScale((decimal)value, out scaled);
     }
 
-    /// <summary>Scales an integer (<see cref="int"/> values use this overload too).</summary>
+    /// <summary>Scales an <see cref="int"/>, through <see cref="TryScale(long, out Int128)"/>.</summary>
+    public ScaleResult TryScale(int value, out Int128 scaled) => TryScale((long)value, out scaled);
+
+    /// <summary>Scales a <see cref="long"/>.</summary>
     public ScaleResult TryScale(long value, out Int128 scaled)
     {
         scaled = Int128.Zero;
