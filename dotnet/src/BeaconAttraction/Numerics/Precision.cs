@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace BeaconAttraction.Numerics;
 
 /// <summary>Outcome of scaling one input coordinate (MODEL.md §8.1, §8.2).</summary>
@@ -56,6 +58,43 @@ internal readonly struct Precision
 
     /// <summary><c>10^e</c> for <c>0 ≤ e ≤ 38</c>.</summary>
     public static Int128 PowerOf10(int e) => _powersOf10[e];
+
+    /// <summary>
+    /// Scales a value of any supported input type (<see cref="decimal"/>, <see cref="double"/>,
+    /// <see cref="float"/>, <see cref="long"/>, <see cref="int"/>) by forwarding to its overload.
+    /// The JIT compiles one copy per type, in which the type tests are constants.
+    /// </summary>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a supported input type.</exception>
+    public ScaleResult TryScale<T>(T value, out Int128 scaled)
+        where T : struct, INumberBase<T>
+    {
+        if (typeof(T) == typeof(decimal))
+        {
+            return TryScale((decimal)(object)value, out scaled);
+        }
+
+        if (typeof(T) == typeof(double))
+        {
+            return TryScale((double)(object)value, out scaled);
+        }
+
+        if (typeof(T) == typeof(float))
+        {
+            return TryScale((float)(object)value, out scaled);
+        }
+
+        if (typeof(T) == typeof(long))
+        {
+            return TryScale((long)(object)value, out scaled);
+        }
+
+        if (typeof(T) == typeof(int))
+        {
+            return TryScale((int)(object)value, out scaled);
+        }
+
+        throw new NotSupportedException($"Coordinates of type {typeof(T).Name} are not supported.");
+    }
 
     /// <summary>Scales a <see cref="decimal"/> exactly. Trailing zeros beyond <c>k</c> are accepted.</summary>
     public ScaleResult TryScale(decimal value, out Int128 scaled)

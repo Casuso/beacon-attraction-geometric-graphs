@@ -1,3 +1,4 @@
+using System.Numerics;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 
@@ -241,51 +242,8 @@ public sealed class GeometricGraph : IGeometricGraph
         return ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(largest), Dimension);
     }
 
-    private Int128[] Scale(ReadOnlySpan<decimal> coordinates, int vertex)
-    {
-        var scaled = NewPosition(coordinates.Length);
-        for (var i = 0; i < scaled.Length; i++)
-        {
-            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
-        }
-
-        return scaled;
-    }
-
-    private Int128[] Scale(ReadOnlySpan<double> coordinates, int vertex)
-    {
-        var scaled = NewPosition(coordinates.Length);
-        for (var i = 0; i < scaled.Length; i++)
-        {
-            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
-        }
-
-        return scaled;
-    }
-
-    private Int128[] Scale(ReadOnlySpan<float> coordinates, int vertex)
-    {
-        var scaled = NewPosition(coordinates.Length);
-        for (var i = 0; i < scaled.Length; i++)
-        {
-            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
-        }
-
-        return scaled;
-    }
-
-    private Int128[] Scale(ReadOnlySpan<long> coordinates, int vertex)
-    {
-        var scaled = NewPosition(coordinates.Length);
-        for (var i = 0; i < scaled.Length; i++)
-        {
-            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
-        }
-
-        return scaled;
-    }
-
-    private Int128[] Scale(ReadOnlySpan<int> coordinates, int vertex)
+    private Int128[] Scale<T>(ReadOnlySpan<T> coordinates, int vertex)
+        where T : struct, INumberBase<T>
     {
         var scaled = NewPosition(coordinates.Length);
         for (var i = 0; i < scaled.Length; i++)

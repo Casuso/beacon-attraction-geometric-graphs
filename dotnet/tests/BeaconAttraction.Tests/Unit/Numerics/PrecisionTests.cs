@@ -87,6 +87,21 @@ public class PrecisionTests
     }
 
     [Fact]
+    public void GenericEntryPoint_ForwardsToEachOverload()
+    {
+        var p = Precision.Create(1);
+
+        Assert.Equal(ScaleResult.Ok, p.TryScale<decimal>(0.5m, out var a));
+        Assert.Equal(ScaleResult.Ok, p.TryScale<double>(0.1 + 0.2, out var b));    // 15 digits: 0.3
+        Assert.Equal(ScaleResult.Ok, p.TryScale<float>(0.1f, out var c));
+        Assert.Equal(ScaleResult.Ok, p.TryScale<long>(-4L, out var d));
+        Assert.Equal(ScaleResult.Ok, p.TryScale<int>(7, out var e));
+        Assert.Equal(ScaleResult.TooManyDecimals, p.TryScale<decimal>(0.25m, out _));
+        Assert.Equal([(Int128)5, 3, 1, -40, 70], [a, b, c, d, e]);
+        Assert.Throws<NotSupportedException>(() => p.TryScale<short>(1, out _));
+    }
+
+    [Fact]
     public void Long_AtTheLimitEdge()
     {
         // long.MaxValue ≈ 9.2e18. With k = 18: 9.2e36 < 2^126 − 1 ≈ 8.5e37.
