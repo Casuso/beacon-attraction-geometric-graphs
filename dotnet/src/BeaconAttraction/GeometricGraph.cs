@@ -245,7 +245,13 @@ public sealed class GeometricGraph : IGeometricGraph
     private Int128[] Scale<T>(ReadOnlySpan<T> coordinates, int vertex)
         where T : struct, INumberBase<T>
     {
-        var scaled = NewPosition(coordinates.Length);
+        if (coordinates.Length != Dimension)
+        {
+            throw new ArgumentException(
+                $"Expected {Dimension} coordinates, got {coordinates.Length}.", nameof(coordinates));
+        }
+
+        var scaled = new Int128[Dimension];
         for (var i = 0; i < scaled.Length; i++)
         {
             scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
@@ -253,11 +259,6 @@ public sealed class GeometricGraph : IGeometricGraph
 
         return scaled;
     }
-
-    private Int128[] NewPosition(int count) =>
-        count == Dimension
-            ? new Int128[Dimension]
-            : throw new ArgumentException($"Expected {Dimension} coordinates, got {count}.");
 
     private static Int128 Accept(ScaleResult result, Int128 scaled, int vertex) => result switch
     {
