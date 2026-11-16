@@ -254,19 +254,17 @@ public sealed class GeometricGraph : IGeometricGraph
         var scaled = new Int128[Dimension];
         for (var i = 0; i < scaled.Length; i++)
         {
-            scaled[i] = Accept(_precision.TryScale(coordinates[i], out var s), s, vertex);
+            scaled[i] = _precision.TryScale(coordinates[i], out var s) switch
+            {
+                ScaleResult.Ok => s,
+                ScaleResult.TooManyDecimals => throw new GraphValidationException([new PrecisionExceeded(vertex)]),
+                ScaleResult.OverLimit => throw new GraphValidationException([new CoordinateOutOfRange(vertex)]),
+                _ => throw new ArgumentException("Coordinates must be finite numbers.", nameof(coordinates)),
+            };
         }
 
         return scaled;
     }
-
-    private static Int128 Accept(ScaleResult result, Int128 scaled, int vertex) => result switch
-    {
-        ScaleResult.Ok => scaled,
-        ScaleResult.TooManyDecimals => throw new GraphValidationException([new PrecisionExceeded(vertex)]),
-        ScaleResult.OverLimit => throw new GraphValidationException([new CoordinateOutOfRange(vertex)]),
-        _ => throw new ArgumentException("Coordinates must be finite numbers."),
-    };
 
     private int AddScaled(Int128[] position)
     {
