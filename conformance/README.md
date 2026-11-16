@@ -102,6 +102,10 @@ violations it reports. A rejected operation must leave the graph unchanged.
 | `move_vertex` | `{"vertex": v, "to": [coordinates]}` |
 | `remove_edge` | `[u, v]` (always accepted) |
 
+For `add_edge` and `remove_edge`, `expected` also has `changed`: `false` when the edge
+already existed (add) or did not exist (remove). Those operations are accepted and leave
+the graph unchanged, like adding to or removing from a set.
+
 `violations` is every violation the operation would cause, compared as a set. A vertex
 being added is referred to by the id it would get (the current vertex count). The kinds:
 
@@ -111,10 +115,9 @@ being added is referred to by the id it would get (the current vertex count). Th
 | `vertex_inside_edge` | `vertex`, `edge` |
 | `precision_exceeded` | `vertex` (reported alone: nothing else is checked) |
 | `self_loop` | `edge` (reported alone) |
-| `duplicate_edge` | `edge`, as named in the operation |
 
-Usage errors (an unknown vertex id, the wrong number of coordinates, removing an edge that
-does not exist) and implementation-specific limits (such as the C# `Int128` coordinate
+Usage errors (an unknown vertex id, the wrong number of coordinates) and
+implementation-specific limits (such as the C# `Int128` coordinate
 limit) are tested in each implementation's own tests, not here.
 
 ## Attraction cases

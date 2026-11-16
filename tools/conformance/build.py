@@ -144,7 +144,7 @@ for name, desc, spec, op in [
     ("overlapping-edges", "Edge 0–1 would overlap edge 2–3: vertices 2 and 3 lie inside it.",
      gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(2, 3)]), {"add_edge": [0, 1]}),
     ("self-loop", "An edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 1]}),
-    ("duplicate-edge", "Edge 0–1 again, named in the opposite order.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 0]}),
+    ("existing-edge", "Edge 0–1 again, named in the opposite order: accepted, nothing changes.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 0]}),
     # move_vertex
     ("move-ok", "Moving a vertex to a free position.", gspec(0, TRI, [(0, 1), (1, 2), (2, 0)]), {"move_vertex": {"vertex": 2, "to": ["2", "5"]}}),
     ("move-same-position", "Moving a vertex to where it already is: allowed.",
@@ -157,12 +157,15 @@ for name, desc, spec, op in [
      gspec(0, [(0, 0), (4, 4), (2, 0)], [(0, 1)]), {"move_vertex": {"vertex": 1, "to": ["4", "0"]}}),
     # remove_edge
     ("remove-edge", "Removing an edge never creates a violation.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [2, 1]}),
+    ("remove-missing-edge", "Removing an edge that does not exist: accepted, nothing changes.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [0, 2]}),
 ]:
     G = Graph(spec)
     assert not G.violations(), name
     viol = G.check(op)
-    val_cases.append({"name": name, "description": desc, "graph": spec, "operation": op,
-                      "expected": {"accepted": not viol, "violations": viol}})
+    expected = {"accepted": not viol, "violations": viol}
+    if not viol and next(iter(op)) in ("add_edge", "remove_edge"):
+        expected["changed"] = G.changes(op)
+    val_cases.append({"name": name, "description": desc, "graph": spec, "operation": op, "expected": expected})
 write("validation/validity.json", "Per-operation validity checks (MODEL.md §2, M2).", val_cases)
 
 # ---------------- attraction ----------------

@@ -66,9 +66,13 @@ automatically.
 | Operation | Checks | Cost |
 |---|---|---|
 | Add vertex `w` | precision; `w` against every position; `w` against every edge | `O(V + E)` |
-| Add edge `uv` | self-loop; duplicate; every vertex against `uv` | `O(V)` |
+| Add edge `uv` | self-loop; every vertex against `uv` | `O(V)` |
 | Move vertex `w` | as adding `w`, plus every vertex against each edge at `w` | `O(V + E + deg(w)·V)` |
-| Remove edge | none: removing an edge cannot create a violation | `O(1)` |
+| Remove edge | none: removing an edge cannot create a violation | `O(deg)` |
+
+Adding an edge that already exists (in either order) and removing an edge that does not
+exist are not errors: they change nothing, and the operation reports that nothing changed,
+like adding to or removing from a set.
 
 A vertex whose coordinates exceed the precision is rejected for that reason alone (its
 position cannot be represented), and a self-loop is rejected without further checks.
@@ -78,9 +82,9 @@ as every decision is made by the exact tests above.
 
 Validation can be disabled for trusted input. That skips the geometric checks (distinct
 positions, no vertex inside an edge), and results on a graph that breaks them are
-unspecified. Three checks always run: the precision and size of every coordinate (it must
-be stored exactly), self-loops, and duplicate edges (both cheap, and either would corrupt
-the neighbor lists).
+unspecified. Two checks always run: the precision and size of every coordinate (it must
+be stored exactly) and self-loops (cheap, and a self-loop would corrupt the neighbor
+lists). Existing edges are always detected, since that decides whether anything changes.
 
 **Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
 vertex `v` has `K_V = {v}`. Two or more vertices with no edges form a disconnected

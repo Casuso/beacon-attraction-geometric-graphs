@@ -80,14 +80,14 @@
       "description": "Completing a path along a line: allowed.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": [[0, 1]]},
       "operation": {"add_edge": [1, 2]},
-      "expected": {"accepted": true, "violations": []}
+      "expected": {"accepted": true, "violations": [], "changed": true}
     },
     {
       "name": "crossing",
       "description": "An edge crossing another (crossings are pass-through): allowed.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "4"], ["0", "4"], ["4", "0"]], "edges": [[0, 1]]},
       "operation": {"add_edge": [2, 3]},
-      "expected": {"accepted": true, "violations": []}
+      "expected": {"accepted": true, "violations": [], "changed": true}
     },
     {
       "name": "grid-3x3",
@@ -108,7 +108,7 @@
         "edges": [[1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [1, 4], [2, 5], [3, 6], [4, 7], [5, 8]]
       },
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": true, "violations": []}
+      "expected": {"accepted": true, "violations": [], "changed": true}
     },
     {
       "name": "same-direction-edges",
@@ -145,11 +145,11 @@
       "expected": {"accepted": false, "violations": [{"kind": "self_loop", "edge": [1, 1]}]}
     },
     {
-      "name": "duplicate-edge",
-      "description": "Edge 0–1 again, named in the opposite order.",
+      "name": "existing-edge",
+      "description": "Edge 0–1 again, named in the opposite order: accepted, nothing changes.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["1", "2"]], "edges": [[0, 1]]},
       "operation": {"add_edge": [1, 0]},
-      "expected": {"accepted": false, "violations": [{"kind": "duplicate_edge", "edge": [1, 0]}]}
+      "expected": {"accepted": true, "violations": [], "changed": false}
     },
     {
       "name": "move-ok",
@@ -198,7 +198,14 @@
       "description": "Removing an edge never creates a violation.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2]]},
       "operation": {"remove_edge": [2, 1]},
-      "expected": {"accepted": true, "violations": []}
+      "expected": {"accepted": true, "violations": [], "changed": true}
+    },
+    {
+      "name": "remove-missing-edge",
+      "description": "Removing an edge that does not exist: accepted, nothing changes.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2]]},
+      "operation": {"remove_edge": [0, 2]},
+      "expected": {"accepted": true, "violations": [], "changed": false}
     }
   ]
 }

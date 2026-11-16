@@ -65,14 +65,16 @@ public class GraphValidityProperties
                     case AddEdgeOp e when e.U < pts.Count && e.V < pts.Count:
                         {
                             var key = (Math.Min(e.U, e.V), Math.Max(e.U, e.V));
-                            var valid = e.U != e.V && !edges.Contains(key) && Valid(pts, [.. edges, key]);
-                            var accepted = Try(() => g.AddEdge(e.U, e.V));
-                            if (accepted != valid)
+                            var exists = edges.Contains(key);
+                            var valid = e.U != e.V && (exists || Valid(pts, [.. edges, key]));
+                            var added = false;
+                            var accepted = Try(() => added = g.AddEdge(e.U, e.V));
+                            if (accepted != valid || (accepted && added == exists))
                             {
                                 return false;
                             }
 
-                            if (accepted)
+                            if (added)
                             {
                                 edges.Add(key);
                             }

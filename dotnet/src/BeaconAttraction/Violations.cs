@@ -28,10 +28,6 @@ public sealed record CoordinateOutOfRange(int Vertex) : Violation;
 /// <param name="Vertex">The vertex.</param>
 public sealed record SelfLoop(int Vertex) : Violation;
 
-/// <summary>The edge already exists.</summary>
-/// <param name="Edge">The edge, as named in the operation.</param>
-public sealed record DuplicateEdge(Edge Edge) : Violation;
-
 /// <summary>An operation was rejected because it would make the graph invalid. The graph is unchanged.</summary>
 public sealed class GraphValidationException : ArgumentException
 {

@@ -143,13 +143,18 @@ class Graph:
             if u == v:
                 return [{"kind": "self_loop", "edge": [u, v]}]
             if any({a, b} == {u, v} for (a, b) in self.edges):
-                return [{"kind": "duplicate_edge", "edge": [u, v]}]
+                return []  # already there: accepted, nothing changes
             return [{"kind": "vertex_inside_edge", "vertex": x, "edge": [u, v]}
                     for x in range(n) if x not in (u, v) and self._inside(self.P[x], self.P[u], self.P[v])]
         if kind == "remove_edge":
-            assert any({a, b} == set(arg) for (a, b) in self.edges)
             return []
         raise ValueError(kind)
+
+    def changes(self, op):
+        """For add_edge and remove_edge: whether an accepted operation changes the graph."""
+        (kind, (u, v)), = op.items()
+        exists = any({a, b} == {u, v} for (a, b) in self.edges)
+        return not exists if kind == "add_edge" else exists
 
     def point(self, xs):  # scaled rational point -> original units, as strings
         return [rat(Fr(x) / 10 ** self.k) for x in xs]

@@ -27,9 +27,10 @@ public class ValidationConformanceTests
         var expected = c.GetProperty("expected");
 
         var actual = new List<Violation>();
+        bool? changed = null;
         try
         {
-            Apply(graph, c.GetProperty("operation"));
+            changed = Apply(graph, c.GetProperty("operation"));
         }
         catch (GraphValidationException e)
         {
@@ -43,13 +44,19 @@ public class ValidationConformanceTests
             $"expected [{string.Join(", ", expectedSet)}], got [{string.Join(", ", actualSet)}]");
         Assert.Equal(actual.Count, actualSet.Count);   // no violation reported twice
 
-        if (actual.Count > 0)
+        if (expected.TryGetProperty("changed", out var expectedChanged))
         {
-            Assert.Equal(before, Snapshot(graph));    // a rejected operation changes nothing
+            Assert.Equal(expectedChanged.GetBoolean(), changed);
+        }
+
+        if (actual.Count > 0 || changed == false)
+        {
+            Assert.Equal(before, Snapshot(graph));    // nothing changes
         }
     }
 
-    private static void Apply(GeometricGraph graph, JsonElement operation)
+    /// <summary>Applies the operation. For edge operations, returns whether the graph changed.</summary>
+    private static bool? Apply(GeometricGraph graph, JsonElement operation)
     {
         var property = operation.EnumerateObject().Single();
         var arg = property.Value;
@@ -57,29 +64,26 @@ public class ValidationConformanceTests
         {
             case "add_vertex":
                 graph.AddVertex(ConformanceGraphs.Decimals(arg));
-                break;
+                return null;
             case "add_edge":
-                graph.AddEdge(arg[0].GetInt32(), arg[1].GetInt32());
-                break;
+                return graph.AddEdge(arg[0].GetInt32(), arg[1].GetInt32());
             case "move_vertex":
                 graph.MoveVertex(arg.GetProperty("vertex").GetInt32(), ConformanceGraphs.Decimals(arg.GetProperty("to")));
-                break;
+                return null;
             case "remove_edge":
-                Assert.True(graph.RemoveEdge(arg[0].GetInt32(), arg[1].GetInt32()));
-                break;
+                return graph.RemoveEdge(arg[0].GetInt32(), arg[1].GetInt32());
             default:
                 throw new InvalidOperationException($"Unknown operation '{property.Name}'.");
         }
     }
 
-    // vertex_inside_edge edges are compared without order; duplicate_edge keeps the order it was named in.
+    // vertex_inside_edge edges are compared without order.
     private static string Canonical(Violation v) => v switch
     {
         CoincidentVertices c => $"coincident_vertices {Math.Min(c.First, c.Second)} {Math.Max(c.First, c.Second)}",
         VertexInsideEdge i => $"vertex_inside_edge {i.Vertex} {i.Edge.Normalized().U} {i.Edge.Normalized().V}",
         PrecisionExceeded p => $"precision_exceeded {p.Vertex}",
         SelfLoop s => $"self_loop {s.Vertex} {s.Vertex}",
-        DuplicateEdge d => $"duplicate_edge {d.Edge.U} {d.Edge.V}",
         _ => v.ToString(),
     };
 

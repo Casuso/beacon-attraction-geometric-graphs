@@ -47,6 +47,20 @@ public class GeometricGraphTests
     }
 
     [Fact]
+    public void AddEdge_ReturnsFalseWhenItAlreadyExists()
+    {
+        var g = Triangle();
+        var version = g.Version;
+
+        Assert.False(g.AddEdge(1, 0));
+        Assert.False(g.AddEdge(0, 1));
+        Assert.Equal(3, g.EdgeCount);
+        Assert.Equal(version, g.Version);
+        Assert.True(g.RemoveEdge(0, 1));
+        Assert.True(g.AddEdge(1, 0));
+    }
+
+    [Fact]
     public void Edge_Normalized()
     {
         Assert.Equal(new Edge(1, 4), new Edge(4, 1).Normalized());
@@ -119,7 +133,7 @@ public class GeometricGraphTests
         Assert.Equal(4, g.VertexCount);
         Assert.Equal([new PrecisionExceeded(4)], Assert.Throws<GraphValidationException>(() => g.AddVertex(0.25m, 0)).Violations);
         Assert.Equal([new SelfLoop(1)], Assert.Throws<GraphValidationException>(() => g.AddEdge(1, 1)).Violations);
-        Assert.Equal([new DuplicateEdge(new Edge(1, 0))], Assert.Throws<GraphValidationException>(() => g.AddEdge(1, 0)).Violations);
+        Assert.False(g.AddEdge(1, 0));    // existing edges are always detected
     }
 
     [Fact]

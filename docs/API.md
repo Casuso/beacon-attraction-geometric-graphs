@@ -36,7 +36,7 @@ unchanged, so invalid data never enters it.
 Validation can be turned off when the graph is created (MODEL.md §2, E4):
 `new GeometricGraph(2, 1, validate: false)`. That skips the geometric checks (coincident
 positions, vertex inside an edge); results on a graph that breaks them are unspecified.
-Precision, size limits, self-loops and duplicate edges are always checked. There is no
+Precision, size limits and self-loops are always checked. There is no
 separate "validate everything later" step.
 
 A rejected operation throws `GraphValidationException`, which lists every violation the
@@ -49,7 +49,6 @@ public sealed record VertexInsideEdge(int Vertex, Edge Edge) : Violation;
 public sealed record PrecisionExceeded(int Vertex) : Violation;
 public sealed record CoordinateOutOfRange(int Vertex) : Violation;   // |value · 10^k| > 2^126 − 1
 public sealed record SelfLoop(int Vertex) : Violation;
-public sealed record DuplicateEdge(Edge Edge) : Violation;
 ```
 
 A vertex being added is referred to by the id it would get. Usage errors are not
@@ -64,7 +63,7 @@ violations and throw the standard exceptions: an unknown vertex id
 | Add vertex | yes | Checked against all edges (vertex inside an edge) and all positions (coincidence). |
 | Move vertex | yes | Checked like an addition, plus every edge at the vertex against all vertices. Rejected moves leave the graph unchanged. |
 | Remove vertex | **no** | Deferred (see `TODO.md`). |
-| Add edge | yes | Checked against all vertices (vertex inside the edge), self-loops and duplicates. |
+| Add edge | yes | Checked against all vertices (vertex inside the edge) and self-loops. Returns `false` if the edge already exists (like `HashSet.Add`). |
 | Remove edge | yes | Removing an edge cannot create a violation, so it is never rejected. Returns `false` if there was no such edge. |
 
 ```csharp
@@ -74,7 +73,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
     public int AddVertex(params ReadOnlySpan<decimal> coordinates);   // also double, float, long, int
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);  // same overloads
-    public void AddEdge(int u, int v);
+    public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
 }
 
@@ -100,8 +99,8 @@ point picks `double` (`g.AddVertex(2, 0.5)`).
   reused. You can assume they are contiguous (`0, 1, 2, …`) as long as vertex removal
   is not supported.
 - **Edges** have no id and no stored orientation. An edge is identified by its two
-  endpoints: `(u, v)` and `(v, u)` name the same edge. Duplicates are rejected, so the
-  pair is unique.
+  endpoints: `(u, v)` and `(v, u)` name the same edge. Adding an existing edge changes
+  nothing, so the pair is unique.
 - **`Edge` values** are ordered pairs, `readonly record struct Edge(int U, int V)`, because
   a path reports a dead point's edge in the direction of travel. `Edge(0, 1)` and
   `Edge(1, 0)` are different values; `edge.Normalized()` puts the smaller id first.

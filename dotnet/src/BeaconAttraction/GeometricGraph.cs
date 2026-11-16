@@ -32,7 +32,7 @@ public sealed class GeometricGraph : IGeometricGraph
     /// <param name="decimals">The fixed number of decimals <c>k</c>, between 0 and 28.</param>
     /// <param name="validate">
     /// Whether to run the geometric checks (coincident positions, vertices inside edges).
-    /// Precision, size limits, self-loops and duplicate edges are always checked.
+    /// Precision, size limits and self-loops are always checked.
     /// </param>
     public GeometricGraph(int dimension, int decimals, bool validate = true)
     {
@@ -109,11 +109,12 @@ public sealed class GeometricGraph : IGeometricGraph
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<int> to) => MoveVertexCore(vertex, to);
 
-    /// <summary>Adds the edge <c>u–v</c>.</summary>
-    /// <exception cref="GraphValidationException">
-    /// A self-loop, a duplicate edge, or an edge that would pass through another vertex.
-    /// </exception>
-    public void AddEdge(int u, int v)
+    /// <summary>
+    /// Adds the edge <c>u–v</c>. Returns <see langword="false"/> if it already exists (in
+    /// either order); nothing changes then, as with <see cref="HashSet{T}.Add"/>.
+    /// </summary>
+    /// <exception cref="GraphValidationException">A self-loop, or an edge that would pass through another vertex.</exception>
+    public bool AddEdge(int u, int v)
     {
         CheckVertex(u);
         CheckVertex(v);
@@ -124,7 +125,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
         if (HasEdge(u, v))
         {
-            throw new GraphValidationException([new DuplicateEdge(new Edge(u, v))]);
+            return false;
         }
 
         if (_validate)
@@ -138,6 +139,7 @@ public sealed class GeometricGraph : IGeometricGraph
         _neighbors[v].Add(u);
         EdgeCount++;
         Version++;
+        return true;
     }
 
     /// <summary>Removes the edge <c>u–v</c>. Returns <see langword="false"/> if there was no such edge.</summary>
