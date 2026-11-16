@@ -80,6 +80,13 @@ public class PrecisionTests
     }
 
     [Fact]
+    public void Int_IsScaled()
+    {
+        Assert.Equal(ScaleResult.Ok, Precision.Create(2).TryScale(int.MinValue, out var scaled));
+        Assert.Equal((Int128)int.MinValue * 100, scaled);
+    }
+
+    [Fact]
     public void Long_AtTheLimitEdge()
     {
         // long.MaxValue ≈ 9.2e18. With k = 18: 9.2e36 < 2^126 − 1 ≈ 8.5e37.

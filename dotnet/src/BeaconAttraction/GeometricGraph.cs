@@ -95,7 +95,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<int> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale((long)x, out var s), s)));
+        AddScaled(Scale(coordinates, VertexCount, static (p, x) => (p.TryScale(x, out var s), s)));
 
     /// <summary>Moves a vertex to a new position.</summary>
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
@@ -130,7 +130,7 @@ public sealed class GeometricGraph : IGeometricGraph
     public void MoveVertex(int vertex, params ReadOnlySpan<int> to)
     {
         CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale((long)x, out var s), s)));
+        MoveScaled(vertex, Scale(to, vertex, static (p, x) => (p.TryScale(x, out var s), s)));
     }
 
     /// <summary>Adds the edge <c>u–v</c>.</summary>
