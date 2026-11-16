@@ -133,8 +133,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
         if (_validate)
         {
-            var violations = new List<Violation>();
-            _validator.CheckAddEdge(this, u, v, violations);
+            var violations = _validator.CheckAddEdge(this, u, v);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);
@@ -256,8 +255,7 @@ public sealed class GeometricGraph : IGeometricGraph
         var position = Scale(coordinates, id);
         if (_validate)
         {
-            var violations = new List<Violation>();
-            _validator.CheckAddVertex(this, position, id, violations);
+            var violations = _validator.CheckAddVertex(this, position, id);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);
@@ -278,8 +276,7 @@ public sealed class GeometricGraph : IGeometricGraph
         var position = Scale(to, vertex);
         if (_validate)
         {
-            var violations = new List<Violation>();
-            _validator.CheckMoveVertex(this, vertex, position, violations);
+            var violations = _validator.CheckMoveVertex(this, vertex, position);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);

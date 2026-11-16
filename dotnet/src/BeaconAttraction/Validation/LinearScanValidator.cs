@@ -11,8 +11,9 @@ internal sealed class LinearScanValidator : IGraphValidator
 {
     public static readonly LinearScanValidator Instance = new();
 
-    public void CheckAddVertex(GeometricGraph graph, ReadOnlySpan<Int128> position, int newVertex, List<Violation> violations)
+    public IReadOnlyList<Violation> CheckAddVertex(GeometricGraph graph, ReadOnlySpan<Int128> position, int newVertex)
     {
+        var violations = new List<Violation>();
         var path = graph.DegreeTwoPath(position);
         for (var i = 0; i < graph.VertexCount; i++)
         {
@@ -29,10 +30,13 @@ internal sealed class LinearScanValidator : IGraphValidator
                 violations.Add(new VertexInsideEdge(newVertex, edge));
             }
         }
+
+        return violations;
     }
 
-    public void CheckAddEdge(GeometricGraph graph, int u, int v, List<Violation> violations)
+    public IReadOnlyList<Violation> CheckAddEdge(GeometricGraph graph, int u, int v)
     {
+        var violations = new List<Violation>();
         var path = graph.DegreeTwoPath([]);
         var pu = graph.Position(u);
         var pv = graph.Position(v);
@@ -43,10 +47,13 @@ internal sealed class LinearScanValidator : IGraphValidator
                 violations.Add(new VertexInsideEdge(w, new Edge(u, v)));
             }
         }
+
+        return violations;
     }
 
-    public void CheckMoveVertex(GeometricGraph graph, int vertex, ReadOnlySpan<Int128> position, List<Violation> violations)
+    public IReadOnlyList<Violation> CheckMoveVertex(GeometricGraph graph, int vertex, ReadOnlySpan<Int128> position)
     {
+        var violations = new List<Violation>();
         var path = graph.DegreeTwoPath(position);
         for (var i = 0; i < graph.VertexCount; i++)
         {
@@ -78,6 +85,8 @@ internal sealed class LinearScanValidator : IGraphValidator
                 }
             }
         }
+
+        return violations;
     }
 
     /// <summary>

@@ -8,11 +8,11 @@ namespace BeaconAttraction.Validation;
 internal interface IGraphValidator
 {
     /// <summary>Violations of adding a vertex at <paramref name="position"/>, with id <paramref name="newVertex"/>.</summary>
-    void CheckAddVertex(GeometricGraph graph, ReadOnlySpan<Int128> position, int newVertex, List<Violation> violations);
+    IReadOnlyList<Violation> CheckAddVertex(GeometricGraph graph, ReadOnlySpan<Int128> position, int newVertex);
 
     /// <summary>Violations of adding the edge <c>u–v</c> (self-loops and existing edges are handled by the graph).</summary>
-    void CheckAddEdge(GeometricGraph graph, int u, int v, List<Violation> violations);
+    IReadOnlyList<Violation> CheckAddEdge(GeometricGraph graph, int u, int v);
 
     /// <summary>Violations of moving <paramref name="vertex"/> to <paramref name="position"/>.</summary>
-    void CheckMoveVertex(GeometricGraph graph, int vertex, ReadOnlySpan<Int128> position, List<Violation> violations);
+    IReadOnlyList<Violation> CheckMoveVertex(GeometricGraph graph, int vertex, ReadOnlySpan<Int128> position);
 }
