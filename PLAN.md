@@ -102,7 +102,10 @@ beacon-attraction-geometric-graphs/
 - [ ] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6).
 - [ ] Vertex kernel `K_V(G)` and `IsInVertexKernel(b)`: connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).
-- [ ] 2D acceleration: circular sorting and the binary-search algorithms.
+- [ ] Frozen copy: `Freeze()` returns an immutable graph implementing `IGeometricGraph`,
+      with packed arrays and an exact bounding box.
+- [ ] 2D acceleration (in the frozen copy): circular sorting and the binary-search
+      algorithms.
 - [ ] Conformance runner: predicates and validation done; attraction and kernels to come.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.

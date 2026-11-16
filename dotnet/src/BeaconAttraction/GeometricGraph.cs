@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BeaconAttraction.Numerics;
@@ -81,36 +80,54 @@ public sealed class GeometricGraph : IGeometricGraph
     internal int Version { get; private set; }
 
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
+    /// <remarks>
+    /// Integers convert to <see cref="decimal"/> implicitly: <c>AddVertex(4, 1)</c>. A
+    /// <see cref="double"/> must be converted by the caller: <c>AddVertex((decimal)x, (decimal)y)</c>.
+    /// </remarks>
     /// <exception cref="GraphValidationException">The vertex would make the graph invalid.</exception>
-    public int AddVertex(params ReadOnlySpan<decimal> coordinates) => AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates)
+    {
+        var id = VertexCount;
+        var position = Scale(coordinates, id);
+        if (_validate)
+        {
+            var violations = _validator.CheckAddVertex(this, position, id);
+            if (violations.Count > 0)
+            {
+                throw new GraphValidationException(violations);
+            }
+        }
 
-    /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<double> coordinates) => AddVertexCore(coordinates);
-
-    /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<float> coordinates) => AddVertexCore(coordinates);
-
-    /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<long> coordinates) => AddVertexCore(coordinates);
-
-    /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<int> coordinates) => AddVertexCore(coordinates);
+        _coords.AddRange(position);
+        _neighbors.Add([]);
+        Extend(position, first: id == 0);
+        Version++;
+        return id;
+    }
 
     /// <summary>Moves a vertex to a new position.</summary>
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
-    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to) => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to)
+    {
+        CheckVertex(vertex);
+        var position = Scale(to, vertex);
+        if (_validate)
+        {
+            var violations = _validator.CheckMoveVertex(this, vertex, position);
+            if (violations.Count > 0)
+            {
+                throw new GraphValidationException(violations);
+            }
+        }
 
-    /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<double> to) => MoveVertexCore(vertex, to);
+        for (var i = 0; i < Dimension; i++)
+        {
+            _coords[(vertex * Dimension) + i] = position[i];
+        }
 
-    /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<float> to) => MoveVertexCore(vertex, to);
-
-    /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<long> to) => MoveVertexCore(vertex, to);
-
-    /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<int> to) => MoveVertexCore(vertex, to);
+        Extend(position, first: false);
+        Version++;
+    }
 
     /// <summary>
     /// Adds the edge <c>u–v</c>. Returns <see langword="false"/> if it already exists (in
@@ -224,8 +241,7 @@ public sealed class GeometricGraph : IGeometricGraph
         return ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(largest), Dimension);
     }
 
-    private Int128[] Scale<T>(ReadOnlySpan<T> coordinates, int vertex)
-        where T : struct, INumberBase<T>
+    private Int128[] Scale(ReadOnlySpan<decimal> coordinates, int vertex)
     {
         if (coordinates.Length != Dimension)
         {
@@ -236,60 +252,19 @@ public sealed class GeometricGraph : IGeometricGraph
         var scaled = new Int128[Dimension];
         for (var i = 0; i < scaled.Length; i++)
         {
-            scaled[i] = _precision.TryScale(coordinates[i], out var s) switch
+            var result = _precision.TryScale(coordinates[i], out scaled[i]);
+            if (result == ScaleResult.TooManyDecimals)
             {
-                ScaleResult.Ok => s,
-                ScaleResult.TooManyDecimals => throw new GraphValidationException([new PrecisionExceeded(vertex)]),
-                ScaleResult.OverLimit => throw new GraphValidationException([new CoordinateOutOfRange(vertex)]),
-                _ => throw new ArgumentException("Coordinates must be finite numbers.", nameof(coordinates)),
-            };
+                throw new GraphValidationException([new PrecisionExceeded(vertex)]);
+            }
+
+            if (result == ScaleResult.OverLimit)
+            {
+                throw new GraphValidationException([new CoordinateOutOfRange(vertex)]);
+            }
         }
 
         return scaled;
-    }
-
-    private int AddVertexCore<T>(ReadOnlySpan<T> coordinates)
-        where T : struct, INumberBase<T>
-    {
-        var id = VertexCount;
-        var position = Scale(coordinates, id);
-        if (_validate)
-        {
-            var violations = _validator.CheckAddVertex(this, position, id);
-            if (violations.Count > 0)
-            {
-                throw new GraphValidationException(violations);
-            }
-        }
-
-        _coords.AddRange(position);
-        _neighbors.Add([]);
-        Extend(position, first: id == 0);
-        Version++;
-        return id;
-    }
-
-    private void MoveVertexCore<T>(int vertex, ReadOnlySpan<T> to)
-        where T : struct, INumberBase<T>
-    {
-        CheckVertex(vertex);
-        var position = Scale(to, vertex);
-        if (_validate)
-        {
-            var violations = _validator.CheckMoveVertex(this, vertex, position);
-            if (violations.Count > 0)
-            {
-                throw new GraphValidationException(violations);
-            }
-        }
-
-        for (var i = 0; i < Dimension; i++)
-        {
-            _coords[(vertex * Dimension) + i] = position[i];
-        }
-
-        Extend(position, first: false);
-        Version++;
     }
 
     private void Extend(ReadOnlySpan<Int128> position, bool first)

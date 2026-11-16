@@ -18,14 +18,17 @@ Items marked **open** are still being discussed.
 
 ## Coordinate input
 
-Accepted types: `decimal`, `int`, `long`, `float` and `double`, each with its own overload. (`Int128` input is not
-accepted for now; `long` covers ±9.2×10¹⁸. It can be added later without breaking changes.)
+Coordinates are `decimal`, the only input type (MODEL.md §8.1):
 
-- `float` and `double` are converted through `decimal` first (`double`: 15 significant
-  digits, `float`: 7), so `0.1f` and `0.1` both become exactly `0.1` (MODEL.md §8.1).
+```csharp
+g.AddVertex(4, 1);                  // int literals convert to decimal implicitly
+g.AddVertex(2.5m, 0.25m);           // decimal literals
+g.AddVertex((decimal)x, (decimal)y); // double data: the caller converts (15 significant digits)
+```
+
 - Every coordinate must fit the graph's precision `k`, and its scaled value
   (`value × 10^k`) must satisfy `|scaled| ≤ 2^126 − 1` (MODEL.md §8.2). Only an extreme
-  `decimal` or `double` can exceed it.
+  `decimal` with many decimals can exceed it.
 
 ## Errors
 
@@ -71,8 +74,8 @@ public sealed class GeometricGraph : IGeometricGraph
 {
     public GeometricGraph(int dimension, int decimals, bool validate = true);
 
-    public int AddVertex(params ReadOnlySpan<decimal> coordinates);   // also double, float, long, int
-    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);  // same overloads
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates);
+    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);
     public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
 }
@@ -90,8 +93,8 @@ public interface IGeometricGraph          // also implemented by the frozen copy
 }
 ```
 
-Integer literals pick the `int` overload (`g.AddVertex(4, 1)`); a literal with a decimal
-point picks `double` (`g.AddVertex(2, 0.5)`).
+Integer arguments convert to `decimal` implicitly (`g.AddVertex(4, 1)`). A `double` does
+not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(decimal)x`.
 
 ## Identity
 
@@ -116,8 +119,8 @@ point picks `double` (`g.AddVertex(2, 0.5)`).
   allows. Points with a finite decimal form, such as `(1, 0)` or `(1.5, 0.5)`, are exact.
   Others are rounded, for example `(16/17, 4/17)` → `(0.9411764705882352941176470588,
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
-- The exact point (integer numerators over a common denominator) is kept internal, for
-  the tests and the conformance runner.
+- No exact fraction is kept: a dead point goes from P3's integers straight to its
+  `decimal` coordinates, and `DeadPointEnd` holds those.
 - **Edge direction in results.** In a path, a dead point's edge is in the direction of
   travel: `(u, v)` when the object left `u` toward `v`. In a tree, a dead point has no
   direction (both endpoints may slide into it), so its edge has the smaller id first.

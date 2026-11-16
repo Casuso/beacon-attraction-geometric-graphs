@@ -48,7 +48,7 @@ public class GraphValidityProperties
                         {
                             var p = Point(a.X, a.Y, a.Z, dimension);
                             var valid = Valid([.. pts, p], edges);
-                            var accepted = Try(() => g.AddVertex(p));
+                            var accepted = Try(() => g.AddVertex(AsDecimal(p)));
                             if (accepted != valid)
                             {
                                 return false;
@@ -88,7 +88,7 @@ public class GraphValidityProperties
                             var moved = pts.ToList();
                             moved[m.Vertex] = p;
                             var valid = Valid(moved, edges);
-                            var accepted = Try(() => g.MoveVertex(m.Vertex, p));
+                            var accepted = Try(() => g.MoveVertex(m.Vertex, AsDecimal(p)));
                             if (accepted != valid)
                             {
                                 return false;
@@ -121,6 +121,8 @@ public class GraphValidityProperties
     }
 
     private static long[] Point(long x, long y, long z, int dimension) => dimension == 2 ? [x, y] : [x, y, z];
+
+    private static decimal[] AsDecimal(long[] p) => [.. p.Select(x => (decimal)x)];
 
     private static bool Try(Action action)
     {

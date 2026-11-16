@@ -10,16 +10,18 @@ public class GeometricGraphTests
         var g = new GeometricGraph(dimension: 2, decimals: 2);
 
         Assert.Equal(0, g.AddVertex(0.25m, 1.5m));
-        Assert.Equal(1, g.AddVertex(3, -1));        // int literals: the int overload
-        Assert.Equal(2, g.AddVertex(2, 0.5));       // a decimal point: the double overload
-        Assert.Equal(3, g.AddVertex(0.1f, 0.2f));   // float, through decimal: exactly 0.1 and 0.2
-        Assert.Equal(4, g.AddVertex(5_000_000_000L, -7L));   // long
+        Assert.Equal(1, g.AddVertex(3, -1));                      // int converts implicitly
+        Assert.Equal(2, g.AddVertex(2, 0.5m));
+        Assert.Equal(3, g.AddVertex((decimal)0.1f, (decimal)0.2f)); // float: the caller converts (7 digits)
+        Assert.Equal(4, g.AddVertex(5_000_000_000L, -7L));        // long converts implicitly
+        Assert.Equal(5, g.AddVertex((decimal)(0.1 + 0.2), 0));    // double: 0.30000000000000004 → 0.3 (15 digits)
 
         Assert.Equal([0.25m, 1.5m], g.Coordinates(0));
         Assert.Equal([3m, -1m], g.Coordinates(1));
         Assert.Equal([2m, 0.5m], g.Coordinates(2));
         Assert.Equal([0.1m, 0.2m], g.Coordinates(3));
         Assert.Equal([5_000_000_000m, -7m], g.Coordinates(4));
+        Assert.Equal([0.3m, 0m], g.Coordinates(5));
         Assert.Equal("0.1", g.Coordinates(3)[0].ToString(CultureInfo.InvariantCulture));
     }
 
@@ -79,7 +81,6 @@ public class GeometricGraphTests
         Assert.Throws<ArgumentOutOfRangeException>(() => g.Coordinates(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => g.MoveVertex(3, 1, 1));
         Assert.Throws<ArgumentException>(() => g.AddVertex(1, 2, 3));
-        Assert.Throws<ArgumentException>(() => g.AddVertex(double.NaN, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new GeometricGraph(0, 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => new GeometricGraph(2, 29));
     }

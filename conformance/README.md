@@ -43,6 +43,9 @@ floating-point number**.
 | Edge | pair of vertex ids, exactly as listed in `edges` | `[0, 2]` |
 
 Dead-point coordinates are exact rationals in the original units (not scaled by `10^k`).
+An implementation that reports them in a fixed-precision decimal type (such as C#'s
+`decimal`) compares them with the expected rational rounded the same way: to the nearest
+value at full precision, ties to even.
 
 ## Graphs
 

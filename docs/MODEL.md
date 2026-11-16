@@ -326,10 +326,12 @@ interface is decided during class design.
 - Every input coordinate must have at most `k` decimals; otherwise it is rejected.
 - Coordinates are stored as integers: `X = value × 10ᵏ`. Scaling the whole picture by a
   positive constant changes no predicate result.
-- Accepted input types (C#): `int`, `long`, `decimal`, and `double`. A `double` is first
-  converted to `decimal` (rounded to 15 significant digits), then checked against `k`.
-- Outputs are divided by `10ᵏ`. Dead points are exact rationals, with a decimal or
-  floating-point approximation for display.
+- Input type (C#): `decimal` only. `int` and `long` values convert to `decimal`
+  implicitly and exactly. A caller with `double` or `float` data converts it explicitly
+  (`(decimal)x`, which keeps 15 or 7 significant digits), so the conversion is visible.
+- Outputs (C#) are `decimal`. A vertex coordinate is `X / 10ᵏ`, exactly. A dead point is
+  an exact rational (§5); it is reported rounded to the nearest `decimal` at full
+  precision (ties to even), and is exact whenever its decimal form fits.
 
 ### 8.2 Integer type and limits (C#)
 

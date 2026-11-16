@@ -13,14 +13,11 @@ internal enum ScaleResult
 
     /// <summary>The scaled coordinate exceeds <see cref="Precision.Limit"/> in absolute value.</summary>
     OverLimit,
-
-    /// <summary>The coordinate is NaN or infinite.</summary>
-    NotFinite,
 }
 
 /// <summary>
-/// The fixed number of decimals <c>k</c> of a graph, and the exact conversion of input
-/// coordinates to scaled integers <c>X = value · 10^k</c> (MODEL.md §8.1).
+/// The fixed number of decimals <c>k</c> of a graph, and every conversion between
+/// <see cref="decimal"/> and the stored integers <c>X = value · 10^k</c> (MODEL.md §8.1).
 /// </summary>
 internal readonly struct Precision
 {
@@ -56,46 +53,6 @@ internal readonly struct Precision
         }
 
         return new Precision(decimals);
-    }
-
-    /// <summary><c>10^e</c> for <c>0 ≤ e ≤ 38</c>.</summary>
-    public static Int128 PowerOf10(int e) => _powersOf10[e];
-
-    /// <summary>
-    /// Scales a value of any supported input type (<see cref="decimal"/>, <see cref="double"/>,
-    /// <see cref="float"/>, <see cref="long"/>, <see cref="int"/>) by forwarding to its overload.
-    /// The JIT compiles one copy per type, in which the type tests are constants.
-    /// </summary>
-    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a supported input type.</exception>
-    public ScaleResult TryScale<T>(T value, out Int128 scaled)
-        where T : struct, INumberBase<T>
-    {
-        if (typeof(T) == typeof(decimal))
-        {
-            return TryScale((decimal)(object)value, out scaled);
-        }
-
-        if (typeof(T) == typeof(double))
-        {
-            return TryScale((double)(object)value, out scaled);
-        }
-
-        if (typeof(T) == typeof(float))
-        {
-            return TryScale((float)(object)value, out scaled);
-        }
-
-        if (typeof(T) == typeof(long))
-        {
-            return TryScale((long)(object)value, out scaled);
-        }
-
-        if (typeof(T) == typeof(int))
-        {
-            return TryScale((int)(object)value, out scaled);
-        }
-
-        throw new NotSupportedException($"Coordinates of type {typeof(T).Name} are not supported.");
     }
 
     /// <summary>Scales a <see cref="decimal"/> exactly. Trailing zeros beyond <c>k</c> are accepted.</summary>
@@ -141,71 +98,13 @@ internal readonly struct Precision
     }
 
     /// <summary>
-    /// Scales a <see cref="double"/>: it is first converted to <see cref="decimal"/>, which
-    /// keeps at most 15 significant digits (so <c>0.1</c> and <c>0.1 + 0.2 → 0.3</c> are exact).
-    /// </summary>
-    public ScaleResult TryScale(double value, out Int128 scaled)
-    {
-        scaled = Int128.Zero;
-        if (!double.IsFinite(value))
-        {
-            return ScaleResult.NotFinite;
-        }
-
-        if (Math.Abs(value) >= (double)decimal.MaxValue)
-        {
-            return ScaleResult.OverLimit;
-        }
-
-        return TryScale((decimal)value, out scaled);
-    }
-
-    /// <summary>
-    /// Scales a <see cref="float"/>: it is first converted to <see cref="decimal"/>, which
-    /// keeps at most 7 significant digits (so <c>0.1f</c> becomes exactly <c>0.1</c>).
-    /// </summary>
-    public ScaleResult TryScale(float value, out Int128 scaled)
-    {
-        scaled = Int128.Zero;
-        if (!float.IsFinite(value))
-        {
-            return ScaleResult.NotFinite;
-        }
-
-        if (Math.Abs(value) >= (float)decimal.MaxValue)
-        {
-            return ScaleResult.OverLimit;
-        }
-
-        return TryScale((decimal)value, out scaled);
-    }
-
-    /// <summary>Scales an <see cref="int"/>, through <see cref="TryScale(long, out Int128)"/>.</summary>
-    public ScaleResult TryScale(int value, out Int128 scaled) => TryScale((long)value, out scaled);
-
-    /// <summary>Scales a <see cref="long"/>.</summary>
-    public ScaleResult TryScale(long value, out Int128 scaled)
-    {
-        scaled = Int128.Zero;
-        Int128 magnitude = value;
-        magnitude = Int128.Abs(magnitude);
-        if (magnitude > Limit / Scale)
-        {
-            return ScaleResult.OverLimit;
-        }
-
-        scaled = (Int128)value * Scale;
-        return ScaleResult.Ok;
-    }
-
-    /// <summary>
-    /// The inverse of <c>TryScale</c>: a stored value back in original units,
+    /// The inverse of <see cref="TryScale"/>: a stored value back in original units,
     /// <c>scaled / 10^k</c>, exactly. Trailing zeros are dropped, so <c>0.10</c> comes back as
     /// <c>0.1</c>.
     /// </summary>
     /// <exception cref="OverflowException">
-    /// The value does not fit a <see cref="decimal"/>. Values stored through <c>TryScale</c>
-    /// always fit, because each came from a <see cref="decimal"/>.
+    /// The value does not fit a <see cref="decimal"/>. Values stored through
+    /// <see cref="TryScale"/> always fit, because each came from a <see cref="decimal"/>.
     /// </exception>
     public decimal ToDecimal(Int128 scaled)
     {
@@ -223,9 +122,61 @@ internal readonly struct Precision
             throw new OverflowException("The value does not fit a decimal.");
         }
 
-        var bits = (UInt128)mantissa;
-        return new decimal(
-            (int)(uint)bits, (int)(uint)(bits >> 32), (int)(uint)(bits >> 64), negative && mantissa != Int128.Zero, (byte)scale);
+        return MakeDecimal((UInt128)mantissa, negative, scale);
+    }
+
+    /// <summary>
+    /// A scaled fraction in original units, <c>numerator / (denominator · 10^k)</c>, rounded to
+    /// the nearest <see cref="decimal"/> with as many digits as it holds (ties to even). Exact
+    /// whenever the value has a short enough decimal form. Used for dead points (MODEL.md §5).
+    /// </summary>
+    public decimal ToDecimal(BigInteger numerator, BigInteger denominator)
+    {
+        if (denominator.Sign <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(denominator), "The denominator must be positive.");
+        }
+
+        var negative = numerator.Sign < 0;
+        var magnitude = BigInteger.Abs(numerator);
+        var divisor = denominator * (BigInteger)Scale;
+        var maxMantissa = (BigInteger)_maxDecimalMantissa;
+
+        // Try the largest decimal scale first: it keeps the most digits.
+        for (var scale = MaxDecimals; scale >= 0; scale--)
+        {
+            var mantissa = RoundHalfEven(magnitude * BigInteger.Pow(10, scale), divisor);
+            if (mantissa > maxMantissa)
+            {
+                continue;
+            }
+
+            // Drop trailing zeros, so 1/4 prints as 0.25 rather than 0.2500…0.
+            while (scale > 0 && (mantissa % 10).IsZero)
+            {
+                mantissa /= 10;
+                scale--;
+            }
+
+            return MakeDecimal((UInt128)mantissa, negative && !mantissa.IsZero, scale);
+        }
+
+        throw new OverflowException("The value does not fit a decimal.");
+    }
+
+    private static decimal MakeDecimal(UInt128 mantissa, bool negative, int scale) =>
+        new((int)(uint)mantissa, (int)(uint)(mantissa >> 32), (int)(uint)(mantissa >> 64), negative, (byte)scale);
+
+    private static BigInteger RoundHalfEven(BigInteger dividend, BigInteger divisor)
+    {
+        var quotient = BigInteger.DivRem(dividend, divisor, out var remainder);
+        var twice = remainder * 2;
+        if (twice > divisor || (twice == divisor && !quotient.IsEven))
+        {
+            quotient += 1;
+        }
+
+        return quotient;
     }
 
     private static Int128[] BuildPowersOf10()

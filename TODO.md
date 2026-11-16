@@ -42,11 +42,6 @@ Possible variants for later:
       (`g.FindVertex(x, y) ?? g.AddVertex(x, y)`), while `AddVertex` keeps rejecting
       coincident vertices (a new vertex at an occupied position is a different, invalid
       vertex, unlike an existing edge). Linear scan in v1. Add only if needed.
-- [ ] Dead point storage (decide when implementing the attraction results): store
-      `DeadPointEnd` as its edge plus P3's integers `n` and `m`, and compute the exact
-      point and its `decimal` coordinates only when asked. `ExactPoint` would then become a
-      static helper. Today it holds the computed fraction (numerators over `m·10^k`, in
-      `BigInteger`, because the numerators can exceed `Int128`).
 - [ ] Vertex removal. If added: ids stay stable and are never reused (tombstones);
       `Freeze()` packs vertices and translates ids. Removing a vertex with edges:
       cascade or refuse, to decide then. See `docs/API.md`.
