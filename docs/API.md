@@ -18,7 +18,7 @@ Items marked **open** are still being discussed.
 
 ## Coordinate input
 
-Accepted types: `decimal`, `int`, `long`, `float` and `double`. (`Int128` input is not
+Accepted types: `decimal`, `int`, `long`, `float` and `double`, each with its own overload. (`Int128` input is not
 accepted for now; `long` covers ±9.2×10¹⁸. It can be added later without breaking changes.)
 
 - `float` and `double` are converted through `decimal` first (`double`: 15 significant
@@ -72,7 +72,7 @@ public sealed class GeometricGraph : IGeometricGraph
 {
     public GeometricGraph(int dimension, int decimals, bool validate = true);
 
-    public int AddVertex(params ReadOnlySpan<decimal> coordinates);   // also double, float, long
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates);   // also double, float, long, int
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);  // same overloads
     public void AddEdge(int u, int v);
     public bool RemoveEdge(int u, int v);
@@ -91,7 +91,7 @@ public interface IGeometricGraph          // also implemented by the frozen copy
 }
 ```
 
-Integer literals pick the `long` overload (`g.AddVertex(4, 1)`); a literal with a decimal
+Integer literals pick the `int` overload (`g.AddVertex(4, 1)`); a literal with a decimal
 point picks `double` (`g.AddVertex(2, 0.5)`).
 
 ## Identity
