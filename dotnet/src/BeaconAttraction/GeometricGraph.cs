@@ -135,7 +135,10 @@ public sealed class GeometricGraph : IGeometricGraph
         {
             var violations = new List<Violation>();
             _validator.CheckAddEdge(this, u, v, violations);
-            ThrowIfAny(violations);
+            if (violations.Count > 0)
+            {
+                throw new GraphValidationException(violations);
+            }
         }
 
         _neighbors[u].Add(v);
@@ -255,7 +258,10 @@ public sealed class GeometricGraph : IGeometricGraph
         {
             var violations = new List<Violation>();
             _validator.CheckAddVertex(this, position, id, violations);
-            ThrowIfAny(violations);
+            if (violations.Count > 0)
+            {
+                throw new GraphValidationException(violations);
+            }
         }
 
         _coords.AddRange(position);
@@ -274,7 +280,10 @@ public sealed class GeometricGraph : IGeometricGraph
         {
             var violations = new List<Violation>();
             _validator.CheckMoveVertex(this, vertex, position, violations);
-            ThrowIfAny(violations);
+            if (violations.Count > 0)
+            {
+                throw new GraphValidationException(violations);
+            }
         }
 
         for (var i = 0; i < Dimension; i++)
@@ -314,13 +323,5 @@ public sealed class GeometricGraph : IGeometricGraph
         list[index] = list[^1];
         list.RemoveAt(list.Count - 1);
         return true;
-    }
-
-    private static void ThrowIfAny(List<Violation> violations)
-    {
-        if (violations.Count > 0)
-        {
-            throw new GraphValidationException(violations);
-        }
     }
 }
