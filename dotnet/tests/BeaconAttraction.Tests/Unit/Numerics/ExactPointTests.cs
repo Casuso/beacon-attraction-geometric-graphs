@@ -1,3 +1,4 @@
+using System.Globalization;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.Tests.Unit.Numerics;
@@ -35,7 +36,7 @@ public class ExactPointTests
         Assert.Equal("1", f.CoordinateString(0));
         Assert.Equal("0", f.CoordinateString(1));
         Assert.Equal(new[] { 1m, 0m }, f.ToDecimal());
-        Assert.Equal("1", f.ToDecimal()[0].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("1", f.ToDecimal()[0].ToString(CultureInfo.InvariantCulture));
     }
 
     [Theory]
@@ -49,6 +50,6 @@ public class ExactPointTests
     {
         var value = ExactPoint.RationalToDecimal(numerator, denominator);
 
-        Assert.Equal(expected, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(expected, value.ToString(CultureInfo.InvariantCulture));
     }
 }

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace BeaconAttraction.Tests.Unit;
 
 public class GeometricGraphTests
@@ -18,7 +20,7 @@ public class GeometricGraphTests
         Assert.Equal([2m, 0.5m], g.Coordinates(2));
         Assert.Equal([0.1m, 0.2m], g.Coordinates(3));
         Assert.Equal([5_000_000_000m, -7m], g.Coordinates(4));
-        Assert.Equal("0.1", g.Coordinates(3)[0].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("0.1", g.Coordinates(3)[0].ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]

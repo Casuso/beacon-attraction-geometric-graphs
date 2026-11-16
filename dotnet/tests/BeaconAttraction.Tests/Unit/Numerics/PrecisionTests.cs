@@ -1,3 +1,4 @@
+using System.Globalization;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.Tests.Unit.Numerics;
@@ -14,7 +15,7 @@ public class PrecisionTests
     [InlineData("0.0001", 4, 1)]
     public void Decimal_IsScaledExactly(string text, int k, long expected)
     {
-        var value = decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var value = decimal.Parse(text, CultureInfo.InvariantCulture);
 
         Assert.Equal(ScaleResult.Ok, Precision.Create(k).TryScale(value, out var scaled));
         Assert.Equal((Int128)expected, scaled);
@@ -26,7 +27,7 @@ public class PrecisionTests
     [InlineData("1.5", 0)]
     public void Decimal_WithTooManyDecimals_IsRejected(string text, int k)
     {
-        var value = decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var value = decimal.Parse(text, CultureInfo.InvariantCulture);
 
         Assert.Equal(ScaleResult.TooManyDecimals, Precision.Create(k).TryScale(value, out _));
     }

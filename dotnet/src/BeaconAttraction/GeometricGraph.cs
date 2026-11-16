@@ -1,4 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 
@@ -17,7 +20,7 @@ public sealed class GeometricGraph : IGeometricGraph
 {
     private readonly Precision _precision;
     private readonly bool _validate;
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859",
+    [SuppressMessage("Performance", "CA1859",
         Justification = "Replaceable by a spatial index later (TODO.md, faster validation).")]
     private readonly IGraphValidator _validator = LinearScanValidator.Instance;
     private readonly List<Int128> _coords = [];
@@ -190,7 +193,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
     /// <summary>The scaled coordinates of a vertex (no copy).</summary>
     internal ReadOnlySpan<Int128> Position(int vertex) =>
-        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_coords).Slice(vertex * Dimension, Dimension);
+        CollectionsMarshal.AsSpan(_coords).Slice(vertex * Dimension, Dimension);
 
     /// <summary>
     /// The arithmetic for validation tests (products of two differences), with the
@@ -292,7 +295,7 @@ public sealed class GeometricGraph : IGeometricGraph
         }
     }
 
-    private void CheckVertex(int vertex, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(vertex))] string? name = null)
+    private void CheckVertex(int vertex, [CallerArgumentExpression(nameof(vertex))] string? name = null)
     {
         if (vertex < 0 || vertex >= VertexCount)
         {

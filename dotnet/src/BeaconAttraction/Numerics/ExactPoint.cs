@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 
 namespace BeaconAttraction.Numerics;
@@ -64,8 +65,8 @@ internal readonly struct ExactPoint
     public string CoordinateString(int i)
     {
         var (num, den) = Coordinate(i);
-        return den.IsOne ? num.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : $"{num.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{den.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        return den.IsOne ? num.ToString(CultureInfo.InvariantCulture)
+            : $"{num.ToString(CultureInfo.InvariantCulture)}/{den.ToString(CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>
