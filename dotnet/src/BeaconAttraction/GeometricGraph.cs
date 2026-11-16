@@ -80,59 +80,44 @@ public sealed class GeometricGraph : IGeometricGraph
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <exception cref="GraphValidationException">The vertex would make the graph invalid.</exception>
     public int AddVertex(params ReadOnlySpan<decimal> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount));
+        AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<double> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount));
+        AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<float> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount));
+        AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<long> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount));
+        AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
     public int AddVertex(params ReadOnlySpan<int> coordinates) =>
-        AddScaled(Scale(coordinates, VertexCount));
+        AddVertexCore(coordinates);
 
     /// <summary>Moves a vertex to a new position.</summary>
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to)
-    {
-        CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex));
-    }
+        => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<double> to)
-    {
-        CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex));
-    }
+        => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<float> to)
-    {
-        CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex));
-    }
+        => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<long> to)
-    {
-        CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex));
-    }
+        => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
     public void MoveVertex(int vertex, params ReadOnlySpan<int> to)
-    {
-        CheckVertex(vertex);
-        MoveScaled(vertex, Scale(to, vertex));
-    }
+        => MoveVertexCore(vertex, to);
 
     /// <summary>Adds the edge <c>u–v</c>.</summary>
     /// <exception cref="GraphValidationException">
@@ -266,9 +251,11 @@ public sealed class GeometricGraph : IGeometricGraph
         return scaled;
     }
 
-    private int AddScaled(Int128[] position)
+    private int AddVertexCore<T>(ReadOnlySpan<T> coordinates)
+        where T : struct, INumberBase<T>
     {
         var id = VertexCount;
+        var position = Scale(coordinates, id);
         if (_validate)
         {
             var violations = new List<Violation>();
@@ -283,8 +270,11 @@ public sealed class GeometricGraph : IGeometricGraph
         return id;
     }
 
-    private void MoveScaled(int vertex, Int128[] position)
+    private void MoveVertexCore<T>(int vertex, ReadOnlySpan<T> to)
+        where T : struct, INumberBase<T>
     {
+        CheckVertex(vertex);
+        var position = Scale(to, vertex);
         if (_validate)
         {
             var violations = new List<Violation>();
