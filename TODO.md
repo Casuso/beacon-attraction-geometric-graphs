@@ -37,6 +37,11 @@ Possible variants for later:
         caller names the edge (points approach it from both sides).
 
 ## API (deferred)
+- [ ] `int? FindVertex(params coordinates)`: which vertex is at this position, if any.
+      Lets users merge repeated points on purpose
+      (`g.FindVertex(x, y) ?? g.AddVertex(x, y)`), while `AddVertex` keeps rejecting
+      coincident vertices (a new vertex at an occupied position is a different, invalid
+      vertex, unlike an existing edge). Linear scan in v1. Add only if needed.
 - [ ] Dead point storage (decide when implementing the attraction results): store
       `DeadPointEnd` as its edge plus P3's integers `n` and `m`, and compute the exact
       point and its `decimal` coordinates only when asked. `ExactPoint` would then become a
