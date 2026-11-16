@@ -3,36 +3,6 @@ using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.Attraction;
 
-/// <summary>The outcome of one greedy step from a vertex (MODEL.md §4, §5).</summary>
-internal enum StepKind : byte
-{
-    /// <summary>Not computed yet (a cache slot).</summary>
-    Unknown,
-
-    /// <summary>The vertex is the beacon (R7).</summary>
-    AtBeacon,
-
-    /// <summary>The object moves along the steepest edge and reaches <see cref="Step.Next"/>.</summary>
-    Moves,
-
-    /// <summary>Two steepest directions tie (R2).</summary>
-    Tie,
-
-    /// <summary>No direction decreases the distance (R3).</summary>
-    NoDescent,
-
-    /// <summary>The object leaves along the edge to <see cref="Step.Next"/> and stops inside it (P3).</summary>
-    DeadPoint,
-}
-
-/// <summary>One greedy step: what happens to an object at a vertex.</summary>
-/// <param name="Kind">The outcome.</param>
-/// <param name="Next">The chosen neighbor (for <see cref="StepKind.Moves"/> and <see cref="StepKind.DeadPoint"/>), or -1.</param>
-internal readonly record struct Step(StepKind Kind, int Next)
-{
-    public static Step Of(StepKind kind) => new(kind, -1);
-}
-
 /// <summary>The greedy step, written once for <see cref="Int128"/> and <see cref="BigInteger"/>.</summary>
 internal sealed class GreedyStep<T>
     where T : IBinaryInteger<T>

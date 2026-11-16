@@ -34,6 +34,7 @@ and discussion.
   bit-length bound allows it, otherwise `BigInteger`.
 - The `Int128` path uses `checked` arithmetic.
 - .NET 10 (LTS), `net10.0`. Nullable enabled, warnings as errors.
+- One type per file, named after the type (nested private types in tests are fine).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.
 - Benchmarks: BenchmarkDotNet.

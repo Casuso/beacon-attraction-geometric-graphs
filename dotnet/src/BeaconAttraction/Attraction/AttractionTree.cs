@@ -2,34 +2,6 @@ using System.Collections.ObjectModel;
 
 namespace BeaconAttraction;
 
-/// <summary>A result of an attraction query for one beacon.</summary>
-public abstract class AttractionResult
-{
-    private protected AttractionResult(int beacon) => Beacon = beacon;
-
-    /// <summary>The beacon.</summary>
-    public int Beacon { get; }
-}
-
-/// <summary>
-/// Where an object starting at a vertex ends up, read from the root like a branch of its
-/// attraction tree (MODEL.md §6): the end first, the vertex last.
-/// </summary>
-public sealed class AttractionPath : AttractionResult
-{
-    internal AttractionPath(int beacon, AttractionNode[] nodes)
-        : base(beacon)
-    {
-        Nodes = Array.AsReadOnly(nodes);
-    }
-
-    /// <summary>The nodes, from the root (the end) to the starting vertex.</summary>
-    public IReadOnlyList<AttractionNode> Nodes { get; }
-
-    /// <summary>The end: <c>Nodes[0]</c>.</summary>
-    public AttractionNode Root => Nodes[0];
-}
-
 /// <summary>
 /// The vertices with the same end, rooted at that end (MODEL.md §6). Read from the root:
 /// <see cref="Children"/> goes away from the end, <see cref="Parent"/> toward it.
@@ -122,33 +94,4 @@ public sealed class AttractionTree : AttractionResult
             throw new ArgumentException($"Vertex {vertex} is not in this tree.", name);
         }
     }
-}
-
-/// <summary>Every vertex in exactly one attraction tree (MODEL.md §6).</summary>
-public sealed class AttractionForest : AttractionResult
-{
-    internal AttractionForest(int beacon, AttractionTree[] trees)
-        : base(beacon)
-    {
-        Trees = Array.AsReadOnly(trees);
-    }
-
-    /// <summary>One tree per end: the beacon's tree first, then by smallest vertex id.</summary>
-    public IReadOnlyList<AttractionTree> Trees { get; }
-
-    /// <summary>The beacon's tree: <c>Trees[0]</c>.</summary>
-    public AttractionTree AttractedTree => Trees[0];
-}
-
-/// <summary>The links of the trees of one query, shared by those trees (not by the graph).</summary>
-internal sealed class AttractionLinks(int vertexCount)
-{
-    /// <summary>The tree of each vertex, or -1 when it is in no built tree.</summary>
-    public int[] TreeOf { get; } = Enumerable.Repeat(-1, vertexCount).ToArray();
-
-    /// <summary>The parent vertex, or -1 when the parent is the root node itself or the vertex is the root.</summary>
-    public int[] Parent { get; } = Enumerable.Repeat(-1, vertexCount).ToArray();
-
-    /// <summary>The children of each vertex, ascending.</summary>
-    public int[][] Children { get; } = Enumerable.Repeat(Array.Empty<int>(), vertexCount).ToArray();
 }
