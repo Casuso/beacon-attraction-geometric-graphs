@@ -154,18 +154,21 @@ set; `paths` and `trees` are compared exactly, in order.
 | `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`) |
 | `dead_point` | `edge`, `point` |
 
-**Path.** `{"vertices": [...], "end": END}`. `vertices` starts with the vertex itself; it
-ends with the beacon, with the dead vertex, or with the vertex the object left. A
-`dead_point` edge is in the direction of travel.
+**Path.** `{"end": END, "vertices": [...]}`, read from the root like a branch of its tree
+(MODEL.md §6): `vertices` goes from the end back to the vertex itself, so the vertex is
+last. A `beacon` or `dead_vertex` end is not repeated in `vertices`; after a `dead_point`
+comes the vertex the object left. A `dead_point` edge has the smaller vertex id first.
 
 ```json
-{"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}}
+{"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}, "vertices": [3, 5]}
+{"end": {"kind": "beacon", "vertex": 0}, "vertices": [1, 2]}
+{"end": {"kind": "beacon", "vertex": 0}, "vertices": []}
 ```
 
 **Tree.** `{"end": END, "children": [NODE, ...]}`, where `children` are the children of
 the root and a node is `{"vertex": v, "children": [NODE, ...]}`. Children are in ascending
 vertex id. For `beacon` and `dead_vertex` the root is the end's vertex itself; for
-`dead_point` the root is the point, and its `edge` has the smaller vertex id first.
+`dead_point` the root is the point.
 
 ```json
 {"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},

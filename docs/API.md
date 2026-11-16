@@ -104,9 +104,9 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
 - **Edges** have no id and no stored orientation. An edge is identified by its two
   endpoints: `(u, v)` and `(v, u)` name the same edge. Adding an existing edge changes
   nothing, so the pair is unique.
-- **`Edge` values** are ordered pairs, `readonly record struct Edge(int U, int V)`, because
-  a path reports a dead point's edge in the direction of travel. `Edge(0, 1)` and
-  `Edge(1, 0)` are different values; `edge.Normalized()` puts the smaller id first.
+- **`Edge` values** are pairs, `readonly record struct Edge(int U, int V)`. Every edge the
+  library reports has the smaller id first. `Edge(0, 1)` and `Edge(1, 0)` are different
+  values; `edge.Normalized()` puts the smaller id first.
 - **Storage.** A vertex is its id: there are no vertex objects. Coordinates live in one
   flat `Int128` array, neighbors in one list per vertex. There is no separate edge set:
   duplicate checks and `HasEdge` scan the shorter neighbor list.
@@ -120,15 +120,15 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   Others are rounded, for example `(16/17, 4/17)` → `(0.9411764705882352941176470588,
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
 - No exact fraction is kept: a dead point goes from P3's integers straight to its
-  `decimal` coordinates, and `DeadPointEnd` holds those.
-- **Edge direction in results.** In a path, a dead point's edge is in the direction of
-  travel: `(u, v)` when the object left `u` toward `v`. In a tree, a dead point has no
-  direction (both endpoints may slide into it), so its edge has the smaller id first.
+  `decimal` coordinates, and `DeadEdgeNode` holds those.
+- **Dead edges** are reported with the smaller id first. The direction of travel into a
+  dead edge is the vertex that follows it in a path (MODEL.md §6).
 
 ## Attraction
 
-Three methods, on both the mutable graph and the frozen copy. All three are computed
-eagerly and return self-contained results that never consult the graph again.
+Three methods, on `IGeometricGraph` (so on the mutable graph and the frozen copy). All
+three are computed eagerly and return self-contained results that never consult the graph
+again. The parallel overloads are described under "Parallel execution".
 
 | Method | Returns | Work |
 |---|---|---|
@@ -138,75 +138,95 @@ eagerly and return self-contained results that never consult the graph again.
 
 They share one internal greedy step, and their results agree:
 `AttractionForest(b).Trees[0]` has the same contents as `AttractedTree(b)`, and every
-vertex's place in a tree matches its `AttractionPath`. Property tests check both.
+path is the branch of its vertex's tree. Property tests check both.
+
+Everything is read **from the root**: a tree starts at its end and goes back through the
+vertices level by level, and a path is one branch, from its end back to the vertex
+(MODEL.md §6).
 
 Example (MODEL.md §6): beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`,
 `4 (2,4)`, `5 (−4,6)`, `6 (6,−4)`, `7 (8,−2)`; edges `{0,1} {1,2} {3,4} {5,3} {6,7}`.
 
 ```
- Tree A — Beacon 0       Tree B — DeadPoint (0,4) on {3,4}      Tree C — DeadVertex 6 (NoDescent)
-   0                       ✕ (0,4)                                6
-   └─ 1                    ├─ 3                                   └─ 7
-      └─ 2                 │  └─ 5
-                           └─ 4
+ Tree A: BeaconNode(0)        Tree B: DeadEdgeNode({3,4}, (0,4))      Tree C: DeadVertexNode(6, NoDescent)
+   0                            ✕ (0,4)                                6
+   └─ 1                         ├─ 3                                   └─ 7
+      └─ 2                      │  └─ 5
+                                └─ 4
 ```
 
-### Ends
+### Nodes
+
+A node is a small value. The end of an object is one of three special nodes, which are
+also the roots of the trees:
 
 ```csharp
-abstract record AttractionEnd;
-record BeaconEnd(int Vertex) : AttractionEnd;
-record DeadVertexEnd(int Vertex, StuckReason Reason) : AttractionEnd;   // Tie | NoDescent
-record DeadPointEnd(Edge Edge, decimal[] Point) : AttractionEnd;
+public enum StuckReason { Tie, NoDescent }
+
+public abstract record AttractionNode;
+public record VertexNode(int Vertex) : AttractionNode;                                  // a vertex passed through
+public sealed record BeaconNode(int Vertex) : VertexNode(Vertex);                       // end: the beacon
+public sealed record DeadVertexNode(int Vertex, StuckReason Reason) : VertexNode(Vertex); // end: stuck at a vertex
+public sealed record DeadEdgeNode(Edge Edge, IReadOnlyList<decimal> Point) : AttractionNode; // end: stuck inside an edge
 ```
 
-### Path
+- `BeaconNode` and `DeadVertexNode` are vertices too: `node is VertexNode v` covers them.
+- Records compare by value. `DeadEdgeNode` compares its `Point` coordinate by coordinate.
+- A `DeadEdgeNode`'s edge has the smaller id first.
+- Nodes do not hold links: a tree answers `Children` and `Parent`, so a node means the
+  same thing in a path and in a tree.
+
+### Results
 
 ```csharp
-AttractionPath p = graph.AttractionPath(beacon: 0, vertex: 5);
-p.Beacon       // 0
-p.Vertices     // [5, 3]
-p.End          // DeadPointEnd { Edge = (3, 4), Point = (0, 4) }: direction of travel
-p.IsAttracted  // false (End is the beacon)
-```
+public abstract class AttractionResult { public int Beacon { get; } }
 
-`Vertices` is a list of vertex ids. It ends with the beacon, with the dead vertex, or with
-the vertex the object left.
-
-### Tree
-
-```csharp
-abstract class AttractionNode { IReadOnlyList<VertexNode> Children { get; } }  // ascending id
-sealed class VertexNode : AttractionNode
+public sealed class AttractionPath : AttractionResult
 {
-    int Vertex { get; }
-    AttractionNode? Parent { get; }        // null only for a vertex that is the root
+    public IReadOnlyList<AttractionNode> Nodes { get; }   // the root (end) first, the vertex last
+    public AttractionNode Root { get; }                   // Nodes[0]
 }
-sealed class DeadPointNode : AttractionNode { Edge Edge { get; } decimal[] Point { get; } }  // root only
 
-AttractionTree t = forest.Trees[1];        // tree B
-t.Beacon          // 0
-t.End             // DeadPointEnd { Edge = (3, 4), Point = (0, 4) }
-t.Root            // DeadPointNode; for beacon and dead-vertex trees, the VertexNode of that vertex
-t.Root.Children   // [VertexNode 3, VertexNode 4]
-t.Count           // 3 (vertices)
-t.Vertices        // 3, 4, 5: IEnumerable<int>, breadth-first from the root
+public sealed class AttractionTree : AttractionResult
+{
+    public AttractionNode Root { get; }                   // the end
+    public int Count { get; }                             // number of vertices
+    public IEnumerable<int> Vertices { get; }             // breadth-first from the root
+    public IReadOnlyList<VertexNode> Children(AttractionNode node);   // ascending id
+    public AttractionNode? Parent(VertexNode node);       // null for the root
+}
+
+public sealed class AttractionForest : AttractionResult
+{
+    public IReadOnlyList<AttractionTree> Trees { get; }   // the beacon's tree first, then by smallest vertex id
+    public AttractionTree AttractedTree { get; }          // Trees[0]
+}
 ```
-
-Children are always vertices; only a root can be a dead point. There is no lookup from a
-vertex id to its node for now (traverse instead); it can be added later. Internally a
-tree can be stored as arrays, with nodes as small handles into them.
-
-### Forest
 
 ```csharp
-AttractionForest f = graph.AttractionForest(beacon: 0);
-f.Beacon          // 0
-f.Trees           // [A, B, C]: the tree of the beacon first, then by smallest vertex id
-f.AttractedTree   // shorthand for Trees[0]
+g.AttractionPath(0, 5).Nodes   // [DeadEdgeNode({3,4}, [0, 4]), VertexNode(3), VertexNode(5)]
+g.AttractionPath(0, 2).Nodes   // [BeaconNode(0), VertexNode(1), VertexNode(2)]
+g.AttractionPath(0, 7).Nodes   // [DeadVertexNode(6, NoDescent), VertexNode(7)]
+g.AttractionPath(0, 0).Nodes   // [BeaconNode(0)]
+
+var t = g.AttractionForest(0).Trees[1];
+t.Root                         // DeadEdgeNode({3,4}, [0, 4])
+t.Children(t.Root)             // [VertexNode(3), VertexNode(4)]
+t.Parent(new VertexNode(5))    // VertexNode(3)
+t.Count                        // 3
 ```
 
-Every vertex is in exactly one tree.
+`Children` and `Parent` accept any node of the tree; for a vertex, any `VertexNode` with
+that id. A node from another tree throws `ArgumentException`.
+
+### Internals
+
+- One greedy step per vertex, written once for `Int128` and `BigInteger`; each query picks
+  the arithmetic once (MODEL.md §8.2). P3's `n` is the `r·g` already computed by P1.
+- A tree stores parent and children arrays; nodes are created when asked for.
+- Each query records the graph's version and throws `InvalidOperationException` if the
+  graph changed while it ran.
+- An internal reference mode forces `BigInteger`, for the property tests.
 
 ## Kernel
 

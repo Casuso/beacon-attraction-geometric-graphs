@@ -214,23 +214,24 @@ stops. Where it stops is its **end**, one of:
 | `dead_vertex` | it stops at a vertex, with reason `tie` (R2) or `no_descent` (R3) |
 | `dead_point` | it stops inside an edge, at an exact rational point (P3) |
 
-**Path.** The path of vertex `v` is the list of vertices it visits, starting with `v`,
-followed by its end. For `beacon` the list ends with `b`; for `dead_vertex` it ends with
-the vertex where it stops; for `dead_point` it ends with the vertex it left. In a path, the
-edge of a `dead_point` is given **in the direction of travel**: `(u, v)` when the object
-leaves `u` toward `v`.
+**Path.** The path of vertex `v` is read **from its end back to `v`**, like a branch of an
+attraction tree read from the root: first the end, then the vertices the object visits, in
+reverse order, ending with `v`. A `beacon` or `dead_vertex` end is itself a vertex and is
+not repeated; after a `dead_point` end comes the vertex the object left to slide into it.
+So the direction of travel into a dead point is given by the vertex that follows it, and
+the dead point's edge is always written with the smaller vertex id first.
 
 Example: edge `{0, 1}` with `v0 = (0,0)`, `v1 = (4,1)`, beacon `b = (1,0)`. If each vertex's
-only move is along this edge, the path of `v0` is `[0]` with end `dead_point (0, 1)` and
-the path of `v1` is `[1]` with end `dead_point (1, 0)`, both at `(16/17, 4/17)`.
+only move is along this edge, the path of `v0` is `dead_point {0, 1}, 0` and the path of
+`v1` is `dead_point {0, 1}, 1`, both at `(16/17, 4/17)`: `v0` slid from 0, `v1` from 1.
 
 **Attraction trees.** Vertices with the same end form one **attraction tree**. Its root
 is the end: the vertex `b`, the dead vertex, or the dead point. Its other nodes are
 vertices, and the parent of a vertex is the next vertex on its path (or the root, when the
 path ends there). A dead point is identified by its edge, so only the two endpoints of that
 edge can slide into it: a dead-point root has one or two children. Two dead points at the
-same coordinates on different (crossing) edges are different ends (M3). In a tree, a
-dead-point edge has no direction of travel and is given with the smaller vertex id first.
+same coordinates on different (crossing) edges are different ends (M3). The path of a
+vertex is the branch of its tree from the root down to it.
 
 **Attraction forest.** The attraction trees of `b`, one per distinct end, cover every
 vertex exactly once. They are ordered with the tree of `b` first, then by their smallest
@@ -247,7 +248,8 @@ Example (beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`, `4 
                      └─ 4
 ```
 
-The path of `5` is `[5, 3]` with end `dead_point (3, 4)` at `(0, 4)`.
+The path of `5` is `dead_point {3, 4} at (0, 4), 3, 5`: vertex 5 moves to 3, which slides
+into edge `{3, 4}`. The path of `2` is `beacon 0, 1, 2`.
 
 The attraction forest is the structure of `F_b` (thesis): its trees are the trees of
 `F_b` with their edges reversed, except that the trees of `F_b` whose roots slide into the

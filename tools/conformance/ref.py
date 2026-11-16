@@ -176,62 +176,74 @@ class Graph:
                 tie = True
         return best, tie
 
-    def path(self, u, b):
-        """The path of u under b: {"vertices": [...], "end": {...}} (MODEL.md section 6)."""
+    def _motion(self, u, b):
+        """The vertices an object visits from u, in the order it moves, and its end.
+        A dead point's edge is given with the smaller id first."""
         verts, cur = [u], u
         while True:
             if cur == b:
-                return {"vertices": verts, "end": {"kind": "beacon", "vertex": b}}
+                return verts, {"kind": "beacon", "vertex": b}
             v, tie = self.greedy(cur, b)
             if v is None or tie:
-                return {"vertices": verts, "end": {"kind": "dead_vertex", "vertex": cur,
-                                                   "reason": "tie" if tie else "no_descent"}}
+                return verts, {"kind": "dead_vertex", "vertex": cur,
+                               "reason": "tie" if tie else "no_descent"}
             t, _ = p3(self.P[cur], self.P[v], self.P[b])
             if t >= 1:
                 verts.append(v)
                 cur = v
                 continue
             pt = [Fr(a) + t * (c - a) for a, c in zip(self.P[cur], self.P[v])]
-            return {"vertices": verts, "end": {"kind": "dead_point", "edge": [cur, v],
-                                               "point": self.point(pt)}}
+            return verts, {"kind": "dead_point", "edge": sorted([cur, v]), "point": self.point(pt)}
 
-    def forest(self, b, paths=None):
+    def path(self, u, b):
+        """The path of u under b, root first (MODEL.md section 6): its end, then the vertices
+        from the end back to u. A vertex end (beacon, dead vertex) is not repeated in `vertices`."""
+        verts, end = self._motion(u, b)
+        plain = verts if end["kind"] == "dead_point" else verts[:-1]
+        return {"end": end, "vertices": list(reversed(plain))}
+
+    def forest(self, b):
         """Attraction trees of b, the tree of b first, then by smallest vertex id."""
-        paths = paths or [self.path(u, b) for u in range(len(self.P))]
+        motion = [self._motion(u, b) for u in range(len(self.P))]
         groups = {}
-        for u, p in enumerate(paths):
-            e = dict(p["end"])
-            if e["kind"] == "dead_point":
-                e["edge"] = sorted(e["edge"])  # a tree's dead point has no direction
-            key = (e["kind"], tuple(e.get("edge", [e.get("vertex")])))
-            groups.setdefault(key, (e, []))[1].append(u)
+        for u, (verts, end) in enumerate(motion):
+            key = (end["kind"], tuple(end.get("edge", [end.get("vertex")])))
+            groups.setdefault(key, (end, []))[1].append(u)
+
+        def parent(u):  # the next vertex in the motion, or None when u leaves into its end
+            verts = motion[u][0]
+            return verts[1] if len(verts) > 1 else None
+
         trees = []
-        for e, members in groups.values():
-            def parent(u):  # None = the root
-                vs = paths[u]["vertices"]
-                return vs[1] if len(vs) > 1 else None
+        for end, members in groups.values():
             def node(v):
-                return {"vertex": v, "children": [node(c) for c in sorted(members) if parent(c) == v and c != v]}
-            if e["kind"] == "dead_point":
+                return {"vertex": v, "children": [node(c) for c in sorted(members) if c != v and parent(c) == v]}
+            if end["kind"] == "dead_point":
                 tops = [u for u in sorted(members) if parent(u) is None]
             else:  # the root is the end vertex itself; list its children
-                tops = [u for u in sorted(members) if parent(u) == e["vertex"]]
-            trees.append({"end": e, "children": [node(u) for u in tops]})
-            trees[-1]["_min"] = min(members)
+                tops = [u for u in sorted(members) if u != end["vertex"] and parent(u) == end["vertex"]]
+            trees.append({"end": end, "children": [node(u) for u in tops], "_min": min(members)})
         trees.sort(key=lambda t: (t["end"]["kind"] != "beacon", t["_min"]))
         for t in trees:
             del t["_min"]
-        seen = []
-        def walk(n):
-            seen.append(n["vertex"])
+
+        # Self-checks: every vertex is in exactly one tree, and each path is the branch of
+        # its tree from the root down to the vertex.
+        branch = {}
+
+        def walk(n, above):
+            branch[n["vertex"]] = above + [n["vertex"]]
             for c in n["children"]:
-                walk(c)
+                walk(c, branch[n["vertex"]])
         for t in trees:
-            if t["end"]["kind"] != "dead_point":
-                seen.append(t["end"]["vertex"])
+            above = [] if t["end"]["kind"] == "dead_point" else [t["end"]["vertex"]]
+            if above:
+                branch[above[0]] = []
             for c in t["children"]:
-                walk(c)
-        assert sorted(seen) == list(range(len(self.P))), "trees must cover every vertex once"
+                walk(c, [])
+        assert sorted(branch) == list(range(len(self.P))), "trees must cover every vertex once"
+        for u in range(len(self.P)):
+            assert self.path(u, b)["vertices"] == branch[u], (u, self.path(u, b), branch[u])
         return trees
 
     def attraction(self, b, full=True):
@@ -239,7 +251,7 @@ class Graph:
         res = {"attracted_vertices": [i for i, p in enumerate(paths) if p["end"]["kind"] == "beacon"]}
         if full:
             res["paths"] = paths
-            res["trees"] = self.forest(b, paths)
+            res["trees"] = self.forest(b)
         return res
 
     def in_vertex_kernel(self, b):
