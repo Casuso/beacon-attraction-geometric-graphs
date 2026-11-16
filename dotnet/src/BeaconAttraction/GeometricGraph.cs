@@ -79,45 +79,35 @@ public sealed class GeometricGraph : IGeometricGraph
 
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <exception cref="GraphValidationException">The vertex would make the graph invalid.</exception>
-    public int AddVertex(params ReadOnlySpan<decimal> coordinates) =>
-        AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates) => AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<double> coordinates) =>
-        AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<double> coordinates) => AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<float> coordinates) =>
-        AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<float> coordinates) => AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<long> coordinates) =>
-        AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<long> coordinates) => AddVertexCore(coordinates);
 
     /// <inheritdoc cref="AddVertex(ReadOnlySpan{decimal})"/>
-    public int AddVertex(params ReadOnlySpan<int> coordinates) =>
-        AddVertexCore(coordinates);
+    public int AddVertex(params ReadOnlySpan<int> coordinates) => AddVertexCore(coordinates);
 
     /// <summary>Moves a vertex to a new position.</summary>
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
-    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to)
-        => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to) => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<double> to)
-        => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<double> to) => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<float> to)
-        => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<float> to) => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<long> to)
-        => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<long> to) => MoveVertexCore(vertex, to);
 
     /// <inheritdoc cref="MoveVertex(int, ReadOnlySpan{decimal})"/>
-    public void MoveVertex(int vertex, params ReadOnlySpan<int> to)
-        => MoveVertexCore(vertex, to);
+    public void MoveVertex(int vertex, params ReadOnlySpan<int> to) => MoveVertexCore(vertex, to);
 
     /// <summary>Adds the edge <c>u–v</c>.</summary>
     /// <exception cref="GraphValidationException">
@@ -302,7 +292,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
     private void CheckVertex(int vertex, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(vertex))] string? name = null)
     {
-        if ((uint)vertex >= (uint)VertexCount)
+        if (vertex < 0 || vertex >= VertexCount)
         {
             throw new ArgumentOutOfRangeException(name, vertex, $"There is no vertex {vertex}; the graph has {VertexCount}.");
         }
