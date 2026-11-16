@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BeaconAttraction.Numerics;
@@ -19,9 +18,7 @@ public sealed class GeometricGraph : IGeometricGraph
 {
     private readonly Precision _precision;
     private readonly bool _validate;
-    [SuppressMessage("Performance", "CA1859",
-        Justification = "Replaceable by a spatial index later (TODO.md, faster validation).")]
-    private readonly IGraphValidator _validator = LinearScanValidator.Instance;
+    private readonly LinearScanValidator _validator = LinearScanValidator.Instance;
     private readonly List<Int128> _coords = [];
     private readonly List<List<int>> _neighbors = [];
 
