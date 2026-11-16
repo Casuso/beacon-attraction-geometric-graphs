@@ -76,8 +76,6 @@ public sealed class GeometricGraph : IGeometricGraph
     /// <summary>Increases with every change; used to detect changes during a query.</summary>
     internal int Version { get; private set; }
 
-    internal Precision Precision => _precision;
-
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <exception cref="GraphValidationException">The vertex would make the graph invalid.</exception>
     public int AddVertex(params ReadOnlySpan<decimal> coordinates) =>
