@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-
 namespace BeaconAttraction;
 
 /// <summary>
@@ -12,10 +10,7 @@ namespace BeaconAttraction;
 /// </summary>
 public abstract class AttractionNode
 {
-    private static readonly ReadOnlyCollection<VertexNode> _none = Array.AsReadOnly(Array.Empty<VertexNode>());
-
     private List<VertexNode>? _children;
-    private ReadOnlyCollection<VertexNode>? _childrenView;
 
     private protected AttractionNode()
     {
@@ -25,19 +20,13 @@ public abstract class AttractionNode
     public AttractionNode? Parent { get; private set; }
 
     /// <summary>The children, away from the root, in ascending vertex id.</summary>
-    public IReadOnlyList<VertexNode> Children => _childrenView ?? _none;
+    public IReadOnlyList<VertexNode> Children => _children ?? [];
 
-    /// <summary>Links <paramref name="child"/> under this node (children must be added in ascending id).</summary>
+    /// <summary>Links <paramref name="child"/> under this node.</summary>
     internal void AddChild(VertexNode child)
     {
-        if (_children is null)
-        {
-            _children = [];
-            _childrenView = _children.AsReadOnly();
-        }
-
-        _children.Add(child);
-        ((AttractionNode)child).Parent = this;
+        (_children ??= []).Add(child);
+        child.Parent = this;
     }
 
     /// <summary>Puts the children in ascending vertex id.</summary>
