@@ -53,9 +53,11 @@ public class AttractionConformanceTests
 
             if (expected.TryGetProperty("trees", out var trees))
             {
-                Assert.Equal(
-                    trees.EnumerateArray().Select(ExpectedTree).ToList(),
-                    forest.Trees.Select(ActualTree).ToList());
+                // The beacon's tree first; the others in any order (conformance/README.md).
+                var want = trees.EnumerateArray().Select(ExpectedTree).ToList();
+                var got = forest.Trees.Select(ActualTree).ToList();
+                Assert.Equal(want[0], got[0]);
+                Assert.Equal(want.Skip(1).Order(StringComparer.Ordinal), got.Skip(1).Order(StringComparer.Ordinal));
             }
         }
     }

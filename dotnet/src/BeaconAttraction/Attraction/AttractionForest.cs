@@ -9,7 +9,7 @@ public sealed class AttractionForest : AttractionResult
         Trees = Array.AsReadOnly(trees);
     }
 
-    /// <summary>One tree per end: the beacon's tree first, then by smallest vertex id.</summary>
+    /// <summary>One tree per end: the beacon's tree first; the others in no specified order.</summary>
     public IReadOnlyList<AttractionTree> Trees { get; }
 
     /// <summary>The beacon's tree: <c>Trees[0]</c>.</summary>

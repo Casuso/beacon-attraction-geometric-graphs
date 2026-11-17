@@ -234,8 +234,8 @@ same coordinates on different (crossing) edges are different ends (M3). The path
 vertex is the branch of its tree from the root down to it.
 
 **Attraction forest.** The attraction trees of `b`, one per distinct end, cover every
-vertex exactly once. They are ordered with the tree of `b` first, then by their smallest
-vertex id.
+vertex exactly once. The tree of `b` comes first; the order of the others is not
+specified.
 
 Example (beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`, `4 (2,4)`,
 `5 (−4,6)`, `6 (6,−4)`, `7 (8,−2)`; edges `{0,1} {1,2} {3,4} {5,3} {6,7}`):

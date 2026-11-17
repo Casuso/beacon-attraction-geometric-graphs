@@ -126,33 +126,29 @@ internal static class AttractionBuilder
 
                     deadEdge.AddChild(nodes[v]);
                     break;
+                case StepKind.AtBeacon:
+                    roots.Insert(0, nodes[v]);   // the beacon's tree comes first
+                    break;
                 default:
-                    roots.Add(nodes[v]);   // the beacon or a dead vertex: the root itself
+                    roots.Add(nodes[v]);         // a dead vertex: the root itself
                     break;
             }
         }
 
-        // One tree per root, ordered: the beacon's tree first, then by smallest vertex id.
-        var trees = roots
-            .Select(root => (Root: root, Members: Members(root)))
-            .OrderBy(t => t.Root is BeaconNode ? 0 : 1)
-            .ThenBy(t => t.Members.Min)
-            .Select(t => new AttractionTree(beacon, t.Root, t.Members.Count))
-            .ToArray();
+        var trees = roots.Select(root => new AttractionTree(beacon, root, VertexCount(root))).ToArray();
         return new AttractionForest(beacon, trees);
     }
 
-    /// <summary>The number of vertices under (and including) a root, and the smallest id.</summary>
-    private static (int Count, int Min) Members(AttractionNode root)
+    /// <summary>The number of vertices under (and including) a root.</summary>
+    private static int VertexCount(AttractionNode root)
     {
-        int count = 0, min = int.MaxValue;
+        var count = 0;
         var stack = new Stack<AttractionNode>([root]);
         while (stack.TryPop(out var node))
         {
-            if (node is VertexNode v)
+            if (node is VertexNode)
             {
                 count++;
-                min = Math.Min(min, v.Vertex);
             }
 
             foreach (var child in node.Children)
@@ -161,7 +157,7 @@ internal static class AttractionBuilder
             }
         }
 
-        return (count, min);
+        return count;
     }
 
     /// <summary>The end node for a vertex whose step does not move.</summary>

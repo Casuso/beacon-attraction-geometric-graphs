@@ -206,7 +206,7 @@ public sealed class AttractionTree : AttractionResult
 
 public sealed class AttractionForest : AttractionResult
 {
-    public IReadOnlyList<AttractionTree> Trees { get; }   // the beacon's tree first, then by smallest vertex id
+    public IReadOnlyList<AttractionTree> Trees { get; }   // the beacon's tree first; the others in no specified order
     public AttractionTree AttractedTree { get; }          // Trees[0]
 }
 ```
@@ -217,7 +217,7 @@ g.AttractionPath(0, 2).Nodes   // BeaconNode(0), VertexNode(1), VertexNode(2)
 g.AttractionPath(0, 7).Nodes   // DeadVertexNode(6, NoDescent), VertexNode(7)
 g.AttractionPath(0, 0).Nodes   // BeaconNode(0)
 
-var t = g.AttractionForest(0).Trees[1];
+var t = g.AttractionForest(0).Trees.Single(t => t.Root is DeadEdgeNode);   // only Trees[0] has a fixed place
 t.Root                         // DeadEdgeNode({3,4}, [0, 4])
 t.Root.Children                // VertexNode(3), VertexNode(4)
 t.Root.Children[0].Children    // VertexNode(5)

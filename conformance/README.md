@@ -176,7 +176,9 @@ vertex id. For `beacon` and `dead_vertex` the root is the end's vertex itself; f
               {"vertex": 4, "children": []}]}
 ```
 
-Trees are ordered with the tree of the beacon first, then by their smallest vertex id.
+The tree of the beacon is first. The order of the other trees is not specified: runners
+compare them without regard to order (the generator happens to list them by smallest vertex
+id).
 
 ## Kernel cases
 

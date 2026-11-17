@@ -43,19 +43,25 @@ public class AttractionTests
         var f = ThreeEnds().AttractionForest(0);
 
         Assert.Equal(0, f.Beacon);
-        Assert.Equal(["BeaconNode(0)", DeadEdge34, Dead6], Names(f.Trees.Select(t => t.Root)));
+        Assert.Equal("BeaconNode(0)", f.Trees[0].Root.ToString());   // the beacon's tree first
         Assert.Same(f.Trees[0], f.AttractedTree);
-        Assert.Equal([3, 3, 2], f.Trees.Select(t => t.VertexCount));
         Assert.Equal([0, 1, 2], Ids(f.Trees[0]));
-        Assert.Equal([3, 4, 5], Ids(f.Trees[1]));   // breadth-first: 3 and 4 slide in, 5 is behind 3
-        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(f.Trees[1].Nodes));
-        Assert.Equal([6, 7], Ids(f.Trees[2]));
+        Assert.Equal(3, f.Trees.Count);
+
+        var deadEdge = f.Trees.Single(t => t.Root is DeadEdgeNode);   // the others: no specified order
+        var deadVertex = f.Trees.Single(t => t.Root is DeadVertexNode);
+        Assert.Equal(DeadEdge34, deadEdge.Root.ToString());
+        Assert.Equal([3, 4, 5], Ids(deadEdge));   // breadth-first: 3 and 4 slide in, 5 is behind 3
+        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(deadEdge.Nodes));
+        Assert.Equal(Dead6, deadVertex.Root.ToString());
+        Assert.Equal([6, 7], Ids(deadVertex));
+        Assert.Equal([3, 3, 2], new[] { f.Trees[0], deadEdge, deadVertex }.Select(t => t.VertexCount));
     }
 
     [Fact]
     public void Tree_IsNavigatedThroughItsNodes()
     {
-        var t = ThreeEnds().AttractionForest(0).Trees[1];
+        var t = ThreeEnds().AttractionForest(0).Trees.Single(t => t.Root is DeadEdgeNode);
         var root = Assert.IsType<DeadEdgeNode>(t.Root);
         var (v3, v4) = (root.Children[0], root.Children[1]);
         var v5 = Assert.Single(v3.Children);
