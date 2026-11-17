@@ -27,33 +27,33 @@ internal sealed class GreedyStep<T>
     }
 
     /// <summary>
-    /// R1–R3 and P1–P3 at vertex <paramref name="v"/>: the steepest direction among those that
+    /// R1–R3 and P1–P3 at vertex <paramref name="u"/>: the steepest direction among those that
     /// decrease the distance, a tie, or none; then P3 on the chosen edge.
     /// </summary>
-    public Step From(int v)
+    public Step From(int u)
     {
-        if (v == _beacon)
+        if (u == _beacon)
         {
             return Step.Of(StepKind.AtBeacon);
         }
 
         var d = _graph.Dimension;
-        var pv = _graph.Position(v);
+        var pu = _graph.Position(u);
         var pb = _graph.Position(_beacon);
         for (var i = 0; i < d; i++)
         {
-            _g[i] = checked(T.CreateTruncating(pb[i]) - T.CreateTruncating(pv[i]));
+            _g[i] = checked(T.CreateTruncating(pb[i]) - T.CreateTruncating(pu[i]));
         }
 
         var best = -1;
         var bestDot = T.Zero;
         var tie = false;
-        foreach (var w in _graph.NeighborSpan(v))
+        foreach (var v in _graph.NeighborSpan(u))
         {
-            var pw = _graph.Position(w);
+            var pv = _graph.Position(v);
             for (var i = 0; i < d; i++)
             {
-                _r[i] = checked(T.CreateTruncating(pw[i]) - T.CreateTruncating(pv[i]));
+                _r[i] = checked(T.CreateTruncating(pv[i]) - T.CreateTruncating(pu[i]));
             }
 
             var dot = Predicates.Dot<T>(_r, _g);
@@ -65,7 +65,7 @@ internal sealed class GreedyStep<T>
             var steeper = best < 0 ? 1 : Compare();
             if (steeper > 0)
             {
-                best = w;
+                best = v;
                 bestDot = dot;
                 tie = false;
                 _r.CopyTo(_best, 0);
@@ -86,7 +86,7 @@ internal sealed class GreedyStep<T>
             return Step.Of(StepKind.Tie);
         }
 
-        // P3 on the chosen edge: n = (b − v)·(w − v) is the r·g of P1, m = |w − v|².
+        // P3 on the chosen edge: n = (b − u)·(v − u) is the r·g of P1, m = |v − u|².
         // P1 gave n > 0, so P3 is Interior or ReachV, never ReachU.
         var m = Predicates.Dot<T>(_best, _best);
         if (Predicates.P3(bestDot, m) == P3Region.Interior)

@@ -50,39 +50,40 @@ internal static class AttractionBuilder
     private static AttractionTree AttractedTree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
         where T : IBinaryInteger<T>
     {
-        // Reverse search from the beacon: u joins under w when its step moves to w. Each step is
-        // computed at most once.
+        // Reverse search from the beacon: a neighbor v of a tree vertex u joins under u when its
+        // step moves to u. Each step is computed at most once.
         var steps = new Step[graph.VertexCount];
         var inTree = new bool[graph.VertexCount];
         var root = new BeaconNode(beacon);
         inTree[beacon] = true;
         var queue = new Queue<VertexNode>([root]);
         var count = 0;
-        while (queue.TryDequeue(out var w))
+        while (queue.TryDequeue(out var node))
         {
             count++;
-            foreach (var u in graph.NeighborSpan(w.Vertex))
+            var u = node.Vertex;
+            foreach (var v in graph.NeighborSpan(u))
             {
-                if (inTree[u])
+                if (inTree[v])
                 {
                     continue;
                 }
 
-                if (steps[u].Kind == StepKind.Unknown)
+                if (steps[v].Kind == StepKind.Unknown)
                 {
-                    steps[u] = greedy.From(u);
+                    steps[v] = greedy.From(v);
                 }
 
-                if (steps[u].Kind == StepKind.Moves && steps[u].Next == w.Vertex)
+                if (steps[v].Kind == StepKind.Moves && steps[v].Next == u)
                 {
-                    inTree[u] = true;
-                    var node = new VertexNode(u);
-                    w.AddChild(node);
-                    queue.Enqueue(node);
+                    inTree[v] = true;
+                    var child = new VertexNode(v);
+                    node.AddChild(child);
+                    queue.Enqueue(child);
                 }
             }
 
-            w.SortChildren();   // neighbors come in no particular order
+            node.SortChildren();   // neighbors come in no particular order
         }
 
         return new AttractionTree(beacon, root, count);
@@ -177,21 +178,21 @@ internal static class AttractionBuilder
         _ => throw new InvalidOperationException($"Vertex {v} does not end here ({step.Kind})."),
     };
 
-    /// <summary>The dead point on the edge from <paramref name="v"/> toward <paramref name="w"/>.</summary>
-    private static DeadEdgeNode DeadEdge(IGraphView graph, int beacon, int v, int w)
+    /// <summary>The dead point on the edge from <paramref name="u"/> toward <paramref name="v"/>.</summary>
+    private static DeadEdgeNode DeadEdge(IGraphView graph, int beacon, int u, int v)
     {
+        var pu = graph.Position(u);
         var pv = graph.Position(v);
-        var pw = graph.Position(w);
         var pb = graph.Position(beacon);
         BigInteger n = 0, m = 0;
-        for (var i = 0; i < pv.Length; i++)
+        for (var i = 0; i < pu.Length; i++)
         {
-            BigInteger r = pw[i] - pv[i];
-            n += ((BigInteger)pb[i] - pv[i]) * r;
+            BigInteger r = pv[i] - pu[i];
+            n += ((BigInteger)pb[i] - pu[i]) * r;
             m += r * r;
         }
 
-        var point = DeadPoint.Coordinates(pv, pw, n, m, graph.Precision);
-        return new DeadEdgeNode(new Edge(v, w).Normalized(), Array.AsReadOnly(point));
+        var point = DeadPoint.Coordinates(pu, pv, n, m, graph.Precision);
+        return new DeadEdgeNode(new Edge(u, v).Normalized(), Array.AsReadOnly(point));
     }
 }
