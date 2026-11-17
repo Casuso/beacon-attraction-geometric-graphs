@@ -33,10 +33,10 @@ public class AttractionProperties
 
     private static void CoversEveryVertexOnce(GeometricGraph g, AttractionForest forest)
     {
-        var all = forest.Trees.SelectMany(t => t.Vertices).ToList();
+        var all = forest.Trees.SelectMany(t => t.Nodes.OfType<VertexNode>()).Select(n => n.Vertex).ToList();
         Assert.Equal(g.VertexCount, all.Count);
         Assert.Equal(Enumerable.Range(0, g.VertexCount), all.Order());
-        Assert.Equal(forest.Trees.Sum(t => t.Count), all.Count);
+        Assert.Equal(forest.Trees.Sum(t => t.VertexCount), all.Count);
         Assert.IsType<BeaconNode>(forest.Trees[0].Root);
         Assert.All(forest.Trees.Skip(1), t => Assert.IsNotType<BeaconNode>(t.Root));
     }
@@ -45,12 +45,12 @@ public class AttractionProperties
     {
         var tree = g.AttractedTree(forest.Beacon);
         Assert.Equal(Describe(forest.AttractedTree), Describe(tree));
-        Assert.Equal(forest.AttractedTree.Count, tree.Count);
+        Assert.Equal(forest.AttractedTree.VertexCount, tree.VertexCount);
     }
 
     private static void PathsAreBranches(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var node in forest.Trees.SelectMany(t => AllNodes(t.Root)).OfType<VertexNode>())
+        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
         {
             // Climb from the node to the root, then read the branch from the root.
             var branch = new List<string>();
@@ -66,24 +66,12 @@ public class AttractionProperties
 
     private static void MovesGetCloser(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var node in forest.Trees.SelectMany(t => AllNodes(t.Root)).OfType<VertexNode>())
+        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
         {
             if (node.Parent is VertexNode parent)
             {
                 Assert.True(g.HasEdge(node.Vertex, parent.Vertex));
                 Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, node.Vertex, forest.Beacon));
-            }
-        }
-    }
-
-    private static IEnumerable<AttractionNode> AllNodes(AttractionNode root)
-    {
-        yield return root;
-        foreach (var child in root.Children)
-        {
-            foreach (var node in AllNodes(child))
-            {
-                yield return node;
             }
         }
     }

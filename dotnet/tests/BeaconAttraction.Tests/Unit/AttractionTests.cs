@@ -45,10 +45,11 @@ public class AttractionTests
         Assert.Equal(0, f.Beacon);
         Assert.Equal(["BeaconNode(0)", DeadEdge34, Dead6], Names(f.Trees.Select(t => t.Root)));
         Assert.Same(f.Trees[0], f.AttractedTree);
-        Assert.Equal([3, 3, 2], f.Trees.Select(t => t.Count));
-        Assert.Equal([0, 1, 2], f.Trees[0].Vertices);
-        Assert.Equal([3, 4, 5], f.Trees[1].Vertices);   // breadth-first: 3 and 4 slide in, 5 is behind 3
-        Assert.Equal([6, 7], f.Trees[2].Vertices);
+        Assert.Equal([3, 3, 2], f.Trees.Select(t => t.VertexCount));
+        Assert.Equal([0, 1, 2], Ids(f.Trees[0]));
+        Assert.Equal([3, 4, 5], Ids(f.Trees[1]));   // breadth-first: 3 and 4 slide in, 5 is behind 3
+        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(f.Trees[1].Nodes));
+        Assert.Equal([6, 7], Ids(f.Trees[2]));
     }
 
     [Fact]
@@ -89,8 +90,8 @@ public class AttractionTests
         var fromForest = g.AttractionForest(0).AttractedTree;
 
         Assert.Equal(fromForest.Root.ToString(), tree.Root.ToString());
-        Assert.Equal(fromForest.Vertices, tree.Vertices);
-        Assert.Equal(fromForest.Count, tree.Count);
+        Assert.Equal(Ids(fromForest), Ids(tree));
+        Assert.Equal(fromForest.VertexCount, tree.VertexCount);
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public class AttractionTests
         var reference = g.AttractionForest(0);
 
         Assert.Equal(Names(fast.Trees.Select(t => t.Root)), Names(reference.Trees.Select(t => t.Root)));
-        Assert.Equal(fast.Trees.Select(t => t.Vertices.ToList()), reference.Trees.Select(t => t.Vertices.ToList()));
+        Assert.Equal(fast.Trees.Select(Ids), reference.Trees.Select(Ids));
     }
 
     [Fact]
@@ -146,6 +147,8 @@ public class AttractionTests
     }
 
     private static List<string> Names(IEnumerable<AttractionNode> nodes) => [.. nodes.Select(n => n.ToString()!)];
+
+    private static List<int> Ids(AttractionTree tree) => [.. tree.Nodes.OfType<VertexNode>().Select(n => n.Vertex)];
 
     /// <summary>MODEL.md §6: beacon 0 attracts 1 and 2; 3 and 4 slide into (0,4); 7 ends at 6.</summary>
     private static GeometricGraph ThreeEnds()

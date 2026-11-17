@@ -7,32 +7,33 @@ namespace BeaconAttraction;
 /// </summary>
 public sealed class AttractionTree : AttractionResult
 {
-    internal AttractionTree(int beacon, AttractionNode root, int count)
+    internal AttractionTree(int beacon, AttractionNode root, int vertexCount)
         : base(beacon)
     {
         Root = root;
-        Count = count;
+        VertexCount = vertexCount;
     }
 
     /// <summary>The end: a <see cref="BeaconNode"/>, <see cref="DeadVertexNode"/> or <see cref="DeadEdgeNode"/>.</summary>
     public AttractionNode Root { get; }
 
-    /// <summary>The number of vertices in the tree.</summary>
-    public int Count { get; }
+    /// <summary>
+    /// The number of vertices in the tree (a <see cref="DeadEdgeNode"/> root is not a vertex).
+    /// </summary>
+    public int VertexCount { get; }
 
-    /// <summary>The vertices, breadth-first from the root, children in ascending id.</summary>
-    public IEnumerable<int> Vertices
+    /// <summary>
+    /// Every node, breadth-first from <see cref="Root"/> (included), children in ascending id.
+    /// For the vertex ids: <c>Nodes.OfType&lt;VertexNode&gt;().Select(n =&gt; n.Vertex)</c>.
+    /// </summary>
+    public IEnumerable<AttractionNode> Nodes
     {
         get
         {
             var queue = new Queue<AttractionNode>([Root]);
             while (queue.TryDequeue(out var node))
             {
-                if (node is VertexNode v)
-                {
-                    yield return v.Vertex;
-                }
-
+                yield return node;
                 foreach (var child in node.Children)
                 {
                     queue.Enqueue(child);

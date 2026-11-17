@@ -37,8 +37,8 @@ public class AttractionConformanceTests
             if (expected.TryGetProperty("attracted_vertices", out var attracted))
             {
                 var set = attracted.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
-                Assert.True(set.SetEquals(graph.AttractedTree(b).Vertices), $"beacon {b}: AttractedTree");
-                Assert.True(set.SetEquals(forest.AttractedTree.Vertices), $"beacon {b}: forest");
+                Assert.True(set.SetEquals(Ids(graph.AttractedTree(b))), $"beacon {b}: AttractedTree");
+                Assert.True(set.SetEquals(Ids(forest.AttractedTree)), $"beacon {b}: forest");
             }
 
             if (expected.TryGetProperty("paths", out var paths))
@@ -136,4 +136,6 @@ public class AttractionConformanceTests
     }
 
     private static string Text(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static IEnumerable<int> Ids(AttractionTree tree) => tree.Nodes.OfType<VertexNode>().Select(n => n.Vertex);
 }
