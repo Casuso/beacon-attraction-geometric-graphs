@@ -143,7 +143,6 @@ beacon-attraction-geometric-graphs/
 
 ### Later options
 - Attracted tree in parallel: switch to all greedy steps for large narrow trees.
-- Edge attraction: `A_E(b)`, `A(b)`, `K(G)` and kernel candidate elimination (see `TODO.md`).
 - Floating-point filter in front of the exact predicates.
 - 3D neighbor index (convex hull, Dobkin–Kirkpatrick).
 - Rust implementation or Rust core for Python.

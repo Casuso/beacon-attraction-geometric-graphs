@@ -36,7 +36,7 @@
     },
     {
       "name": "boundary-u",
-      "description": "t = 0 exactly: b on the perpendicular through u; the edge reaches u.",
+      "description": "t = 0 exactly: b on the perpendicular through u; P3 gives u.",
       "u": ["0", "0"],
       "v": ["4", "0"],
       "b": ["0", "5"],

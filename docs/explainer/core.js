@@ -53,31 +53,21 @@
     }
   }
 
-  function edgeFate(P, adj, e, bi) {
-    const [u, v] = e, t = projT(P[u], P[v], P[bi]);
-    if (t.n <= 0) return { via: u, t, ...vertexFate(P, adj, u, bi) };
-    if (t.n >= t.d) return { via: v, t, ...vertexFate(P, adj, v, bi) };
-    return { via: null, t, kind: 'deadPoint', edge: [u, v], point: lerp(P[u], P[v], t), path: [] };
-  }
-
   function attracted(P, edges, bi) {
     const adj = buildAdj(P.length, edges);
     const vf = P.map((_, u) => vertexFate(P, adj, u, bi));
-    const ef = edges.map(e => edgeFate(P, adj, e, bi));
     return {
-      vf, ef,
+      vf,
       AV: vf.map((f, i) => f.kind === 'beacon' ? i : -1).filter(i => i >= 0),
-      AE: ef.map((f, i) => f.kind === 'beacon' ? i : -1).filter(i => i >= 0),
     };
   }
 
-  function kernels(P, edges) {
-    const KV = [], K = [];
+  function vertexKernel(P, edges) {
+    const kernel = [];
     for (let b = 0; b < P.length; b++) {
-      const a = attracted(P, edges, b);
-      if (a.AV.length === P.length) { KV.push(b); if (a.AE.length === edges.length) K.push(b); }
+      if (attracted(P, edges, b).AV.length === P.length) kernel.push(b);
     }
-    return { KV, K };
+    return kernel;
   }
 
   function collinearTriples(P) {
@@ -87,6 +77,6 @@
     return out;
   }
 
-  const api = { dot, sub, cross, frac, buildAdj, greedyStep, projT, vertexFate, edgeFate, attracted, kernels, collinearTriples };
+  const api = { dot, sub, cross, frac, buildAdj, greedyStep, projT, vertexFate, attracted, vertexKernel, collinearTriples };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.BA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

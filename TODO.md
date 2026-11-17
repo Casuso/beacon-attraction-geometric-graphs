@@ -23,19 +23,6 @@ Possible variants for later:
       alternative. A k-d tree is a poor fit (segments, updates). Spatial indexes do not
       help the greedy step, which is a query on neighbor directions, not positions.
 
-## Scope (deferred)
-- [ ] Edge attraction. The scope is vertex attraction only. If edges come back, restore
-      from the thesis and commit `00805ba`:
-      - `A_E(b)` (edges whose interior points all reach `b`), `A(b) = A_V(b) ∪ A_E(b)`,
-        `K(G) = {b : A(b) = V ∪ E}`;
-      - `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (P3) that is in `A_V(b)`;
-      - `b ∈ K(G)` ⇔ `b` is in the vertex kernel and every edge reaches one of its endpoints;
-      - a vertex inside the band of any edge (`0 < n < m`) is not in `K(G)`, which gives
-        candidate elimination with at most `2d` survivors per vertex (4 in 2D);
-      - `K(G)` in `O(V²(1 + log(E/V)))` in 2D, by counting reaching edges;
-      - edge fates: "reaches `w`", or the edge's own dead point, reported in the order the
-        caller names the edge (points approach it from both sides).
-
 ## API (deferred)
 - [ ] `int? FindVertex(params coordinates)`: which vertex is at this position, if any.
       Lets users merge repeated points on purpose
@@ -52,8 +39,6 @@ Possible variants for later:
       Needs an exactness strategy (floating-point filter + exact P1/P2 verify).
 - [ ] Prove/verify that the vertex-kernel bound `O(V²(1 + log(E/V)))` carries
       over to 3D with that index.
-- [ ] 3D counting of reaching edges (`r·g ≤ 0`) is half-space range counting:
-      no free `O(log d)` analog; evaluate if ever needed.
 
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).

@@ -23,10 +23,6 @@ The library answers, for a geometric graph:
 - **Kernel:** which vertices attract every vertex of the graph on their own?
 - *(Later)* **Coverage:** small sets of beacons that together attract every vertex.
 
-The scope is **vertex attraction** only. Attraction of edges (whether every interior point
-of an edge reaches the beacon), the sets `A_E(b)` and `A(b)`, and the kernel `K(G)` are out
-of scope for now; see `TODO.md`.
-
 Routing problems are out of scope.
 
 ## 2. Domain
@@ -414,10 +410,8 @@ follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 | Greedy direction (strictly smallest angle) | P1 filter + P2 maximum, unique (R2) |
 | Monotone greedy displacement | R1 + P1 + P2 + P3 |
 | Punto muerto | dead vertex or dead point |
-| Edges reaching `u`: `v ∈ H^u_{ub}` | `(v − u)·(b − u) ≤ 0` |
 | `A_V`, `E_b`, `F_b`, `T_b` | same symbols (Section 6) |
 | `K_V` | vertex kernel (Section 6) |
-| `A_E`, `A`, `K` (edge attraction) | out of scope for now (Section 1) |
 
 **Corrections to the thesis:**
 

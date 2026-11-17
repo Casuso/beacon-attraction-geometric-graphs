@@ -94,7 +94,7 @@ for name, desc, u, v, b in [
     ("band", "Explainer example 3, b2: t = 1/4, dead point at (1,0).", (0, 0), (4, 0), (1, 3)),
     ("beyond-u", "Explainer example 3, b3: t = -1/2.", (0, 0), (4, 0), (-2, 1)),
     ("boundary-v", "Explainer example 3, b4: t = 1 exactly; the edge reaches v (R9).", (0, 0), (4, 0), (4, 3)),
-    ("boundary-u", "t = 0 exactly: b on the perpendicular through u; the edge reaches u.", (0, 0), (4, 0), (0, 5)),
+    ("boundary-u", "t = 0 exactly: b on the perpendicular through u; P3 gives u.", (0, 0), (4, 0), (0, 5)),
     ("ex1-greedy-edge", "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.", (0, 0), (2, 2), (4, 3)),
     ("beacon-on-line", "b on the line through the edge, beyond v (collinear but valid).", (0, 0), (2, 0), (5, 0)),
     ("3d-band", "3D: u = (0,0,0), v = (2,0,0), b = (1,5,7): t = 1/2.", (0, 0, 0), (2, 0, 0), (1, 5, 7)),

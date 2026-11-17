@@ -85,8 +85,7 @@ label { font-size: .88rem; color: var(--soft); }
 .zone-u { fill: var(--zone-u); } .zone-band { fill: var(--zone-band); } .zone-v { fill: var(--zone-v); }
 .sphere { fill: none; stroke: var(--soft); stroke-width: 1.4; }
 .sphere.back { stroke-dasharray: 4 4; stroke: var(--muted); }
-.hemi { fill: var(--zone-v); }
-.dir { fill: var(--fg); } .dir.flank { fill: var(--accent); } .dir.reach { fill: var(--ok); }
+.dir { fill: var(--fg); } .dir.flank { fill: var(--accent); }
 
 /* Playground */
 .play { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -203,13 +202,13 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
 
   <section>
     <div class="eyebrow">Example 3 · P3</div>
-    <h2>One number decides the fate of an edge</h2>
+    <h2>One number decides where an object on an edge goes</h2>
     <div class="ex">
       <div class="fig"><svg id="ex3" role="img" aria-label="Edge from u to v with three shaded regions and four beacon positions"></svg></div>
       <div class="calc">
         <p>Edge <span class="m">u = (0,0)</span>, <span class="m">v = (4,0)</span>, so <span class="m">|v − u|² = 16</span>. Here are four separate beacon positions, each projected onto the line through the edge. The shaded regions are the thesis's <span class="m">H<sup>u</sup></span>, band <span class="m">B<sub>uv</sub></span> and <span class="m">H<sup>v</sup></span>, and they correspond exactly to the three ranges of <span class="m">t</span>.</p>
         <div class="tbl"><table id="t3"></table></div>
-        <p class="verdict ok">Beacon <span class="m">b₄</span> is the R9 boundary case: <span class="m">t = 1</span> exactly, so all interior points slide to <span class="m">v</span>. The closed half-plane is simply <span class="m">t ≥ 1</span>.</p>
+        <p class="verdict ok">Beacon <span class="m">b₄</span> is the R9 boundary case: <span class="m">t = 1</span> exactly, so an object on the edge reaches <span class="m">v</span>. The closed half-plane is simply <span class="m">t ≥ 1</span>.</p>
       </div>
     </div>
   </section>
@@ -240,9 +239,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
         </div>
         <div class="stats">
           <div class="stat"><small>A_V(b)</small><b id="sAV"></b></div>
-          <div class="stat"><small>A_E(b)</small><b id="sAE"></b></div>
           <div class="stat"><small>Vertex kernel</small><b id="sKV"></b></div>
-          <div class="stat"><small>Kernel K(G)</small><b id="sK"></b></div>
         </div>
         <div id="warn" class="warn" hidden></div>
         <div class="tbl"><table id="tpg"></table></div>
@@ -257,10 +254,10 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
     <p>Predicates P1 to P3 use only dot products, so they work unchanged in any dimension. The thesis's faster algorithms rely on something else: the directions leaving a vertex can be put in circular order. That order exists only in the plane.</p>
     <div class="dims">
       <div class="fig"><svg id="d2" role="img" aria-label="Directions around a vertex in 2D on a circle"></svg>
-        <p><b>2D.</b> Neighbor directions lie on a circle, which has a cyclic order. Direction <span class="m">g</span> falls into one gap between two neighbors (blue). The angle to <span class="m">g</span> grows steadily as you walk away from <span class="m">g</span> in either direction, so the steepest neighbor must be one of those two. One binary search finds them. The edges that reach <span class="m">u</span> satisfy <span class="m">r·g ≤ 0</span>, which is a half-circle (green), always one contiguous arc. Two binary searches find its ends.</p>
+        <p><b>2D.</b> Neighbor directions lie on a circle, which has a cyclic order. Direction <span class="m">g</span> falls into one gap between two neighbors (blue). The angle to <span class="m">g</span> grows steadily as you walk away from <span class="m">g</span> in either direction, so the steepest neighbor must be one of those two. One binary search finds them.</p>
       </div>
       <div class="fig"><svg id="d3" role="img" aria-label="Directions around a vertex in 3D on a sphere"></svg>
-        <p><b>3D.</b> Directions lie on a sphere, and no ordering of points on a sphere keeps nearby points next to each other. Finding the steepest neighbor becomes a nearest-neighbor query on the sphere, which needs a spherical Voronoi diagram. Counting edges with <span class="m">r·g ≤ 0</span> becomes a hemisphere (half-space) range-counting query. With near-linear space, the best known structures for that take polynomial time per query, not logarithmic.</p>
+        <p><b>3D.</b> Directions lie on a sphere, and no ordering of points on a sphere keeps nearby points next to each other. Finding the steepest neighbor becomes a nearest-neighbor query on the sphere, which needs a spherical Voronoi diagram.</p>
       </div>
     </div>
     <h3 style="margin-top:10px">The same predicates in 3D</h3>
@@ -273,9 +270,8 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
       <div class="calc">
         <h3>What carries over, and what doesn't</h3>
         <ul>
-          <li><b>Carries over to any dimension:</b> the model, all three predicates, the forest <span class="m">F_b</span>, attracted sets and kernels by linear scan. That's <span class="m">O(E)</span> per beacon and <span class="m">O(VE)</span> for the kernels.</li>
+          <li><b>Carries over to any dimension:</b> the model, all three predicates, the forest <span class="m">F_b</span>, attracted sets and the vertex kernel by linear scan. That's <span class="m">O(E)</span> per beacon and <span class="m">O(VE)</span> for the vertex kernel.</li>
           <li><b>Planar only:</b> circular sorting and the binary-search algorithms, <span class="m">O(V(1 + log(E/V)))</span> per beacon.</li>
-          <li><b>Generalizes cleanly:</b> the kernel candidate elimination. In vector form, two surviving neighbors <span class="m">w, w′</span> of <span class="m">u</span> always satisfy <span class="m">(w − u)·(w′ − u) ≤ 0</span>. At most <span class="m">2d</span> vectors in <span class="m">ℝᵈ</span> can be pairwise non-acute, so the bound is 4 survivors in 2D (as in the thesis) and 6 in 3D.</li>
         </ul>
       </div>
     </div>
@@ -286,7 +282,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
 <script>
 (() => {
 const NS = 'http://www.w3.org/2000/svg';
-const {dot, sub, frac, buildAdj, greedyStep, projT, attracted, kernels, collinearTriples} = BA;
+const {dot, sub, frac, buildAdj, greedyStep, projT, attracted, vertexKernel, collinearTriples} = BA;
 
 function Plot(svg, [x0, x1, y0, y1], s = 40, pad = 28) {
   const W = (x1 - x0) * s + 2 * pad, H = (y1 - y0) * s + 2 * pad;
@@ -416,7 +412,7 @@ const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   P.rect(-3, 0, 'zone-u'); P.rect(0, 4, 'zone-band'); P.rect(4, 7, 'zone-v'); P.grid();
   P.text([-3, -1], 'Hᵘ: t ≤ 0', 6, -8, 'lbl s'); P.text([0, -1], 'band: 0 < t < 1', 6, -8, 'lbl s'); P.text([4, -1], 'Hᵛ: t ≥ 1', 6, -8, 'lbl s');
   P.seg(u, v, 'edge greedy');
-  let h = head(['beacon', '(b−u)·(v−u)', 't', 'fate of interior points']);
+  let h = head(['beacon', '(b−u)·(v−u)', 't', 'an object on the edge']);
   B.forEach(([n, b]) => {
     const t = projT(u, v, b), f = [Math.min(Math.max(t.val, -0.75), 1.75) * 4, 0];
     P.seg(b, [t.val * 4, 0], 'perp'); P.beacon(b); P.text(b, n, 10, -8, 'lbl bea-l');
@@ -454,12 +450,10 @@ const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
   const ga = 35 * Math.PI / 180, P = a => [cx + R * Math.cos(a), cy - R * Math.sin(a)];
-  const a0 = ga + Math.PI / 2, a1 = ga + 3 * Math.PI / 2, [sx, sy] = P(a0), [ex, ey] = P(a1);
-  el('path', {d: `M ${cx} ${cy} L ${sx} ${sy} A ${R} ${R} 0 0 1 ${ex} ${ey} Z`, class: 'hemi'});
   el('circle', {cx, cy, r: R, class: 'sphere'});
   const dirs = [10, 62, 125, 160, 200, 250, 300, 335];
-  dirs.forEach(d => { const a = d * Math.PI / 180, [x, y] = P(a); const flank = d === 10 || d === 62; const reach = Math.cos(a - ga) <= 0;
-    el('line', {x1: cx, y1: cy, x2: x, y2: y, class: 'edge faint'}); el('circle', {cx: x, cy: y, r: 5, class: 'dir' + (flank ? ' flank' : reach ? ' reach' : '')}); });
+  dirs.forEach(d => { const a = d * Math.PI / 180, [x, y] = P(a); const flank = d === 10 || d === 62;
+    el('line', {x1: cx, y1: cy, x2: x, y2: y, class: 'edge faint'}); el('circle', {cx: x, cy: y, r: 5, class: 'dir' + (flank ? ' flank' : '')}); });
   const [gx, gy] = [cx + (R + 28) * Math.cos(ga), cy - (R + 28) * Math.sin(ga)];
   el('line', {x1: cx, y1: cy, x2: gx, y2: gy, class: 'gvec'});
   const t = el('text', {x: gx + 4, y: gy - 2, class: 'lbl bea-l'}); t.textContent = 'g';
@@ -469,15 +463,13 @@ const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   const svg = document.getElementById('d3'), W = 300, H = 230, cx = 150, cy = 115, R = 85;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
-  el('path', {d: `M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} A ${R} ${R * 0.32} 0 0 0 ${cx - R} ${cy} Z`, class: 'hemi'});
   el('circle', {cx, cy, r: R, class: 'sphere'});
   el('path', {d: `M ${cx - R} ${cy} A ${R} ${R * 0.32} 0 0 1 ${cx + R} ${cy}`, class: 'sphere back'});
   el('path', {d: `M ${cx - R} ${cy} A ${R} ${R * 0.32} 0 0 0 ${cx + R} ${cy}`, class: 'sphere'});
   [[-40, -40], [20, -60], [55, -20], [-62, -10], [-20, 30], [35, 42], [62, 18], [-50, 45], [5, -25], [-15, 60]]
-    .forEach(([x, y]) => el('circle', {cx: cx + x, cy: cy + y, r: 4.5, class: 'dir' + (y < -5 ? ' reach' : '')}));
+    .forEach(([x, y]) => el('circle', {cx: cx + x, cy: cy + y, r: 4.5, class: 'dir'}));
   el('line', {x1: cx, y1: cy, x2: cx, y2: cy + R + 20, class: 'gvec'});
   const t = el('text', {x: cx + 6, y: cy + R + 18, class: 'lbl bea-l'}); t.textContent = 'g';
-  const t2 = el('text', {x: 10, y: 20, class: 'lbl s'}); t2.textContent = 'r·g ≤ 0: a hemisphere, not an arc';
 }
 
 // Playground
@@ -491,8 +483,8 @@ const fmtP = p => `(${p.map(x => Number.isInteger(x) ? x : x.toFixed(2)).join(',
 function renderPlay() {
   const P = Plot(svgPg, BOX, 34, 18); P.grid();
   const A = attracted(PTS, EG, BEACON), adj = buildAdj(PTS.length, EG);
-  const inAE = new Set(A.AE), inAV = new Set(A.AV);
-  EG.forEach((e, i) => P.seg(PTS[e[0]], PTS[e[1]], inAE.has(i) ? 'edge ok' : 'edge faint'));
+  const inAV = new Set(A.AV);
+  EG.forEach(e => P.seg(PTS[e[0]], PTS[e[1]], 'edge faint'));
   // first move of each vertex
   PTS.forEach((p, u) => {
     if (u === BEACON) return;
@@ -502,7 +494,6 @@ function renderPlay() {
     const end = t.n >= t.d ? PTS[s.best] : [p[0] + t.val * (PTS[s.best][0] - p[0]), p[1] + t.val * (PTS[s.best][1] - p[1])];
     P.arrow(p, end, inAV.has(u) ? 'ok' : 'dead', undefined, t.n >= t.d ? 10 : 3);
   });
-  A.ef.forEach(f => { if (f.kind === 'deadPoint' && f.via === null) P.x(f.point); });
   A.vf.forEach(f => { if (f.kind === 'deadPoint') P.x(f.point); });
   PTS.forEach((p, u) => {
     const g = P.el('g', {class: 'vtx', tabindex: 0, 'data-v': u, role: 'button', 'aria-label': `vertex ${u}`});
@@ -511,11 +502,9 @@ function renderPlay() {
     const f = A.vf[u], dark = u !== BEACON && f.kind === 'deadVertex';
     P.text(p, String(u), 0, 0, 'lbl vid' + (dark ? ' dark' : ''), g);
   });
-  const K = kernels(PTS, EG);
+  const kernel = vertexKernel(PTS, EG);
   document.getElementById('sAV').textContent = `{${A.AV.join(', ')}}  ${A.AV.length}/${PTS.length}`;
-  document.getElementById('sAE').textContent = `${A.AE.length}/${EG.length} edges`;
-  document.getElementById('sKV').textContent = K.KV.length ? `{${K.KV.join(', ')}}` : '∅';
-  document.getElementById('sK').textContent = K.K.length ? `{${K.K.join(', ')}}` : '∅';
+  document.getElementById('sKV').textContent = kernel.length ? `{${kernel.join(', ')}}` : '∅';
   const col = collinearTriples(PTS), warn = document.getElementById('warn');
   warn.hidden = !col.length;
   if (col.length) warn.textContent = `Outside the model: vertices ${col.map(c => c.join('–')).join(', ')} are collinear. Results may not match a decision we haven't made yet (see TODO).`;
