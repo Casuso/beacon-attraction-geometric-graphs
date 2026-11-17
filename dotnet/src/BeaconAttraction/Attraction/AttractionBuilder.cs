@@ -51,11 +51,12 @@ internal static class AttractionBuilder
         where T : IBinaryInteger<T>
     {
         // Reverse search from the beacon: a neighbor v of a tree vertex u joins under u when its
-        // step moves to u. Each step is computed at most once.
-        var steps = new Step[graph.VertexCount];
-        var inTree = new bool[graph.VertexCount];
+        // step moves to u. A vertex's step never changes, so it joins at most once (when its
+        // Next leaves the queue), and the beacon never joins (its step is AtBeacon).
+        // Steps are cached in a dictionary, so the cost follows the tree and its neighbors, not
+        // the size of the graph; each step is computed at most once.
+        var steps = new Dictionary<int, Step>();
         var root = new BeaconNode(beacon);
-        inTree[beacon] = true;
         var queue = new Queue<VertexNode>([root]);
         var count = 0;
         while (queue.TryDequeue(out var node))
@@ -64,19 +65,14 @@ internal static class AttractionBuilder
             var u = node.Vertex;
             foreach (var v in graph.NeighborSpan(u))
             {
-                if (inTree[v])
+                if (!steps.TryGetValue(v, out var step))
                 {
-                    continue;
+                    step = greedy.From(v);
+                    steps[v] = step;
                 }
 
-                if (steps[v].Kind == StepKind.Unknown)
+                if (step.Kind == StepKind.Moves && step.Next == u)
                 {
-                    steps[v] = greedy.From(v);
-                }
-
-                if (steps[v].Kind == StepKind.Moves && steps[v].Next == u)
-                {
-                    inTree[v] = true;
                     var child = new VertexNode(v);
                     node.AddChild(child);
                     queue.Enqueue(child);

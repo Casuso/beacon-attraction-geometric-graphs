@@ -1,5 +1,3 @@
-using BeaconAttraction.Numerics;
-
 namespace BeaconAttraction.Attraction;
 
 /// <summary>One greedy step: what happens to an object at a vertex.</summary>

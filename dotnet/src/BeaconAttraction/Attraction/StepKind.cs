@@ -1,13 +1,8 @@
-using BeaconAttraction.Numerics;
-
 namespace BeaconAttraction.Attraction;
 
 /// <summary>The outcome of one greedy step from a vertex (MODEL.md §4, §5).</summary>
 internal enum StepKind : byte
 {
-    /// <summary>Not computed yet (a cache slot).</summary>
-    Unknown,
-
     /// <summary>The vertex is the beacon (R7).</summary>
     AtBeacon,
 
