@@ -2,19 +2,26 @@ namespace BeaconAttraction;
 
 /// <summary>
 /// Where an object starting at a vertex ends up, read from the root like a branch of its
-/// attraction tree (MODEL.md §6): the end first, the vertex last.
+/// attraction tree (MODEL.md §6): a chain of linked nodes from the end to the vertex, each
+/// with at most one child.
 /// </summary>
 public sealed class AttractionPath : AttractionResult
 {
-    internal AttractionPath(int beacon, AttractionNode[] nodes)
-        : base(beacon)
+    internal AttractionPath(int beacon, AttractionNode root)
+        : base(beacon) => Root = root;
+
+    /// <summary>The end: the first node of the chain.</summary>
+    public AttractionNode Root { get; }
+
+    /// <summary>The chain, walked from <see cref="Root"/> through each node's only child to the starting vertex.</summary>
+    public IEnumerable<AttractionNode> Nodes
     {
-        Nodes = Array.AsReadOnly(nodes);
+        get
+        {
+            for (AttractionNode? node = Root; node is not null; node = node.Children.Count > 0 ? node.Children[0] : null)
+            {
+                yield return node;
+            }
+        }
     }
-
-    /// <summary>The nodes, from the root (the end) to the starting vertex.</summary>
-    public IReadOnlyList<AttractionNode> Nodes { get; }
-
-    /// <summary>The end: <c>Nodes[0]</c>.</summary>
-    public AttractionNode Root => Nodes[0];
 }

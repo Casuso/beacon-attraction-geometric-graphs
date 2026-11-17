@@ -24,16 +24,17 @@ public class AttractionTests
     public void Path_IsAChainOfLinkedNodes()
     {
         var p = ThreeEnds().AttractionPath(0, 5);
+        var nodes = p.Nodes.ToList();
 
-        Assert.Same(p.Nodes[0], p.Root);
+        Assert.Same(nodes[0], p.Root);
         Assert.Null(p.Root.Parent);
-        for (var i = 1; i < p.Nodes.Count; i++)
+        for (var i = 1; i < nodes.Count; i++)
         {
-            Assert.Same(p.Nodes[i - 1], p.Nodes[i].Parent);
-            Assert.Equal([p.Nodes[i]], p.Nodes[i - 1].Children);
+            Assert.Same(nodes[i - 1], nodes[i].Parent);
+            Assert.Equal([nodes[i]], nodes[i - 1].Children);
         }
 
-        Assert.Empty(p.Nodes[^1].Children);
+        Assert.Empty(nodes[^1].Children);
     }
 
     [Fact]

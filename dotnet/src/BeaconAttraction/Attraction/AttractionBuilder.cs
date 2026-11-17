@@ -34,17 +34,17 @@ internal static class AttractionBuilder
         }
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
-        var last = motion[^1];
-        var nodes = new List<AttractionNode> { EndNode(graph, beacon, last, step) };
+        var root = EndNode(graph, beacon, motion[^1], step);
+        var tail = root;
         var plain = step.Kind == StepKind.DeadPoint ? motion.Count : motion.Count - 1;
         for (var i = plain - 1; i >= 0; i--)
         {
             var node = new VertexNode(motion[i]);
-            nodes[^1].AddChild(node);
-            nodes.Add(node);
+            tail.AddChild(node);
+            tail = node;
         }
 
-        return new AttractionPath(beacon, [.. nodes]);
+        return new AttractionPath(beacon, root);
     }
 
     private static AttractionTree AttractedTree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
