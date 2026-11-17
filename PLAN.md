@@ -102,14 +102,14 @@ beacon-attraction-geometric-graphs/
       scan with bounding-box filter, behind an internal validator interface (see `TODO.md`).
 - [x] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6), on the
       mutable graph, with node results read from the root.
-- [ ] Kernels: `Kernel()`, `IsInKernel(b)`, `ComponentKernel(v)`, `IsInComponentKernel(b)`:
+- [x] Kernels: `Kernel()`, `IsInKernel(b)`, `ComponentKernel(v)`, `IsInComponentKernel(b)`:
       connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).
 - [ ] Frozen copy: `Freeze()` returns an immutable graph implementing `IGeometricGraph`,
       with packed arrays and an exact bounding box.
 - [ ] 2D acceleration (in the frozen copy): circular sorting and the binary-search
       algorithms.
-- [ ] Conformance runner: predicates, validation and attraction done; kernels to come.
+- [x] Conformance runner: predicates, validation, attraction and kernels.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
       by definition (`AttractionBeaconTree(b).VertexCount == V`).

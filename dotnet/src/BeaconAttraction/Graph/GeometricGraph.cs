@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BeaconAttraction.AttractionCompute;
+using BeaconAttraction.KernelCompute;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 
@@ -236,6 +237,30 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     {
         CheckVertex(beacon);
         return Unchanged(Version, Attraction.Forest(this, beacon));
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> Kernel() => Unchanged(Version, Kernels.Of(this));
+
+    /// <inheritdoc/>
+    public bool IsInKernel(int beacon)
+    {
+        CheckVertex(beacon);
+        return Unchanged(Version, Kernels.Contains(this, beacon));
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> ComponentKernel(int vertex)
+    {
+        CheckVertex(vertex);
+        return Unchanged(Version, Kernels.OfComponent(this, vertex));
+    }
+
+    /// <inheritdoc/>
+    public bool IsInComponentKernel(int beacon)
+    {
+        CheckVertex(beacon);
+        return Unchanged(Version, Kernels.ContainsInComponent(this, beacon));
     }
 
     /// <inheritdoc/>

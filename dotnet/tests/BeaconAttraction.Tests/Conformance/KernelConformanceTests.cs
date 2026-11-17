@@ -1,0 +1,54 @@
+using System.Text.Json;
+
+namespace BeaconAttraction.Tests.Conformance;
+
+/// <summary>conformance/kernels: K_V(G) and the component kernels K_V(C) (MODEL.md §6).</summary>
+[Trait("Category", "Conformance")]
+public class KernelConformanceTests
+{
+    private const string File = "kernels/kernels.json";
+
+    public static TheoryData<string> Cases()
+    {
+        using var doc = ConformanceFiles.Load(File);
+        return new(doc.RootElement.GetProperty("cases").EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString()!));
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Kernels(string name)
+    {
+        using var doc = ConformanceFiles.Load(File);
+        var c = doc.RootElement.GetProperty("cases").EnumerateArray()
+            .Single(x => x.GetProperty("name").GetString() == name);
+        var graph = ConformanceGraphs.Build(c.GetProperty("graph"));
+        var expected = c.GetProperty("expected");
+
+        if (expected.TryGetProperty("vertex_kernel", out var kernel))
+        {
+            var want = Ints(kernel);
+            Assert.Equal(want, graph.Kernel());
+            for (var b = 0; b < graph.VertexCount; b++)
+            {
+                Assert.Equal(want.Contains(b), graph.IsInKernel(b));
+            }
+        }
+
+        if (expected.TryGetProperty("component_kernels", out var components))
+        {
+            foreach (var entry in components.EnumerateArray())
+            {
+                var component = Ints(entry.GetProperty("component"));
+                var want = Ints(entry.GetProperty("kernel"));
+                foreach (var v in component)
+                {
+                    Assert.Equal(want, graph.ComponentKernel(v));
+                    Assert.Equal(want.Contains(v), graph.IsInComponentKernel(v));
+                }
+            }
+        }
+    }
+
+    private static List<int> Ints(JsonElement array) => [.. array.EnumerateArray().Select(x => x.GetInt32())];
+}

@@ -29,7 +29,47 @@ public class AttractionProperties
                 MovesGetCloser(g, forest);
                 ReferenceModeAgrees(g, forest);
             }
+
+            KernelsMatchTheirDefinition(g);
         }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// K_V(G) = {b : the beacon's tree has every vertex}; K_V(C) = {b in C : its tree has all of C};
+    /// the single-candidate tests agree with the lists.
+    /// </summary>
+    private static void KernelsMatchTheirDefinition(GeometricGraph g)
+    {
+        var all = Enumerable.Range(0, g.VertexCount).ToList();
+        var kernel = all.Where(b => g.AttractionBeaconTree(b).VertexCount == g.VertexCount).ToList();
+        Assert.Equal(kernel, g.Kernel());
+        Assert.All(all, b => Assert.Equal(kernel.Contains(b), g.IsInKernel(b)));
+
+        foreach (var v in all)
+        {
+            var component = Component(g, v);
+            var expected = component.Where(b => g.AttractionBeaconTree(b).VertexCount == component.Count).ToList();
+            Assert.Equal(expected, g.ComponentKernel(v));
+            Assert.Equal(expected.Contains(v), g.IsInComponentKernel(v));
+        }
+    }
+
+    private static List<int> Component(GeometricGraph g, int start)
+    {
+        var seen = new SortedSet<int> { start };
+        var stack = new Stack<int>([start]);
+        while (stack.TryPop(out var u))
+        {
+            foreach (var w in g.Neighbors(u))
+            {
+                if (seen.Add(w))
+                {
+                    stack.Push(w);
+                }
+            }
+        }
+
+        return [.. seen];
     }
 
     private static void CoversEveryVertexOnce(GeometricGraph g, AttractionForest forest)

@@ -51,4 +51,22 @@ public interface IGeometricGraph
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One greedy step per vertex.</summary>
     AttractionForest AttractionForest(int beacon);
+
+    /// <summary>
+    /// The vertex kernel K_V(G) (MODEL.md §6): the vertices that attract every vertex, ascending.
+    /// Empty when the graph is disconnected.
+    /// </summary>
+    IReadOnlyList<int> Kernel();
+
+    /// <summary>Whether <paramref name="beacon"/> attracts every vertex of the graph.</summary>
+    bool IsInKernel(int beacon);
+
+    /// <summary>
+    /// The kernel K_V(C) of the connected component containing <paramref name="vertex"/>
+    /// (MODEL.md §6): the vertices of that component that attract all of it, ascending.
+    /// </summary>
+    IReadOnlyList<int> ComponentKernel(int vertex);
+
+    /// <summary>Whether <paramref name="beacon"/> attracts every vertex of its own component.</summary>
+    bool IsInComponentKernel(int beacon);
 }

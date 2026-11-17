@@ -8,28 +8,28 @@ internal static class Attraction
 {
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Path(graph, new GreedyStep<Int128>(graph, beacon), beacon, vertex)
-            : Path(graph, new GreedyStep<BigInteger>(graph, beacon), beacon, vertex);
+            ? Path(graph, new GreedyStep<Int128>(graph), beacon, vertex)
+            : Path(graph, new GreedyStep<BigInteger>(graph), beacon, vertex);
 
     public static AttractionTree Tree(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Tree(graph, new GreedyStep<Int128>(graph, beacon), beacon, vertex)
-            : Tree(graph, new GreedyStep<BigInteger>(graph, beacon), beacon, vertex);
+            ? Tree(graph, new GreedyStep<Int128>(graph), beacon, vertex)
+            : Tree(graph, new GreedyStep<BigInteger>(graph), beacon, vertex);
 
     public static AttractionTree BeaconTree(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? BeaconTree(graph, new GreedyStep<Int128>(graph, beacon), beacon)
-            : BeaconTree(graph, new GreedyStep<BigInteger>(graph, beacon), beacon);
+            ? BeaconTree(graph, new GreedyStep<Int128>(graph), beacon)
+            : BeaconTree(graph, new GreedyStep<BigInteger>(graph), beacon);
 
     public static AttractionForest Forest(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Forest(graph, new GreedyStep<Int128>(graph, beacon), beacon)
-            : Forest(graph, new GreedyStep<BigInteger>(graph, beacon), beacon);
+            ? Forest(graph, new GreedyStep<Int128>(graph), beacon)
+            : Forest(graph, new GreedyStep<BigInteger>(graph), beacon);
 
     private static AttractionPath Path<T>(IGraphView graph, GreedyStep<T> greedy, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
-        var (motion, step) = Follow(greedy, vertex, cache: null);
+        var (motion, step) = Follow(greedy, beacon, vertex, cache: null);
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
         var root = RootFor(graph, beacon, motion[^1], step);
@@ -51,7 +51,7 @@ internal static class Attraction
         // Up to the vertex's end, then down from it. The steps along the path are cached, so the
         // search reuses them.
         var steps = new Dictionary<int, Step>();
-        var (motion, step) = Follow(greedy, vertex, steps);
+        var (motion, step) = Follow(greedy, beacon, vertex, steps);
         return Search(graph, greedy, beacon, RootFor(graph, beacon, motion[^1], step), steps);
     }
 
@@ -64,16 +64,17 @@ internal static class Attraction
     /// the order they are visited and the step that ends the motion. The distance to the beacon
     /// strictly decreases, so no vertex repeats.
     /// </summary>
-    private static (List<int> Motion, Step Last) Follow<T>(GreedyStep<T> greedy, int vertex, Dictionary<int, Step>? cache)
+    private static (List<int> Motion, Step Last) Follow<T>(
+        GreedyStep<T> greedy, int beacon, int vertex, Dictionary<int, Step>? cache)
         where T : IBinaryInteger<T>
     {
         var motion = new List<int> { vertex };
-        var step = greedy.From(vertex);
+        var step = greedy.From(vertex, beacon);
         cache?.TryAdd(vertex, step);
         while (step.Kind == StepKind.Moves)
         {
             motion.Add(step.Next);
-            step = greedy.From(step.Next);
+            step = greedy.From(step.Next, beacon);
             cache?.TryAdd(motion[^1], step);
         }
 
@@ -99,7 +100,7 @@ internal static class Attraction
         {
             if (!steps.TryGetValue(v, out var step))
             {
-                step = greedy.From(v);
+                step = greedy.From(v, beacon);
                 steps[v] = step;
             }
 
@@ -154,7 +155,7 @@ internal static class Attraction
         var nodes = new VertexNode[n];
         for (var v = 0; v < n; v++)
         {
-            steps[v] = greedy.From(v);
+            steps[v] = greedy.From(v, beacon);
             nodes[v] = VertexNodeFor(v, steps[v].Kind);
         }
 

@@ -12,34 +12,33 @@ internal sealed class GreedyStep<T>
     where T : IBinaryInteger<T>
 {
     private readonly IGraphView _graph;
-    private readonly int _beacon;
     private readonly T[] _g;
     private readonly T[] _r;
     private readonly T[] _best;
 
-    public GreedyStep(IGraphView graph, int beacon)
+    public GreedyStep(IGraphView graph)
     {
         _graph = graph;
-        _beacon = beacon;
         _g = new T[graph.Dimension];
         _r = new T[graph.Dimension];
         _best = new T[graph.Dimension];
     }
 
     /// <summary>
-    /// R1–R3 and P1–P3 at vertex <paramref name="u"/>: the steepest direction among those that
-    /// decrease the distance, a tie, or none; then P3 on the chosen edge.
+    /// R1–R3 and P1–P3 at vertex <paramref name="u"/> under <paramref name="beacon"/>: the
+    /// steepest direction among those that decrease the distance, a tie, or none; then P3 on
+    /// the chosen edge.
     /// </summary>
-    public Step From(int u)
+    public Step From(int u, int beacon)
     {
-        if (u == _beacon)
+        if (u == beacon)
         {
             return Step.Of(StepKind.AtBeacon);
         }
 
         var d = _graph.Dimension;
         var pu = _graph.Position(u);
-        var pb = _graph.Position(_beacon);
+        var pb = _graph.Position(beacon);
         for (var i = 0; i < d; i++)
         {
             _g[i] = checked(T.CreateTruncating(pb[i]) - T.CreateTruncating(pu[i]));
