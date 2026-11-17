@@ -71,7 +71,7 @@ beacon-attraction-geometric-graphs/
       errors, operations, attraction, kernel, parallel execution.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
-- [x] Result types: `AttractionPath`, `AttractedTree`, `AttractionForest`; dead points
+- [x] Result types: `AttractionPath`, `BeaconTree`, `AttractionForest`; dead points
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
 - [x] Kernel: `VertexKernel()` (a list) and `IsInVertexKernel(b)`, by the early-exit test
       (MODEL.md §6, result 3).
@@ -110,7 +110,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Conformance runner: predicates, validation and attraction done; kernels to come.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
-      by definition (`AttractedTree(b).VertexCount == V`).
+      by definition (`BeaconTree(b).VertexCount == V`).
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
       `IsInVertexKernel`, then the attracted tree (split strategy). See `docs/API.md`.
       - One `GreedyStep` per thread (it reuses scratch vectors), created by

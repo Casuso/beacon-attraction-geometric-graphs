@@ -13,5 +13,5 @@ public sealed class AttractionForest : AttractionResult
     public IReadOnlyList<AttractionTree> Trees { get; }
 
     /// <summary>The beacon's tree: <c>Trees[0]</c>.</summary>
-    public AttractionTree AttractedTree => Trees[0];
+    public AttractionTree BeaconTree => Trees[0];
 }

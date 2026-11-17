@@ -44,7 +44,7 @@ public class AttractionTests
 
         Assert.Equal(0, f.Beacon);
         Assert.Equal("BeaconNode(0)", f.Trees[0].Root.ToString());   // the beacon's tree first
-        Assert.Same(f.Trees[0], f.AttractedTree);
+        Assert.Same(f.Trees[0], f.BeaconTree);
         Assert.Equal([0, 1, 2], Ids(f.Trees[0]));
         Assert.Equal(3, f.Trees.Count);
 
@@ -89,15 +89,35 @@ public class AttractionTests
     }
 
     [Fact]
-    public void AttractedTree_EqualsTheBeaconsTreeInTheForest()
+    public void BeaconTree_EqualsTheBeaconsTreeInTheForest()
     {
         var g = ThreeEnds();
-        var tree = g.AttractedTree(0);
-        var fromForest = g.AttractionForest(0).AttractedTree;
+        var tree = g.BeaconTree(0);
+        var fromForest = g.AttractionForest(0).BeaconTree;
 
         Assert.Equal(fromForest.Root.ToString(), tree.Root.ToString());
         Assert.Equal(Ids(fromForest), Ids(tree));
         Assert.Equal(fromForest.VertexCount, tree.VertexCount);
+    }
+
+    [Fact]
+    public void AttractionTree_IsTheTreeOfTheVertex_ForEachKindOfRoot()
+    {
+        var g = ThreeEnds();
+
+        // A beacon root: the tree of 2 is the beacon's tree.
+        Assert.Equal(["BeaconNode(0)", "VertexNode(1)", "VertexNode(2)"], Names(g.AttractionTree(0, 2).Nodes));
+        Assert.Equal(Names(g.BeaconTree(0).Nodes), Names(g.AttractionTree(0, 0).Nodes));
+
+        // A dead-edge root: from 5 (behind 3) and from 4 (sliding in directly), the same tree.
+        var fromFive = g.AttractionTree(0, 5);
+        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(fromFive.Nodes));
+        Assert.Equal(Names(fromFive.Nodes), Names(g.AttractionTree(0, 4).Nodes));
+        Assert.Equal(3, fromFive.VertexCount);
+
+        // A dead-vertex root: from 7 and from 6 itself.
+        Assert.Equal([Dead6, "VertexNode(7)"], Names(g.AttractionTree(0, 7).Nodes));
+        Assert.Equal([Dead6, "VertexNode(7)"], Names(g.AttractionTree(0, 6).Nodes));
     }
 
     [Fact]

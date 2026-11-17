@@ -37,10 +37,17 @@ public interface IGeometricGraph
     AttractionPath AttractionPath(int beacon, int vertex);
 
     /// <summary>
+    /// The attraction tree that <paramref name="vertex"/> belongs to under <paramref name="beacon"/>
+    /// (MODEL.md §6): up to the vertex's end, then every vertex with that end. Computes the
+    /// steps of that tree and its neighbors only.
+    /// </summary>
+    AttractionTree AttractionTree(int beacon, int vertex);
+
+    /// <summary>
     /// The vertices attracted by <paramref name="beacon"/>, as a tree rooted at the beacon
     /// (MODEL.md §6). Computes the steps of that tree and its neighbors only.
     /// </summary>
-    AttractionTree AttractedTree(int beacon);
+    AttractionTree BeaconTree(int beacon);
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One greedy step per vertex.</summary>
     AttractionForest AttractionForest(int beacon);

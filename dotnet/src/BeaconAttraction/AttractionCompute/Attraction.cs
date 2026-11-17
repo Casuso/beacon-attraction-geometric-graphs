@@ -11,10 +11,15 @@ internal static class Attraction
             ? Path(graph, new GreedyStep<Int128>(graph, beacon), beacon, vertex)
             : Path(graph, new GreedyStep<BigInteger>(graph, beacon), beacon, vertex);
 
-    public static AttractionTree AttractedTree(IGraphView graph, int beacon) =>
+    public static AttractionTree Tree(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? AttractedTree(graph, new GreedyStep<Int128>(graph, beacon), beacon)
-            : AttractedTree(graph, new GreedyStep<BigInteger>(graph, beacon), beacon);
+            ? Tree(graph, new GreedyStep<Int128>(graph, beacon), beacon, vertex)
+            : Tree(graph, new GreedyStep<BigInteger>(graph, beacon), beacon, vertex);
+
+    public static AttractionTree BeaconTree(IGraphView graph, int beacon) =>
+        graph.QueryArithmetic == ArithmeticPath.Int128
+            ? BeaconTree(graph, new GreedyStep<Int128>(graph, beacon), beacon)
+            : BeaconTree(graph, new GreedyStep<BigInteger>(graph, beacon), beacon);
 
     public static AttractionForest Forest(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
@@ -24,20 +29,10 @@ internal static class Attraction
     private static AttractionPath Path<T>(IGraphView graph, GreedyStep<T> greedy, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
-        // Follow the motion; the distance to the beacon strictly decreases, so no vertex repeats.
-        var motion = new List<int> { vertex };
-        var step = greedy.From(vertex);
-        while (step.Kind == StepKind.Moves)
-        {
-            motion.Add(step.Next);
-            step = greedy.From(step.Next);
-        }
+        var (motion, step) = Follow(greedy, vertex, cache: null);
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
-        var last = motion[^1];
-        AttractionNode root = step.Kind == StepKind.DeadPoint
-            ? DeadEdge(graph, beacon, last, step.Next)
-            : VertexNodeFor(last, step.Kind);
+        var root = RootFor(graph, beacon, motion[^1], step);
         var tail = root;
         var plain = step.Kind == StepKind.DeadPoint ? motion.Count : motion.Count - 1;
         for (var i = plain - 1; i >= 0; i--)
@@ -50,28 +45,93 @@ internal static class Attraction
         return new AttractionPath(beacon, root);
     }
 
-    private static AttractionTree AttractedTree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
+    private static AttractionTree Tree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
-        // Reverse search from the beacon: a neighbor v of a tree vertex u joins under u when its
-        // step moves to u. A vertex's step never changes, so it joins at most once (when its
-        // Next leaves the queue), and the beacon never joins (its step is AtBeacon).
-        // Steps are cached in a dictionary, so the cost follows the tree and its neighbors, not
-        // the size of the graph; each step is computed at most once.
+        // Up to the vertex's end, then down from it. The steps along the path are cached, so the
+        // search reuses them.
         var steps = new Dictionary<int, Step>();
-        var root = new BeaconNode(beacon);
-        var queue = new Queue<VertexNode>([root]);
+        var (motion, step) = Follow(greedy, vertex, steps);
+        return Search(graph, greedy, beacon, RootFor(graph, beacon, motion[^1], step), steps);
+    }
+
+    private static AttractionTree BeaconTree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
+        where T : IBinaryInteger<T> =>
+        Search(graph, greedy, beacon, new BeaconNode(beacon), []);
+
+    /// <summary>
+    /// Follows the steps from <paramref name="vertex"/> while it moves. Returns the vertices in
+    /// the order they are visited and the step that ends the motion. The distance to the beacon
+    /// strictly decreases, so no vertex repeats.
+    /// </summary>
+    private static (List<int> Motion, Step Last) Follow<T>(GreedyStep<T> greedy, int vertex, Dictionary<int, Step>? cache)
+        where T : IBinaryInteger<T>
+    {
+        var motion = new List<int> { vertex };
+        var step = greedy.From(vertex);
+        cache?.TryAdd(vertex, step);
+        while (step.Kind == StepKind.Moves)
+        {
+            motion.Add(step.Next);
+            step = greedy.From(step.Next);
+            cache?.TryAdd(motion[^1], step);
+        }
+
+        return (motion, step);
+    }
+
+    /// <summary>The end node of a motion that stops at <paramref name="last"/> with <paramref name="step"/>.</summary>
+    private static AttractionNode RootFor(IGraphView graph, int beacon, int last, Step step) =>
+        step.Kind == StepKind.DeadPoint ? DeadEdge(graph, beacon, last, step.Next) : VertexNodeFor(last, step.Kind);
+
+    /// <summary>
+    /// Every vertex that ends at <paramref name="root"/>, linked under it: a reverse search. A
+    /// neighbor v of a tree vertex u joins under u when its step moves to u. A vertex's step
+    /// never changes, so it joins at most once (when its Next leaves the queue). Steps are
+    /// cached in a dictionary, so the cost follows the tree and its neighbors, not the size of
+    /// the graph; each step is computed at most once.
+    /// </summary>
+    private static AttractionTree Search<T>(
+        IGraphView graph, GreedyStep<T> greedy, int beacon, AttractionNode root, Dictionary<int, Step> steps)
+        where T : IBinaryInteger<T>
+    {
+        Step StepOf(int v)
+        {
+            if (!steps.TryGetValue(v, out var step))
+            {
+                step = greedy.From(v);
+                steps[v] = step;
+            }
+
+            return step;
+        }
+
+        var queue = new Queue<VertexNode>();
+        if (root is VertexNode r)
+        {
+            queue.Enqueue(r);   // the beacon or a dead vertex: the root is a vertex itself
+        }
+        else if (root is DeadEdgeNode dead)
+        {
+            // The endpoints that slide into this dead point (U < V keeps the children ascending).
+            foreach (var (p, q) in new[] { (dead.Edge.U, dead.Edge.V), (dead.Edge.V, dead.Edge.U) })
+            {
+                var step = StepOf(p);
+                if (step.Kind == StepKind.DeadPoint && step.Next == q)
+                {
+                    var child = new VertexNode(p);
+                    root.AddChild(child);
+                    queue.Enqueue(child);
+                }
+            }
+        }
+
         while (queue.TryDequeue(out var node))
         {
             var u = node.Vertex;
             foreach (var v in graph.NeighborSpan(u))
             {
-                if (!steps.TryGetValue(v, out var step))
-                {
-                    step = greedy.From(v);
-                    steps[v] = step;
-                }
-
+                var step = StepOf(v);
                 if (step.Kind == StepKind.Moves && step.Next == u)
                 {
                     var child = new VertexNode(v);

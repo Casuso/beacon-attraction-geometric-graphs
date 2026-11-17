@@ -217,10 +217,18 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionTree AttractedTree(int beacon)
+    public AttractionTree AttractionTree(int beacon, int vertex)
     {
         CheckVertex(beacon);
-        return Unchanged(Version, Attraction.AttractedTree(this, beacon));
+        CheckVertex(vertex);
+        return Unchanged(Version, Attraction.Tree(this, beacon, vertex));
+    }
+
+    /// <inheritdoc/>
+    public AttractionTree BeaconTree(int beacon)
+    {
+        CheckVertex(beacon);
+        return Unchanged(Version, Attraction.BeaconTree(this, beacon));
     }
 
     /// <inheritdoc/>

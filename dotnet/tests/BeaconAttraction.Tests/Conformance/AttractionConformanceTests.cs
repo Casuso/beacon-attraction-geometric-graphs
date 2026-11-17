@@ -37,8 +37,8 @@ public class AttractionConformanceTests
             if (expected.TryGetProperty("attracted_vertices", out var attracted))
             {
                 var set = attracted.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
-                Assert.True(set.SetEquals(Ids(graph.AttractedTree(b))), $"beacon {b}: AttractedTree");
-                Assert.True(set.SetEquals(Ids(forest.AttractedTree)), $"beacon {b}: forest");
+                Assert.True(set.SetEquals(Ids(graph.BeaconTree(b))), $"beacon {b}: BeaconTree");
+                Assert.True(set.SetEquals(Ids(forest.BeaconTree)), $"beacon {b}: forest");
             }
 
             if (expected.TryGetProperty("paths", out var paths))
@@ -58,6 +58,15 @@ public class AttractionConformanceTests
                 var got = forest.Trees.Select(ActualTree).ToList();
                 Assert.Equal(want[0], got[0]);
                 Assert.Equal(want.Skip(1).Order(StringComparer.Ordinal), got.Skip(1).Order(StringComparer.Ordinal));
+
+                // The tree of each vertex is the forest's tree that contains it.
+                foreach (var tree in forest.Trees)
+                {
+                    foreach (var v in Ids(tree))
+                    {
+                        Assert.Equal(ActualTree(tree), ActualTree(graph.AttractionTree(b, v)));
+                    }
+                }
             }
         }
     }
