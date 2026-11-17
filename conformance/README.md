@@ -12,7 +12,7 @@ the expected values. The behavior being tested is specified in
 | `predicates/` | P1, P2 and P3 on explicit vectors |
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
-| `kernels/` | the vertex kernel `K_V(G)` |
+| `kernels/` | the vertex kernel `K_V(G)` and the component kernels `K_V(C)` |
 
 ## File structure
 
@@ -183,8 +183,13 @@ id).
 ## Kernel cases
 
 ```json
-{"name": "...", "graph": { ... }, "expected": {"vertex_kernel": [5, 8]}}
+{"name": "...", "graph": { ... },
+ "expected": {"vertex_kernel": [5, 8],
+              "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 2]}, ...]}}
 ```
+
+`component_kernels` has one entry per connected component (vertices ascending), listed by
+smallest vertex id. Runners compare it as a set of components. Both fields are optional.
 
 ## Generating the files
 

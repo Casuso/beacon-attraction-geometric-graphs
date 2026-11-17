@@ -1,6 +1,6 @@
 {
   "spec_version": "0.1",
-  "description": "The vertex kernel K_V(G) (MODEL.md §6).",
+  "description": "The vertex kernel K_V(G) and the component kernels K_V(C) (MODEL.md §6).",
   "cases": [
     {
       "name": "playground",
@@ -20,19 +20,22 @@
         ],
         "edges": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
       },
-      "expected": {"vertex_kernel": [5, 8]}
+      "expected": {
+        "vertex_kernel": [5, 8],
+        "component_kernels": [{"component": [0, 1, 2, 3, 4, 5, 6, 7, 8], "kernel": [5, 8]}]
+      }
     },
     {
       "name": "acute-triangle",
       "description": "Acute triangle: every vertex is in K_V.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2], [2, 0]]},
-      "expected": {"vertex_kernel": [0, 1, 2]}
+      "expected": {"vertex_kernel": [0, 1, 2], "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 1, 2]}]}
     },
     {
       "name": "path-on-line",
       "description": "Collinear path: every vertex attracts everything.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": [[0, 1], [1, 2]]},
-      "expected": {"vertex_kernel": [0, 1, 2]}
+      "expected": {"vertex_kernel": [0, 1, 2], "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 1, 2]}]}
     },
     {
       "name": "tie-at-vertex",
@@ -42,19 +45,19 @@
         "vertices": [["0", "0"], ["4", "0"], ["3", "1"], ["3", "-1"]],
         "edges": [[0, 2], [0, 3], [2, 1], [3, 1]]
       },
-      "expected": {"vertex_kernel": [2, 3]}
+      "expected": {"vertex_kernel": [2, 3], "component_kernels": [{"component": [0, 1, 2, 3], "kernel": [2, 3]}]}
     },
     {
       "name": "empty",
       "description": "The empty graph has an empty kernel.",
       "graph": {"decimals": 0, "vertices": [], "edges": []},
-      "expected": {"vertex_kernel": []}
+      "expected": {"vertex_kernel": [], "component_kernels": []}
     },
     {
       "name": "single-vertex",
       "description": "A single vertex is its own kernel.",
       "graph": {"decimals": 0, "vertices": [["3", "3"]], "edges": []},
-      "expected": {"vertex_kernel": [0]}
+      "expected": {"vertex_kernel": [0], "component_kernels": [{"component": [0], "kernel": [0]}]}
     },
     {
       "name": "disconnected",
@@ -64,7 +67,10 @@
         "vertices": [["0", "0"], ["2", "1"], ["10", "0"], ["12", "1"]],
         "edges": [[0, 1], [2, 3]]
       },
-      "expected": {"vertex_kernel": []}
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [{"component": [0, 1], "kernel": [0, 1]}, {"component": [2, 3], "kernel": [2, 3]}]
+      }
     },
     {
       "name": "grid-3x3",
@@ -84,7 +90,69 @@
         ],
         "edges": [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [1, 4], [2, 5], [3, 6], [4, 7], [5, 8]]
       },
-      "expected": {"vertex_kernel": []}
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [{"component": [0, 1, 2, 3, 4, 5, 6, 7, 8], "kernel": []}]
+      }
+    },
+    {
+      "name": "two-triangles",
+      "description": "Two separate acute triangles: K_V(G) is empty, each triangle is its own kernel.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["10", "0"], ["14", "0"], ["12", "3"]],
+        "edges": [[0, 1], [1, 2], [2, 0], [3, 4], [4, 5], [5, 3]]
+      },
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 1, 2]}, {"component": [3, 4, 5], "kernel": [3, 4, 5]}]
+      }
+    },
+    {
+      "name": "components-mixed",
+      "description": "Three components: the playground graph (kernel {5, 8}), an isolated vertex, and a three-vertex path whose kernel is only its middle vertex.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"],
+          ["30", "30"],
+          ["40", "0"],
+          ["42", "3"],
+          ["44", "0"]
+        ],
+        "edges": [
+          [1, 2],
+          [0, 3],
+          [1, 4],
+          [2, 5],
+          [4, 5],
+          [3, 4],
+          [6, 7],
+          [5, 7],
+          [3, 8],
+          [8, 6],
+          [2, 4],
+          [6, 5],
+          [10, 11],
+          [11, 12]
+        ]
+      },
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [
+          {"component": [0, 1, 2, 3, 4, 5, 6, 7, 8], "kernel": [5, 8]},
+          {"component": [9], "kernel": [9]},
+          {"component": [10, 11, 12], "kernel": [11]}
+        ]
+      }
     }
   ]
 }

@@ -261,6 +261,16 @@ same dead point are joined under that point.
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
 | `K_V(G)` | `{b : A_V(b) = V}`: the **vertex kernel** |
+| `K_V(C)` | `{b ∈ C : A_V(b) = C}` for a connected component `C`: the **component kernel** |
+
+**Component kernels.** An object only moves along edges, so attraction never leaves a
+connected component: `A_V(b) ⊆ C` for `b ∈ C`. Within `C` everything behaves as if `C` were
+a graph of its own (crossings with other components' edges are pass-through, M3, and a
+subgraph of a valid graph is valid). So `K_V(C)` is the kernel of that subgraph, and the
+results below hold for it with `C` in place of `V`. A connected graph has `K_V(G) = K_V(V)`;
+a disconnected graph has `K_V(G) = ∅`, while its components can have non-empty kernels.
+Example: two separate triangles have `K_V(G) = ∅`, and each triangle can be its own
+kernel.
 
 Thesis results that implementations rely on, and that property tests check:
 
@@ -385,7 +395,13 @@ number of edges, fewest first (their dead zones are the largest), and whenever a
 fails for a candidate, move it to the front of the list (§6, result 4). The order changes
 only the number of tests, never the result. Confirming a kernel vertex always needs all
 `V − 1` tests, so the bounds above do not change; the order helps when the kernel is
-small or empty. A single `b ∈ K_V(G)` test uses the fewest-edges-first order.
+small or empty. A single `b ∈ K_V(G)` test uses the fewest-edges-first order and needs no
+connectivity check: in a disconnected graph, the vertex of another component closest to `b`
+cannot step closer, so the test already fails.
+
+**Component kernel algorithm.** Find the component `C` by a breadth-first search,
+`O(|C| + E_C)`, then run the same algorithm on `C` (witnesses from `C` only). Its cost
+follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 
 ## 10. Correspondence with the thesis
 

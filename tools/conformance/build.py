@@ -222,8 +222,12 @@ for name, desc, spec in [
     ("single-vertex", "A single vertex is its own kernel.", gspec(0, [(3, 3)], [])),
     ("disconnected", "A disconnected graph has an empty kernel.", gspec(0, [(0, 0), (2, 1), (10, 0), (12, 1)], [(0, 1), (2, 3)])),
     ("grid-3x3", "A 3×3 grid.", gspec(0, grid, grid_edges)),
+    ("two-triangles", "Two separate acute triangles: K_V(G) is empty, each triangle is its own kernel.",
+     gspec(0, [(0, 0), (4, 0), (2, 3), (10, 0), (14, 0), (12, 3)], [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])),
+    ("components-mixed", "Three components: the playground graph (kernel {5, 8}), an isolated vertex, and a three-vertex path whose kernel is only its middle vertex.",
+     gspec(0, PG + [(30, 30), (40, 0), (42, 3), (44, 0)], PGE + [(10, 11), (11, 12)])),
 ]:
     G = Graph(spec)
     assert not G.violations(), name
     ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
-write("kernels/kernels.json", "The vertex kernel K_V(G) (MODEL.md §6).", ker_cases)
+write("kernels/kernels.json", "The vertex kernel K_V(G) and the component kernels K_V(C) (MODEL.md §6).", ker_cases)

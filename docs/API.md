@@ -250,26 +250,45 @@ var attracted = g.AttractionBeaconTree(0).Nodes.OfType<VertexNode>().Select(n =>
 ## Kernel
 
 ```csharp
-IReadOnlyList<int> k = graph.VertexKernel();   // [5, 8]: K_V(G), ascending
-bool inside = graph.IsInVertexKernel(5);       // true
+IReadOnlyList<int> k = graph.Kernel();          // [5, 8]: K_V(G), ascending; [] if the graph is disconnected
+bool inside = graph.IsInKernel(5);              // true
+
+IReadOnlyList<int> c = graph.ComponentKernel(11);   // K_V(C) of the component containing vertex 11
+bool inC = graph.IsInComponentKernel(11);           // is 11 in the kernel of its own component?
 ```
 
-(The explainer playground graph.) Both use the early-exit test of MODEL.md §6, result 3:
-`b` is in the kernel when every other vertex has a greedy step that reaches its neighbor,
-and the test stops at the first vertex that does not. No tree is built. `VertexKernel()`
-tries the vertices in the move-to-front order of MODEL.md §9; `IsInVertexKernel(b)` tries
-them fewest edges first. The size of an
-attracted set is available as `graph.AttractionBeaconTree(b).VertexCount`.
+(The playground graph; MODEL.md §6.) A component kernel treats the component as a graph of
+its own: attraction never leaves a component. For a connected graph, `ComponentKernel(v)`
+equals `Kernel()` for every `v`.
+
+All four use the early-exit test of MODEL.md §6, result 3: `b` is in the kernel when every
+other vertex (of the graph, or of its component) has a greedy step that reaches its
+neighbor, and the test stops at the first vertex that does not. No tree is built.
+
+- `Kernel()` first checks connectivity (`O(V + E)`; a disconnected graph has an empty
+  kernel), then tries the vertices in the move-to-front order of MODEL.md §9.
+- `ComponentKernel(v)` finds `v`'s component by a breadth-first search, then runs the same
+  algorithm on it; its cost follows the component.
+- `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest edges first, with no
+  connectivity check (a disconnected graph fails the test on its own).
+- The size of an attracted set is `graph.AttractionBeaconTree(b).VertexCount`.
+
+Internals (namespace `BeaconAttraction.KernelCompute`): `Kernel`, with one algorithm over a
+set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
+linked over vertex ids so a move costs `O(1)`; the initial order is a counting sort by
+degree. `GreedyStep.From(u, beacon)` takes the beacon per call, so one instance serves every
+candidate.
 
 ## Parallel execution
 
 ```csharp
 var forest = graph.AttractionForest(0);                                       // sequential (default)
 var forest = graph.AttractionForest(0, new ParallelOptions());                // parallel, all cores
-var kernel = graph.VertexKernel(new ParallelOptions { MaxDegreeOfParallelism = 4 });
+var kernel = graph.Kernel(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 ```
 
-- `AttractionBeaconTree`, `AttractionForest`, `VertexKernel` and `IsInVertexKernel` take an
+- `AttractionBeaconTree`, `AttractionForest`, `Kernel`, `IsInKernel`, `ComponentKernel` and
+  `IsInComponentKernel` take an
   optional `ParallelOptions` (standard .NET: thread limit and `CancellationToken`).
   `AttractionPath` has no parallel form: each step needs the previous one.
 - **Sequential by default.** Parallel runs only when asked.
@@ -284,8 +303,8 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the greedy step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
 | `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` greedy steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Greedy steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
-| `VertexKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
-| `IsInVertexKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
+| `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
+| `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
 `Freeze()` also sorts the neighbors of each vertex in parallel, internally.
 

@@ -73,7 +73,8 @@ beacon-attraction-geometric-graphs/
       immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
 - [x] Result types: `AttractionPath`, `AttractionBeaconTree`, `AttractionForest`; dead points
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
-- [x] Kernel: `VertexKernel()` (a list) and `IsInVertexKernel(b)`, by the early-exit test
+- [x] Kernel: `Kernel()` (a list), `IsInKernel(b)`, `ComponentKernel(v)` and
+      `IsInComponentKernel(b)`, by the early-exit test
       (MODEL.md §6, result 3).
 - [x] Internal numeric layer: scaled `Int128` storage (permanent), generic predicates
       over `IBinaryInteger<T>`, checked arithmetic, reference mode. The `Int128` or
@@ -101,7 +102,8 @@ beacon-attraction-geometric-graphs/
       scan with bounding-box filter, behind an internal validator interface (see `TODO.md`).
 - [x] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6), on the
       mutable graph, with node results read from the root.
-- [ ] Vertex kernel `K_V(G)` and `IsInVertexKernel(b)`: connectivity check, early-exit test,
+- [ ] Kernels: `Kernel()`, `IsInKernel(b)`, `ComponentKernel(v)`, `IsInComponentKernel(b)`:
+      connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).
 - [ ] Frozen copy: `Freeze()` returns an immutable graph implementing `IGeometricGraph`,
       with packed arrays and an exact bounding box.
@@ -112,7 +114,7 @@ beacon-attraction-geometric-graphs/
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
       by definition (`AttractionBeaconTree(b).VertexCount == V`).
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
-      `IsInVertexKernel`, then the attracted tree (split strategy). See `docs/API.md`.
+      `IsInKernel`, then the attracted tree (split strategy). See `docs/API.md`.
       - One `GreedyStep` per thread (it reuses scratch vectors), created by
         `Parallel.For`'s per-thread initializer.
       - The attracted tree's shared step cache: pack each `Step` into one 64-bit value, so

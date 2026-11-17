@@ -264,10 +264,47 @@ class Graph:
                 return False
         return True
 
+    def components(self):
+        """Connected components, each ascending, listed by smallest vertex id."""
+        seen, out = set(), []
+        for s in range(len(self.P)):
+            if s in seen:
+                continue
+            comp, stack = [], [s]
+            seen.add(s)
+            while stack:
+                u = stack.pop()
+                comp.append(u)
+                for w in self.adj[u]:
+                    if w not in seen:
+                        seen.add(w)
+                        stack.append(w)
+            out.append(sorted(comp))
+        return out
+
+    def in_component_kernel(self, b, comp):
+        """Early-exit test restricted to b's component."""
+        for v in comp:
+            if v == b:
+                continue
+            w, tie = self.greedy(v, b)
+            if w is None or tie or p3(self.P[v], self.P[w], self.P[b])[0] < 1:
+                return False
+        return True
+
     def kernel(self):
         n = len(self.P)
         by_definition = [b for b in range(n)
                          if len(self.attraction(b, full=False)["attracted_vertices"]) == n]
         early_exit = [b for b in range(n) if self.in_vertex_kernel(b)]
         assert by_definition == early_exit, (by_definition, early_exit)
-        return {"vertex_kernel": by_definition}
+        component_kernels = []
+        for comp in self.components():
+            members = set(comp)
+            defn = [b for b in comp
+                    if set(self.attraction(b, full=False)["attracted_vertices"]) == members]
+            assert defn == [b for b in comp if self.in_component_kernel(b, comp)], (comp, defn)
+            component_kernels.append({"component": comp, "kernel": defn})
+        if len(component_kernels) == 1:
+            assert component_kernels[0]["kernel"] == by_definition
+        return {"vertex_kernel": by_definition, "component_kernels": component_kernels}
