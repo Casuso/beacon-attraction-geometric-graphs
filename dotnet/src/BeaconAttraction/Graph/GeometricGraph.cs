@@ -225,7 +225,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionTree BeaconTree(int beacon)
+    public AttractionTree AttractionBeaconTree(int beacon)
     {
         CheckVertex(beacon);
         return Unchanged(Version, Attraction.BeaconTree(this, beacon));

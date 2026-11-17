@@ -134,17 +134,19 @@ again. The parallel overloads are described under "Parallel execution".
 |---|---|---|
 | `graph.AttractionPath(b, v)` | `AttractionPath` | greedy steps from `v` only |
 | `graph.AttractionTree(b, v)` | `AttractionTree` | the tree `v` belongs to: up `v`'s path to its end, then a reverse search down from that end. That tree and its neighbors only |
-| `graph.BeaconTree(b)` | `AttractionTree` | the beacon's tree: a reverse search from `b`. That tree and its neighbors only, at most `O(E)` |
+| `graph.AttractionBeaconTree(b)` | `AttractionTree` | the beacon's tree: a reverse search from `b`. That tree and its neighbors only, at most `O(E)` |
 | `graph.AttractionForest(b)` | `AttractionForest` | one greedy step per vertex, `O(E)` |
 
 They share one internal greedy step, and their results agree: `AttractionForest(b).Trees[0]`
-has the same contents as `BeaconTree(b)`, `AttractionTree(b, v)` equals the forest's tree that
-contains `v` (so `AttractionTree(b, b)` equals `BeaconTree(b)`), and every path is the
+has the same contents as `AttractionBeaconTree(b)`, `AttractionTree(b, v)` equals the forest's tree that
+contains `v` (so `AttractionTree(b, b)` equals `AttractionBeaconTree(b)`), and every path is the
 branch of its vertex's tree. Property tests check all three.
 
 Internally these are `Attraction.Path`, `Attraction.Tree`, `Attraction.BeaconTree` and
-`Attraction.Forest`; the public names keep the `Attraction` prefix, since on a graph a bare
-`Path` or `Tree` could be read as a path between vertices or a spanning tree.
+`Attraction.Forest`; the public names on the graph all carry the `Attraction` prefix (on a
+graph, a bare `Path` or `Tree` could be read as a path between vertices or a spanning tree,
+and the prefix also keeps the four queries together in the IDE). The forest's shortcut stays
+`forest.BeaconTree`.
 
 Everything is read **from the root**: a tree starts at its end and goes back through the
 vertices level by level, and a path is one branch, from its end back to the vertex
@@ -231,7 +233,7 @@ t.Root.Children[0].Parent      // the root
 t.VertexCount                  // 3
 t.Nodes                        // DeadEdgeNode({3,4}, [0, 4]), VertexNode(3), VertexNode(4), VertexNode(5)
 
-var attracted = g.BeaconTree(0).Nodes.OfType<VertexNode>().Select(n => n.Vertex);   // 0, 1, 2
+var attracted = g.AttractionBeaconTree(0).Nodes.OfType<VertexNode>().Select(n => n.Vertex);   // 0, 1, 2
 ```
 
 ### Internals
@@ -257,7 +259,7 @@ bool inside = graph.IsInVertexKernel(5);       // true
 and the test stops at the first vertex that does not. No tree is built. `VertexKernel()`
 tries the vertices in the move-to-front order of MODEL.md §9; `IsInVertexKernel(b)` tries
 them fewest edges first. The size of an
-attracted set is available as `graph.BeaconTree(b).VertexCount`.
+attracted set is available as `graph.AttractionBeaconTree(b).VertexCount`.
 
 ## Parallel execution
 
@@ -267,7 +269,7 @@ var forest = graph.AttractionForest(0, new ParallelOptions());                //
 var kernel = graph.VertexKernel(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 ```
 
-- `BeaconTree`, `AttractionForest`, `VertexKernel` and `IsInVertexKernel` take an
+- `AttractionBeaconTree`, `AttractionForest`, `VertexKernel` and `IsInVertexKernel` take an
   optional `ParallelOptions` (standard .NET: thread limit and `CancellationToken`).
   `AttractionPath` has no parallel form: each step needs the previous one.
 - **Sequential by default.** Parallel runs only when asked.
@@ -281,13 +283,13 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | Method | Strategy |
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the greedy step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `BeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` greedy steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Greedy steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
+| `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` greedy steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Greedy steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
 | `VertexKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInVertexKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
 `Freeze()` also sorts the neighbors of each vertex in parallel, internally.
 
-Measurements behind the `BeaconTree` strategy (cost model, 8 cores, 200 beacons per
+Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):
 
 | Family | All greedy steps in parallel | Split at queue `S` + step trigger |

@@ -37,7 +37,7 @@ public class AttractionConformanceTests
             if (expected.TryGetProperty("attracted_vertices", out var attracted))
             {
                 var set = attracted.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
-                Assert.True(set.SetEquals(Ids(graph.BeaconTree(b))), $"beacon {b}: BeaconTree");
+                Assert.True(set.SetEquals(Ids(graph.AttractionBeaconTree(b))), $"beacon {b}: AttractionBeaconTree");
                 Assert.True(set.SetEquals(Ids(forest.BeaconTree)), $"beacon {b}: forest");
             }
 

@@ -89,10 +89,10 @@ public class AttractionTests
     }
 
     [Fact]
-    public void BeaconTree_EqualsTheBeaconsTreeInTheForest()
+    public void AttractionBeaconTree_EqualsTheBeaconsTreeInTheForest()
     {
         var g = ThreeEnds();
-        var tree = g.BeaconTree(0);
+        var tree = g.AttractionBeaconTree(0);
         var fromForest = g.AttractionForest(0).BeaconTree;
 
         Assert.Equal(fromForest.Root.ToString(), tree.Root.ToString());
@@ -107,7 +107,7 @@ public class AttractionTests
 
         // A beacon root: the tree of 2 is the beacon's tree.
         Assert.Equal(["BeaconNode(0)", "VertexNode(1)", "VertexNode(2)"], Names(g.AttractionTree(0, 2).Nodes));
-        Assert.Equal(Names(g.BeaconTree(0).Nodes), Names(g.AttractionTree(0, 0).Nodes));
+        Assert.Equal(Names(g.AttractionBeaconTree(0).Nodes), Names(g.AttractionTree(0, 0).Nodes));
 
         // A dead-edge root: from 5 (behind 3) and from 4 (sliding in directly), the same tree.
         var fromFive = g.AttractionTree(0, 5);

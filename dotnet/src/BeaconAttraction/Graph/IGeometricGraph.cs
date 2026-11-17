@@ -47,7 +47,7 @@ public interface IGeometricGraph
     /// The vertices attracted by <paramref name="beacon"/>, as a tree rooted at the beacon
     /// (MODEL.md §6). Computes the steps of that tree and its neighbors only.
     /// </summary>
-    AttractionTree BeaconTree(int beacon);
+    AttractionTree AttractionBeaconTree(int beacon);
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One greedy step per vertex.</summary>
     AttractionForest AttractionForest(int beacon);

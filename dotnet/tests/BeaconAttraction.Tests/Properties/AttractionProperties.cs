@@ -44,7 +44,7 @@ public class AttractionProperties
 
     private static void BeaconTreeMatchesTheForest(GeometricGraph g, AttractionForest forest)
     {
-        var tree = g.BeaconTree(forest.Beacon);
+        var tree = g.AttractionBeaconTree(forest.Beacon);
         Assert.Equal(Describe(forest.BeaconTree), Describe(tree));
         Assert.Equal(forest.BeaconTree.VertexCount, tree.VertexCount);
     }
