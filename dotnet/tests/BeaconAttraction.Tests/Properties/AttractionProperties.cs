@@ -33,10 +33,10 @@ public class AttractionProperties
 
     private static void CoversEveryVertexOnce(GeometricGraph g, AttractionForest forest)
     {
-        var all = forest.Trees.SelectMany(t => t.Vertices).ToList();
+        var all = forest.Trees.SelectMany(t => t.Nodes.OfType<VertexNode>()).Select(n => n.Vertex).ToList();
         Assert.Equal(g.VertexCount, all.Count);
         Assert.Equal(Enumerable.Range(0, g.VertexCount), all.Order());
-        Assert.Equal(forest.Trees.Sum(t => t.Count), all.Count);
+        Assert.Equal(forest.Trees.Sum(t => t.VertexCount), all.Count);
         Assert.IsType<BeaconNode>(forest.Trees[0].Root);
         Assert.All(forest.Trees.Skip(1), t => Assert.IsNotType<BeaconNode>(t.Root));
     }
@@ -45,41 +45,33 @@ public class AttractionProperties
     {
         var tree = g.AttractedTree(forest.Beacon);
         Assert.Equal(Describe(forest.AttractedTree), Describe(tree));
-        Assert.Equal(forest.AttractedTree.Count, tree.Count);
+        Assert.Equal(forest.AttractedTree.VertexCount, tree.VertexCount);
     }
 
     private static void PathsAreBranches(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var tree in forest.Trees)
+        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
         {
-            foreach (var v in tree.Vertices)
+            // Climb from the node to the root, then read the branch from the root.
+            var branch = new List<string>();
+            for (AttractionNode? n = node; n is not null; n = n.Parent)
             {
-                // Climb from v to the root, then read the branch from the root.
-                var branch = new List<AttractionNode>();
-                AttractionNode? node = tree.Root is VertexNode r && r.Vertex == v ? tree.Root : new VertexNode(v);
-                while (node is not null)
-                {
-                    branch.Add(node);
-                    node = node is VertexNode vertex ? tree.Parent(vertex) : null;
-                }
-
-                branch.Reverse();
-                Assert.Equal(branch, g.AttractionPath(forest.Beacon, v).Nodes);
+                branch.Add(n.ToString()!);
             }
+
+            branch.Reverse();
+            Assert.Equal(branch, g.AttractionPath(forest.Beacon, node.Vertex).Nodes.Select(n => n.ToString()));
         }
     }
 
     private static void MovesGetCloser(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var tree in forest.Trees)
+        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
         {
-            foreach (var v in tree.Vertices)
+            if (node.Parent is VertexNode parent)
             {
-                if (tree.Parent(new VertexNode(v)) is VertexNode parent)
-                {
-                    Assert.True(g.HasEdge(v, parent.Vertex));
-                    Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, v, forest.Beacon));
-                }
+                Assert.True(g.HasEdge(node.Vertex, parent.Vertex));
+                Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, node.Vertex, forest.Beacon));
             }
         }
     }
@@ -104,7 +96,7 @@ public class AttractionProperties
         var text = new StringBuilder(tree.Root.ToString());
         void Walk(AttractionNode node)
         {
-            foreach (var child in tree.Children(node))
+            foreach (var child in node.Children)
             {
                 text.Append(" (").Append(child.Vertex);
                 Walk(child);
