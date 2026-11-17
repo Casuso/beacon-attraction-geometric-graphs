@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using BeaconAttraction.Attraction;
+using BeaconAttraction.AttractionCompute;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 
@@ -213,21 +213,21 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     {
         CheckVertex(beacon);
         CheckVertex(vertex);
-        return Unchanged(Version, AttractionBuilder.Path(this, beacon, vertex));
+        return Unchanged(Version, Attraction.Path(this, beacon, vertex));
     }
 
     /// <inheritdoc/>
     public AttractionTree AttractedTree(int beacon)
     {
         CheckVertex(beacon);
-        return Unchanged(Version, AttractionBuilder.AttractedTree(this, beacon));
+        return Unchanged(Version, Attraction.AttractedTree(this, beacon));
     }
 
     /// <inheritdoc/>
     public AttractionForest AttractionForest(int beacon)
     {
         CheckVertex(beacon);
-        return Unchanged(Version, AttractionBuilder.Forest(this, beacon));
+        return Unchanged(Version, Attraction.Forest(this, beacon));
     }
 
     /// <inheritdoc/>

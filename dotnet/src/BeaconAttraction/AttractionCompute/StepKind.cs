@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Attraction;
+namespace BeaconAttraction.AttractionCompute;
 
 /// <summary>The outcome of one greedy step from a vertex (MODEL.md §4, §5).</summary>
 internal enum StepKind : byte

@@ -1,7 +1,7 @@
 using System.Numerics;
 using BeaconAttraction.Numerics;
 
-namespace BeaconAttraction.Attraction;
+namespace BeaconAttraction.AttractionCompute;
 
 /// <summary>The greedy step, written once for <see cref="Int128"/> and <see cref="BigInteger"/>.</summary>
 /// <remarks>

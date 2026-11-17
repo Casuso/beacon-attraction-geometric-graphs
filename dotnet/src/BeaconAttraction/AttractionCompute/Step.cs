@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Attraction;
+namespace BeaconAttraction.AttractionCompute;
 
 /// <summary>One greedy step: what happens to an object at a vertex.</summary>
 /// <param name="Kind">The outcome.</param>

@@ -1,10 +1,10 @@
 using System.Numerics;
 using BeaconAttraction.Numerics;
 
-namespace BeaconAttraction.Attraction;
+namespace BeaconAttraction.AttractionCompute;
 
 /// <summary>Builds the attraction results (MODEL.md §6) from greedy steps.</summary>
-internal static class AttractionBuilder
+internal static class Attraction
 {
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
