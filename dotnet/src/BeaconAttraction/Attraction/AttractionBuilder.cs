@@ -34,7 +34,10 @@ internal static class AttractionBuilder
         }
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
-        var root = EndNode(graph, beacon, motion[^1], step);
+        var last = motion[^1];
+        AttractionNode root = step.Kind == StepKind.DeadPoint
+            ? DeadEdge(graph, beacon, last, step.Next)
+            : VertexNodeFor(last, step.Kind);
         var tail = root;
         var plain = step.Kind == StepKind.DeadPoint ? motion.Count : motion.Count - 1;
         for (var i = plain - 1; i >= 0; i--)
@@ -92,13 +95,7 @@ internal static class AttractionBuilder
         for (var v = 0; v < n; v++)
         {
             steps[v] = greedy.From(v);
-            nodes[v] = steps[v].Kind switch
-            {
-                StepKind.AtBeacon => new BeaconNode(v),
-                StepKind.Tie => new DeadVertexNode(v, StuckReason.Tie),
-                StepKind.NoDescent => new DeadVertexNode(v, StuckReason.NoDescent),
-                _ => new VertexNode(v),
-            };
+            nodes[v] = VertexNodeFor(v, steps[v].Kind);
         }
 
         // Link every vertex under the vertex it moves to, or under the dead edge it slides into
@@ -137,14 +134,16 @@ internal static class AttractionBuilder
         return new AttractionForest(beacon, trees);
     }
 
-    /// <summary>The end node for a vertex whose step does not move.</summary>
-    private static AttractionNode EndNode(IGraphView graph, int beacon, int v, Step step) => step.Kind switch
+    /// <summary>
+    /// The node for vertex <paramref name="v"/> given its step: an end node when the object
+    /// stops there (the beacon, a tie, no descent), otherwise a plain vertex node.
+    /// </summary>
+    private static VertexNode VertexNodeFor(int v, StepKind kind) => kind switch
     {
-        StepKind.AtBeacon => new BeaconNode(beacon),
+        StepKind.AtBeacon => new BeaconNode(v),
         StepKind.Tie => new DeadVertexNode(v, StuckReason.Tie),
         StepKind.NoDescent => new DeadVertexNode(v, StuckReason.NoDescent),
-        StepKind.DeadPoint => DeadEdge(graph, beacon, v, step.Next),
-        _ => throw new InvalidOperationException($"Vertex {v} does not end here ({step.Kind})."),
+        _ => new VertexNode(v),
     };
 
     /// <summary>The dead point on the edge from <paramref name="u"/> toward <paramref name="v"/>.</summary>
