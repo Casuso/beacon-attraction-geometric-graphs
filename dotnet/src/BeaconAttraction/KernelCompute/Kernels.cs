@@ -11,53 +11,58 @@ namespace BeaconAttraction.KernelCompute;
 /// </summary>
 internal static class Kernels
 {
-    /// <summary>K_V(G), ascending. Empty when the graph is disconnected.</summary>
-    public static int[] Of(IGraphView graph)
+    /// <summary>The vertex kernel of the graph, ascending. Empty when the graph is disconnected.</summary>
+    public static int[] Kernel(IGraphView graph)
     {
         if (graph.VertexCount == 0)
         {
             return [];
         }
 
-        var all = Component(graph, 0);
-        return all.Length == graph.VertexCount ? Of(graph, all) : [];
+        var component = Component(graph, 0);
+        if (component.Length < graph.VertexCount)
+        {
+            return [];   // disconnected
+        }
+
+        return Kernel(graph, component);
     }
 
-    /// <summary>K_V(C) of the component containing <paramref name="vertex"/>, ascending.</summary>
-    public static int[] OfComponent(IGraphView graph, int vertex) => Of(graph, Component(graph, vertex));
+    /// <summary>The vertex kernel of the component containing <paramref name="vertex"/>, ascending.</summary>
+    public static int[] ComponentKernel(IGraphView graph, int vertex) => Kernel(graph, Component(graph, vertex));
 
     /// <summary>
-    /// Whether <paramref name="beacon"/> is in K_V(G). No connectivity check: in a disconnected
-    /// graph, the vertex of another component closest to the beacon cannot step closer.
+    /// Whether <paramref name="beacon"/> is in the vertex kernel of the graph.
     /// </summary>
-    public static bool Contains(IGraphView graph, int beacon) =>
-        Contains(graph, beacon, [.. Enumerable.Range(0, graph.VertexCount)]);
+    public static bool IsInKernel(IGraphView graph, int beacon) =>
+        IsInKernel(graph, beacon, [.. Enumerable.Range(0, graph.VertexCount)]);
 
     /// <summary>Whether <paramref name="beacon"/> is in the kernel of its own component.</summary>
-    public static bool ContainsInComponent(IGraphView graph, int beacon) =>
-        Contains(graph, beacon, Component(graph, beacon));
+    public static bool IsInComponentKernel(IGraphView graph, int beacon) =>
+        IsInKernel(graph, beacon, Component(graph, beacon));
 
-    private static int[] Of(IGraphView graph, int[] members) =>
+    private static int[] Kernel(IGraphView graph, int[] vertices) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Of(new GreedyStep<Int128>(graph), graph, members)
-            : Of(new GreedyStep<BigInteger>(graph), graph, members);
+            ? Kernel(new GreedyStep<Int128>(graph), graph, vertices)
+            : Kernel(new GreedyStep<BigInteger>(graph), graph, vertices);
 
-    private static bool Contains(IGraphView graph, int beacon, int[] members) =>
+    private static bool IsInKernel(IGraphView graph, int beacon, int[] vertices) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Contains(new GreedyStep<Int128>(graph), beacon, ByDegree(graph, members))
-            : Contains(new GreedyStep<BigInteger>(graph), beacon, ByDegree(graph, members));
+            ? IsInKernel(new GreedyStep<Int128>(graph), beacon, SortedByDegree(graph, vertices))
+            : IsInKernel(new GreedyStep<BigInteger>(graph), beacon, SortedByDegree(graph, vertices));
 
     /// <summary>
-    /// Every candidate of <paramref name="members"/> (ascending) gets the early-exit test, with
-    /// the witnesses in move-to-front order: fewest edges first, and a witness that eliminates
-    /// a candidate moves to the front. The order changes the number of steps, not the result.
+    /// Each of <paramref name="vertices"/> is a candidate and gets the early-exit test, with the
+    /// witnesses in move-to-front order: fewest edges first, and a witness that eliminates a
+    /// candidate moves to the front. The order changes the number of steps, not the result.
+    /// The kernel is sorted at the end.
     /// </summary>
-    private static int[] Of<T>(GreedyStep<T> greedy, IGraphView graph, int[] members)
+    private static int[] Kernel<T>(GreedyStep<T> greedy, IGraphView graph, int[] vertices)
         where T : IBinaryInteger<T>
     {
-        var order = new WitnessOrder(ByDegree(graph, members), graph.VertexCount);
+        var order = new WitnessOrder(SortedByDegree(graph, vertices), graph.VertexCount);
         var kernel = new List<int>();
-        foreach (var b in members)
+        foreach (var b in vertices)
         {
             var eliminated = false;
             for (var v = order.First; v >= 0; v = order.Next(v))
@@ -76,11 +81,12 @@ internal static class Kernels
             }
         }
 
+        kernel.Sort();
         return [.. kernel];
     }
 
     /// <summary>The early-exit test for one candidate, witnesses in the given order.</summary>
-    private static bool Contains<T>(GreedyStep<T> greedy, int beacon, int[] witnesses)
+    private static bool IsInKernel<T>(GreedyStep<T> greedy, int beacon, int[] witnesses)
         where T : IBinaryInteger<T>
     {
         foreach (var v in witnesses)
@@ -94,7 +100,7 @@ internal static class Kernels
         return true;
     }
 
-    /// <summary>The connected component of <paramref name="start"/>, ascending.</summary>
+    /// <summary>The connected component of <paramref name="start"/>, in no particular order.</summary>
     private static int[] Component(IGraphView graph, int start)
     {
         var seen = new HashSet<int> { start };
@@ -110,40 +116,15 @@ internal static class Kernels
             }
         }
 
-        var component = seen.ToArray();
-        Array.Sort(component);
-        return component;
+        return [.. seen];
     }
 
-    /// <summary>
-    /// <paramref name="members"/> (ascending) by number of edges, fewest first, ties by id: a
-    /// counting sort, <c>O(n + maximum degree)</c>.
-    /// </summary>
-    private static int[] ByDegree(IGraphView graph, int[] members)
+    /// <summary><paramref name="vertices"/> by number of edges, fewest first, ties in no particular order.</summary>
+    private static int[] SortedByDegree(IGraphView graph, int[] vertices)
     {
-        var maxDegree = 0;
-        foreach (var v in members)
-        {
-            maxDegree = Math.Max(maxDegree, graph.NeighborSpan(v).Length);
-        }
-
-        var start = new int[maxDegree + 2];
-        foreach (var v in members)
-        {
-            start[graph.NeighborSpan(v).Length + 1]++;
-        }
-
-        for (var d = 1; d < start.Length; d++)
-        {
-            start[d] += start[d - 1];
-        }
-
-        var sorted = new int[members.Length];
-        foreach (var v in members)
-        {
-            sorted[start[graph.NeighborSpan(v).Length]++] = v;
-        }
-
+        int[] sorted = [.. vertices];
+        var degrees = Array.ConvertAll(sorted, v => graph.NeighborSpan(v).Length);
+        Array.Sort(degrees, sorted);
         return sorted;
     }
 }

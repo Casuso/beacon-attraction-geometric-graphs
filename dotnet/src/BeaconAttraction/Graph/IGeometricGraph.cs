@@ -53,7 +53,7 @@ public interface IGeometricGraph
     AttractionForest AttractionForest(int beacon);
 
     /// <summary>
-    /// The vertex kernel K_V(G) (MODEL.md §6): the vertices that attract every vertex, ascending.
+    /// The vertex kernel of the graph (MODEL.md §6): the vertices that attract every vertex, ascending.
     /// Empty when the graph is disconnected.
     /// </summary>
     IReadOnlyList<int> Kernel();
@@ -62,7 +62,7 @@ public interface IGeometricGraph
     bool IsInKernel(int beacon);
 
     /// <summary>
-    /// The kernel K_V(C) of the connected component containing <paramref name="vertex"/>
+    /// The vertex kernel of the connected component containing <paramref name="vertex"/>
     /// (MODEL.md §6): the vertices of that component that attract all of it, ascending.
     /// </summary>
     IReadOnlyList<int> ComponentKernel(int vertex);

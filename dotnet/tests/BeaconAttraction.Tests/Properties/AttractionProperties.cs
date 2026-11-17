@@ -35,8 +35,8 @@ public class AttractionProperties
     }
 
     /// <summary>
-    /// K_V(G) = {b : the beacon's tree has every vertex}; K_V(C) = {b in C : its tree has all of C};
-    /// the single-candidate tests agree with the lists.
+    /// The vertex kernel is every b whose tree has every vertex; the vertex kernel of a component C
+    /// is every b in C whose tree has all of C. The single-candidate tests agree with the lists.
     /// </summary>
     private static void KernelsMatchTheirDefinition(GeometricGraph g)
     {

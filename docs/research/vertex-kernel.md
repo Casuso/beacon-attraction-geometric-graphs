@@ -8,7 +8,7 @@ the range-searching structures of section 5.
 
 ## The question
 
-The vertex kernel `K_V(G)` is the set of vertices that attract every vertex. Today it is
+The vertex kernel is the set of vertices that attract every vertex. Today it is
 computed by testing every candidate beacon against every other vertex, in
 `O(V²(1 + log(E/V)))` time in 2D (MODEL.md §9). Can that bound be lowered? Three ideas
 were on the table:
@@ -72,7 +72,7 @@ leave the theoretical data structures out.
 - A **candidate** is a vertex `b` being tested for membership in the kernel.
 - A **witness** against `b` is a vertex `v ≠ b` whose first greedy step fails under `b`:
   `v` is a dead vertex, or it stops at a dead point inside its steepest edge. By result 3
-  of MODEL.md §6, `b ∈ K_V(G)` exactly when it has no witness.
+  of MODEL.md §6, `b` is in the vertex kernel exactly when it has no witness.
 - A **pair test** decides whether one vertex `v` is a witness against one candidate `b`.
   It costs `O(deg v)` by linear scan, or `O(log deg v)` in 2D with the circular order.
 
@@ -172,7 +172,7 @@ vertex can ever tie those two edges.
 
 ## 3. The kernel is the set of vertices outside every other dead zone
 
-**Corollary 2 [Proved].** `K_V(G) = { b ∈ V : b ∉ D(v) for every vertex v ≠ b }`.
+**Corollary 2 [Proved].** The vertex kernel is `{ b ∈ V : b ∉ D(v) for every vertex v ≠ b }`.
 
 It follows from Theorem 1 and result 3 of MODEL.md §6 (`b` is in the kernel exactly when
 every other vertex has a first step that reaches its neighbor).
@@ -335,7 +335,7 @@ A spatial structure can be used in two ways:
 
 **The limit of testing candidates one by one [Proved].** Certifying by pair tests that
 `b` is in the kernel takes `V − 1` of them. So any method that works candidate by
-candidate needs at least `|K_V|·(V − 1)` pair tests, which is quadratic whenever the
+candidate needs at least (kernel size)·`(V − 1)` pair tests, which is quadratic whenever the
 kernel is a constant share of the vertices. Section 6 shows that this is common.
 
 **Proposition 3 [Known techniques, applied here; not implemented].** In 2D:
@@ -493,7 +493,7 @@ The full table is in the appendix.
    constant share of their vertices in the kernel: 100%, 65% and 55%. For Delaunay
    triangulations the share stayed between 62% and 66% at every size from 500 to 16,000.
    On these graphs the three candidate-side orders cost the same to within 7%, between
-   `|K_V|·V` and `V²`, and grow as `V^2.0`.
+   (kernel size)·`V` and `V²`, and grow as `V^2.0`.
 2. **The witness-side search removes that cost.** On the same graphs it needs 2 to 8 pair
    tests for each vertex and 80 to 320 tree steps for each vertex, and it grows as
    `V^1.1`: the `V log V` of walking a tree. For the Delaunay triangulation with 8,000

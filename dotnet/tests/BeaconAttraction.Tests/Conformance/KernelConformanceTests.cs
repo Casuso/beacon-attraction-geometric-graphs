@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace BeaconAttraction.Tests.Conformance;
 
-/// <summary>conformance/kernels: K_V(G) and the component kernels K_V(C) (MODEL.md §6).</summary>
+/// <summary>conformance/kernels: the vertex kernel of the graph and of each component (MODEL.md §6).</summary>
 [Trait("Category", "Conformance")]
 public class KernelConformanceTests
 {

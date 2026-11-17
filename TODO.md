@@ -29,7 +29,7 @@ Possible variants for later:
       - `A_E(b)` (edges whose interior points all reach `b`), `A(b) = A_V(b) ∪ A_E(b)`,
         `K(G) = {b : A(b) = V ∪ E}`;
       - `uv ∈ A_E(b)` ⇔ `uv` reaches an endpoint (P3) that is in `A_V(b)`;
-      - `b ∈ K(G)` ⇔ `b ∈ K_V(G)` and every edge reaches one of its endpoints;
+      - `b ∈ K(G)` ⇔ `b` is in the vertex kernel and every edge reaches one of its endpoints;
       - a vertex inside the band of any edge (`0 < n < m`) is not in `K(G)`, which gives
         candidate elimination with at most `2d` survivors per vertex (4 in 2D);
       - `K(G)` in `O(V²(1 + log(E/V)))` in 2D, by counting reaching edges;

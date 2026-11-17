@@ -250,10 +250,10 @@ var attracted = g.AttractionBeaconTree(0).Nodes.OfType<VertexNode>().Select(n =>
 ## Kernel
 
 ```csharp
-IReadOnlyList<int> k = graph.Kernel();          // [5, 8]: K_V(G), ascending; [] if the graph is disconnected
+IReadOnlyList<int> k = graph.Kernel();          // [5, 8]: the vertex kernel, ascending; [] if the graph is disconnected
 bool inside = graph.IsInKernel(5);              // true
 
-IReadOnlyList<int> c = graph.ComponentKernel(11);   // K_V(C) of the component containing vertex 11
+IReadOnlyList<int> c = graph.ComponentKernel(11);   // the vertex kernel of the component containing vertex 11
 bool inC = graph.IsInComponentKernel(11);           // is 11 in the kernel of its own component?
 ```
 
@@ -267,16 +267,16 @@ neighbor, and the test stops at the first vertex that does not. No tree is built
 
 - `Kernel()` first checks connectivity (`O(V + E)`; a disconnected graph has an empty
   kernel), then tries the vertices in the move-to-front order of MODEL.md §9.
-- `ComponentKernel(v)` finds `v`'s component by a breadth-first search, then runs the same
+- `ComponentKernel(v)` finds `v`'s component by a graph search, then runs the same
   algorithm on it; its cost follows the component.
 - `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest edges first, with no
   connectivity check (a disconnected graph fails the test on its own).
 - The size of an attracted set is `graph.AttractionBeaconTree(b).VertexCount`.
 
-Internals (namespace `BeaconAttraction.KernelCompute`): `Kernel`, with one algorithm over a
+Internals (namespace `BeaconAttraction.KernelCompute`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
-linked over vertex ids so a move costs `O(1)`; the initial order is a counting sort by
-degree. `GreedyStep.From(u, beacon)` takes the beacon per call, so one instance serves every
+linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree.
+`GreedyStep.From(u, beacon)` takes the beacon per call, so one instance serves every
 candidate.
 
 ## Parallel execution

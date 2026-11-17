@@ -87,7 +87,7 @@ be stored exactly) and self-loops (cheap, and a self-loop would corrupt the neig
 lists). Existing edges are always detected, since that decides whether anything changes.
 
 **Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
-vertex `v` has `K_V = {v}`. Two or more vertices with no edges form a disconnected
+vertex `v` is its own vertex kernel, `{v}`. Two or more vertices with no edges form a disconnected
 graph, so its kernel is empty (M4).
 
 **M3. Crossings.** Edges may cross. A crossing point is **not** a junction: an object on
@@ -255,22 +255,22 @@ The attraction forest is the structure of `F_b` (thesis): its trees are the tree
 `F_b` with their edges reversed, except that the trees of `F_b` whose roots slide into the
 same dead point are joined under that point.
 
-| Symbol | Definition |
+| Symbol or name | Definition |
 |---|---|
 | `A_V(b)` | vertices whose end is `beacon` (including `b` itself): the vertices of the tree of `b` |
 | `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
 | `T_b` | the tree of `F_b` containing `b` |
-| `K_V(G)` | `{b : A_V(b) = V}`: the **vertex kernel** |
-| `K_V(C)` | `{b ∈ C : A_V(b) = C}` for a connected component `C`: the **component kernel** |
+| **vertex kernel** | `{b : A_V(b) = V}` |
+| **component kernel** of a connected component `C` | `{b ∈ C : A_V(b) = C}` |
 
 **Component kernels.** An object only moves along edges, so attraction never leaves a
 connected component: `A_V(b) ⊆ C` for `b ∈ C`. Within `C` everything behaves as if `C` were
 a graph of its own (crossings with other components' edges are pass-through, M3, and a
-subgraph of a valid graph is valid). So `K_V(C)` is the kernel of that subgraph, and the
-results below hold for it with `C` in place of `V`. A connected graph has `K_V(G) = K_V(V)`;
-a disconnected graph has `K_V(G) = ∅`, while its components can have non-empty kernels.
-Example: two separate triangles have `K_V(G) = ∅`, and each triangle can be its own
-kernel.
+subgraph of a valid graph is valid). So the component kernel of `C` is the vertex kernel of that subgraph, and
+the results below hold for it with `C` in place of `V`. In a connected graph, the vertex
+kernel is the component kernel of `V`; a disconnected graph has an empty vertex kernel,
+while its components can have non-empty kernels. Example: two separate triangles have an
+empty vertex kernel, and each triangle can be its own component kernel.
 
 Thesis results that implementations rely on, and that property tests check:
 
@@ -281,7 +281,7 @@ The tree of `b` in the attraction forest is `T_b` with its edges reversed.
 
 A consequence used to compute the kernel (not stated in the thesis):
 
-3. `b ∈ K_V(G)` ⇔ every vertex `v ≠ b` has a greedy step that reaches its neighbor (it is
+3. `b` is in the vertex kernel ⇔ every vertex `v ≠ b` has a greedy step that reaches its neighbor (it is
    neither a dead vertex nor stops at a dead point).
 
    *Proof.* In `F_b` every vertex has at most one outgoing edge, and each tree has exactly
@@ -292,14 +292,14 @@ A consequence used to compute the kernel (not stated in the thesis):
 
    Testing `b` can therefore stop at the first vertex that fails, without building any
    tree. Example (MODEL.md §6 forest example, `b = 0`): vertex 1 steps to 0, vertex 2 to 1,
-   vertex 3 stops at a dead point on `(3, 4)`, so `0 ∉ K_V(G)` and vertices 4–7 are never
+   vertex 3 stops at a dead point on `(3, 4)`, so 0 is not in the vertex kernel and vertices 4–7 are never
    examined.
 
 4. **Dead zones.** The dead zone `D(v)` of a vertex `v` is the set of positions `x ≠ v`
-   such that the first greedy step of `v` fails when the beacon is at `x`. Then
-   `K_V(G) = { b : b ∉ D(v) for every vertex v ≠ b }`.
+   such that the first greedy step of `v` fails when the beacon is at `x`. Then the
+   vertex kernel is `{ b : b ∉ D(v) for every vertex v ≠ b }`.
 
-   *Proof.* By result 3, `b ∈ K_V(G)` exactly when no `v ≠ b` fails its first step under
+   *Proof.* By result 3, `b` is in the vertex kernel exactly when no `v ≠ b` fails its first step under
    `b`, that is, when `b ∉ D(v)` for every `v ≠ b`. ∎
 
    The shape of `D(v)` follows from R1–R3 and P3. Outside `D(v)` the positions form one
@@ -385,8 +385,8 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | Problem | Linear scan (any `d`) | 2D with circular sorting |
 |---|---|---|
 | `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
-| `K_V(G)` | `O(VE)` | `O(V²(1 + log(E/V)))` |
-| `b ∈ K_V(G)`? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
+| Vertex kernel | `O(VE)` | `O(V²(1 + log(E/V)))` |
+| Is `b` in the vertex kernel? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
 
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
 which is checked first in `O(V + E)`. Otherwise every candidate gets the early-exit test,
@@ -395,7 +395,7 @@ number of edges, fewest first (their dead zones are the largest), and whenever a
 fails for a candidate, move it to the front of the list (§6, result 4). The order changes
 only the number of tests, never the result. Confirming a kernel vertex always needs all
 `V − 1` tests, so the bounds above do not change; the order helps when the kernel is
-small or empty. A single `b ∈ K_V(G)` test uses the fewest-edges-first order and needs no
+small or empty. A single test of whether `b` is in the vertex kernel uses the fewest-edges-first order and needs no
 connectivity check: in a disconnected graph, the vertex of another component closest to `b`
 cannot step closer, so the test already fails.
 
@@ -415,7 +415,8 @@ follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 | Monotone greedy displacement | R1 + P1 + P2 + P3 |
 | Punto muerto | dead vertex or dead point |
 | Edges reaching `u`: `v ∈ H^u_{ub}` | `(v − u)·(b − u) ≤ 0` |
-| `A_V`, `E_b`, `F_b`, `T_b`, `K_V` | same symbols (Section 6) |
+| `A_V`, `E_b`, `F_b`, `T_b` | same symbols (Section 6) |
+| `K_V` | vertex kernel (Section 6) |
 | `A_E`, `A`, `K` (edge attraction) | out of scope for now (Section 1) |
 
 **Corrections to the thesis:**

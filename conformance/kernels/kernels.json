@@ -1,10 +1,10 @@
 {
   "spec_version": "0.1",
-  "description": "The vertex kernel K_V(G) and the component kernels K_V(C) (MODEL.md §6).",
+  "description": "The vertex kernel and the component kernels (MODEL.md §6).",
   "cases": [
     {
       "name": "playground",
-      "description": "The explainer playground graph: K_V = {5, 8}.",
+      "description": "The explainer playground graph: the vertex kernel is {5, 8}.",
       "graph": {
         "decimals": 0,
         "vertices": [
@@ -27,7 +27,7 @@
     },
     {
       "name": "acute-triangle",
-      "description": "Acute triangle: every vertex is in K_V.",
+      "description": "Acute triangle: every vertex is in the vertex kernel.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2], [2, 0]]},
       "expected": {"vertex_kernel": [0, 1, 2], "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 1, 2]}]}
     },
@@ -97,7 +97,7 @@
     },
     {
       "name": "two-triangles",
-      "description": "Two separate acute triangles: K_V(G) is empty, each triangle is its own kernel.",
+      "description": "Two separate acute triangles: the vertex kernel is empty, each triangle is its own component kernel.",
       "graph": {
         "decimals": 0,
         "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["10", "0"], ["14", "0"], ["12", "3"]],

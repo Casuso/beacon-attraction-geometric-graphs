@@ -12,7 +12,7 @@ the expected values. The behavior being tested is specified in
 | `predicates/` | P1, P2 and P3 on explicit vectors |
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
-| `kernels/` | the vertex kernel `K_V(G)` and the component kernels `K_V(C)` |
+| `kernels/` | the vertex kernel and the component kernels |
 
 ## File structure
 
