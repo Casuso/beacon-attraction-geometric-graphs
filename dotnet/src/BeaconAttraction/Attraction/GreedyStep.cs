@@ -4,6 +4,10 @@ using BeaconAttraction.Numerics;
 namespace BeaconAttraction.Attraction;
 
 /// <summary>The greedy step, written once for <see cref="Int128"/> and <see cref="BigInteger"/>.</summary>
+/// <remarks>
+/// Not thread-safe: <see cref="From"/> reuses scratch vectors. Use one instance per thread
+/// (for example through <c>Parallel.For</c>'s per-thread initializer).
+/// </remarks>
 internal sealed class GreedyStep<T>
     where T : IBinaryInteger<T>
 {

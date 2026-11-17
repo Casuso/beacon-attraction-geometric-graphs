@@ -110,9 +110,13 @@ beacon-attraction-geometric-graphs/
 - [ ] Conformance runner: predicates, validation and attraction done; kernels to come.
 - [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
-      by definition (`AttractedTree(b).Count == V`).
+      by definition (`AttractedTree(b).VertexCount == V`).
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
       `IsInVertexKernel`, then the attracted tree (split strategy). See `docs/API.md`.
+      - One `GreedyStep` per thread (it reuses scratch vectors), created by
+        `Parallel.For`'s per-thread initializer.
+      - The attracted tree's shared step cache: pack each `Step` into one 64-bit value, so
+        a write is atomic and no thread reads a new `Kind` with an old `Next`.
 - [ ] Property tests: parallel results equal sequential results.
 - [ ] Benchmarks, including the parallel thresholds.
 
