@@ -7,11 +7,11 @@ namespace BeaconAttraction;
 /// </summary>
 public sealed class AttractionTree : AttractionResult
 {
-    internal AttractionTree(int beacon, AttractionNode root, int vertexCount)
+    internal AttractionTree(int beacon, AttractionNode root)
         : base(beacon)
     {
         Root = root;
-        VertexCount = vertexCount;
+        VertexCount = Nodes.Count(n => n is VertexNode);
     }
 
     /// <summary>The end: a <see cref="BeaconNode"/>, <see cref="DeadVertexNode"/> or <see cref="DeadEdgeNode"/>.</summary>

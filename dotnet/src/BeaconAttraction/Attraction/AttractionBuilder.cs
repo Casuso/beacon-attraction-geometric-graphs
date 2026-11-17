@@ -58,10 +58,8 @@ internal static class AttractionBuilder
         var steps = new Dictionary<int, Step>();
         var root = new BeaconNode(beacon);
         var queue = new Queue<VertexNode>([root]);
-        var count = 0;
         while (queue.TryDequeue(out var node))
         {
-            count++;
             var u = node.Vertex;
             foreach (var v in graph.NeighborSpan(u))
             {
@@ -82,7 +80,7 @@ internal static class AttractionBuilder
             node.SortChildren();   // neighbors come in no particular order
         }
 
-        return new AttractionTree(beacon, root, count);
+        return new AttractionTree(beacon, root);
     }
 
     private static AttractionForest Forest<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
@@ -135,29 +133,8 @@ internal static class AttractionBuilder
             }
         }
 
-        var trees = roots.Select(root => new AttractionTree(beacon, root, VertexCount(root))).ToArray();
+        var trees = roots.Select(root => new AttractionTree(beacon, root)).ToArray();
         return new AttractionForest(beacon, trees);
-    }
-
-    /// <summary>The number of vertices under (and including) a root.</summary>
-    private static int VertexCount(AttractionNode root)
-    {
-        var count = 0;
-        var stack = new Stack<AttractionNode>([root]);
-        while (stack.TryPop(out var node))
-        {
-            if (node is VertexNode)
-            {
-                count++;
-            }
-
-            foreach (var child in node.Children)
-            {
-                stack.Push(child);
-            }
-        }
-
-        return count;
     }
 
     /// <summary>The end node for a vertex whose step does not move.</summary>
