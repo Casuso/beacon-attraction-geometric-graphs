@@ -1,5 +1,13 @@
 namespace BeaconAttraction;
 
 /// <summary>A vertex the object passes through.</summary>
-/// <param name="Vertex">The vertex id.</param>
-public record VertexNode(int Vertex) : AttractionNode;
+public class VertexNode : AttractionNode
+{
+    internal VertexNode(int vertex) => Vertex = vertex;
+
+    /// <summary>The vertex id.</summary>
+    public int Vertex { get; }
+
+    /// <inheritdoc/>
+    public override string ToString() => $"VertexNode({Vertex})";
+}

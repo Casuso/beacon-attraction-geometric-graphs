@@ -33,13 +33,15 @@ internal static class AttractionBuilder
             step = greedy.From(step.Next);
         }
 
-        // Read it back from the root: the end, then the vertices toward the start.
+        // Link it from the root: the end, then the vertices back to the start, one child each.
         var last = motion[^1];
         var nodes = new List<AttractionNode> { EndNode(graph, beacon, last, step) };
         var plain = step.Kind == StepKind.DeadPoint ? motion.Count : motion.Count - 1;
         for (var i = plain - 1; i >= 0; i--)
         {
-            nodes.Add(new VertexNode(motion[i]));
+            var node = new VertexNode(motion[i]);
+            nodes[^1].AddChild(node);
+            nodes.Add(node);
         }
 
         return new AttractionPath(beacon, [.. nodes]);
@@ -51,17 +53,17 @@ internal static class AttractionBuilder
         // Reverse search from the beacon: u joins under w when its step moves to w. Each step is
         // computed at most once.
         var steps = new Step[graph.VertexCount];
-        var links = new AttractionLinks(graph.VertexCount);
-        var children = new Dictionary<int, List<int>>();
-        var queue = new Queue<int>([beacon]);
-        links.TreeOf[beacon] = 0;
+        var inTree = new bool[graph.VertexCount];
+        var root = new BeaconNode(beacon);
+        inTree[beacon] = true;
+        var queue = new Queue<VertexNode>([root]);
         var count = 0;
         while (queue.TryDequeue(out var w))
         {
             count++;
-            foreach (var u in graph.NeighborSpan(w))
+            foreach (var u in graph.NeighborSpan(w.Vertex))
             {
-                if (links.TreeOf[u] >= 0)
+                if (inTree[u])
                 {
                     continue;
                 }
@@ -71,23 +73,19 @@ internal static class AttractionBuilder
                     steps[u] = greedy.From(u);
                 }
 
-                if (steps[u].Kind == StepKind.Moves && steps[u].Next == w)
+                if (steps[u].Kind == StepKind.Moves && steps[u].Next == w.Vertex)
                 {
-                    links.TreeOf[u] = 0;
-                    links.Parent[u] = w;
-                    (children.TryGetValue(w, out var list) ? list : children[w] = []).Add(u);
-                    queue.Enqueue(u);
+                    inTree[u] = true;
+                    var node = new VertexNode(u);
+                    w.AddChild(node);
+                    queue.Enqueue(node);
                 }
             }
+
+            w.SortChildren();   // neighbors come in no particular order
         }
 
-        foreach (var (w, list) in children)
-        {
-            list.Sort();
-            links.Children[w] = [.. list];
-        }
-
-        return new AttractionTree(beacon, new BeaconNode(beacon), count, links, index: 0, tops: []);
+        return new AttractionTree(beacon, root, count);
     }
 
     private static AttractionForest Forest<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
@@ -95,104 +93,78 @@ internal static class AttractionBuilder
     {
         var n = graph.VertexCount;
         var steps = new Step[n];
+        var nodes = new VertexNode[n];
         for (var v = 0; v < n; v++)
         {
             steps[v] = greedy.From(v);
-        }
-
-        // Children, ascending because v ascends.
-        var links = new AttractionLinks(n);
-        var children = new List<int>?[n];
-        for (var v = 0; v < n; v++)
-        {
-            if (steps[v].Kind == StepKind.Moves)
+            nodes[v] = steps[v].Kind switch
             {
-                links.Parent[v] = steps[v].Next;
-                (children[steps[v].Next] ??= []).Add(v);
-            }
+                StepKind.AtBeacon => new BeaconNode(v),
+                StepKind.Tie => new DeadVertexNode(v, StuckReason.Tie),
+                StepKind.NoDescent => new DeadVertexNode(v, StuckReason.NoDescent),
+                _ => new VertexNode(v),
+            };
         }
 
-        for (var v = 0; v < n; v++)
-        {
-            if (children[v] is { } list)
-            {
-                links.Children[v] = [.. list];
-            }
-        }
-
-        // One tree per end. Root vertices are those whose step does not move; vertices sliding
-        // into the same dead point (the two endpoints of its edge) share a tree.
-        var groups = new Dictionary<(int A, int B), (AttractionNode Root, List<int> Tops)>();
+        // Link every vertex under the vertex it moves to, or under the dead edge it slides into
+        // (the two endpoints of one edge share that root). Ascending v keeps children ascending.
+        var roots = new List<AttractionNode>();
+        var deadEdges = new Dictionary<Edge, DeadEdgeNode>();
         for (var v = 0; v < n; v++)
         {
             var step = steps[v];
-            if (step.Kind == StepKind.Moves)
+            switch (step.Kind)
             {
-                continue;
-            }
+                case StepKind.Moves:
+                    nodes[step.Next].AddChild(nodes[v]);
+                    break;
+                case StepKind.DeadPoint:
+                    var edge = new Edge(v, step.Next).Normalized();
+                    if (!deadEdges.TryGetValue(edge, out var deadEdge))
+                    {
+                        deadEdge = DeadEdge(graph, beacon, v, step.Next);
+                        deadEdges[edge] = deadEdge;
+                        roots.Add(deadEdge);
+                    }
 
-            if (step.Kind == StepKind.DeadPoint)
-            {
-                var key = (Math.Min(v, step.Next), Math.Max(v, step.Next));
-                if (!groups.TryGetValue(key, out var group))
-                {
-                    group = (EndNode(graph, beacon, v, step), []);
-                    groups[key] = group;
-                }
-
-                group.Tops.Add(v);
-            }
-            else
-            {
-                groups[(v, -1)] = (EndNode(graph, beacon, v, step), []);
+                    deadEdge.AddChild(nodes[v]);
+                    break;
+                default:
+                    roots.Add(nodes[v]);   // the beacon or a dead vertex: the root itself
+                    break;
             }
         }
 
-        // Members of each tree, breadth-first, to number the trees and count them.
-        var built = new List<(AttractionNode Root, int[] Tops, int Count, int Min)>();
-        foreach (var (root, tops) in groups.Values)
+        // One tree per root, ordered: the beacon's tree first, then by smallest vertex id.
+        var trees = roots
+            .Select(root => (Root: root, Members: Members(root)))
+            .OrderBy(t => t.Root is BeaconNode ? 0 : 1)
+            .ThenBy(t => t.Members.Min)
+            .Select(t => new AttractionTree(beacon, t.Root, t.Members.Count))
+            .ToArray();
+        return new AttractionForest(beacon, trees);
+    }
+
+    /// <summary>The number of vertices under (and including) a root, and the smallest id.</summary>
+    private static (int Count, int Min) Members(AttractionNode root)
+    {
+        int count = 0, min = int.MaxValue;
+        var stack = new Stack<AttractionNode>([root]);
+        while (stack.TryPop(out var node))
         {
-            var start = root is VertexNode rv ? [rv.Vertex] : tops;
-            var queue = new Queue<int>(start);
-            int count = 0, min = int.MaxValue;
-            while (queue.TryDequeue(out var v))
+            if (node is VertexNode v)
             {
                 count++;
-                min = Math.Min(min, v);
-                foreach (var c in links.Children[v])
-                {
-                    queue.Enqueue(c);
-                }
+                min = Math.Min(min, v.Vertex);
             }
 
-            built.Add((root, [.. tops], count, min));
-        }
-
-        built.Sort((a, b) => (a.Root is BeaconNode, b.Root is BeaconNode) switch
-        {
-            (true, false) => -1,
-            (false, true) => 1,
-            _ => a.Min.CompareTo(b.Min),
-        });
-
-        var trees = new AttractionTree[built.Count];
-        for (var i = 0; i < trees.Length; i++)
-        {
-            var (root, tops, count, _) = built[i];
-            var queue = new Queue<int>(root is VertexNode rv ? [rv.Vertex] : tops);
-            while (queue.TryDequeue(out var v))
+            foreach (var child in node.Children)
             {
-                links.TreeOf[v] = i;
-                foreach (var c in links.Children[v])
-                {
-                    queue.Enqueue(c);
-                }
+                stack.Push(child);
             }
-
-            trees[i] = new AttractionTree(beacon, root, count, links, i, tops);
         }
 
-        return new AttractionForest(beacon, trees);
+        return (count, min);
     }
 
     /// <summary>The end node for a vertex whose step does not move.</summary>

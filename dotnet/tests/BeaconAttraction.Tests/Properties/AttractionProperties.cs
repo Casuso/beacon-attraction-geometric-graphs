@@ -50,36 +50,40 @@ public class AttractionProperties
 
     private static void PathsAreBranches(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var tree in forest.Trees)
+        foreach (var node in forest.Trees.SelectMany(t => AllNodes(t.Root)).OfType<VertexNode>())
         {
-            foreach (var v in tree.Vertices)
+            // Climb from the node to the root, then read the branch from the root.
+            var branch = new List<string>();
+            for (AttractionNode? n = node; n is not null; n = n.Parent)
             {
-                // Climb from v to the root, then read the branch from the root.
-                var branch = new List<AttractionNode>();
-                AttractionNode? node = tree.Root is VertexNode r && r.Vertex == v ? tree.Root : new VertexNode(v);
-                while (node is not null)
-                {
-                    branch.Add(node);
-                    node = node is VertexNode vertex ? tree.Parent(vertex) : null;
-                }
-
-                branch.Reverse();
-                Assert.Equal(branch, g.AttractionPath(forest.Beacon, v).Nodes);
+                branch.Add(n.ToString()!);
             }
+
+            branch.Reverse();
+            Assert.Equal(branch, g.AttractionPath(forest.Beacon, node.Vertex).Nodes.Select(n => n.ToString()));
         }
     }
 
     private static void MovesGetCloser(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var tree in forest.Trees)
+        foreach (var node in forest.Trees.SelectMany(t => AllNodes(t.Root)).OfType<VertexNode>())
         {
-            foreach (var v in tree.Vertices)
+            if (node.Parent is VertexNode parent)
             {
-                if (tree.Parent(new VertexNode(v)) is VertexNode parent)
-                {
-                    Assert.True(g.HasEdge(v, parent.Vertex));
-                    Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, v, forest.Beacon));
-                }
+                Assert.True(g.HasEdge(node.Vertex, parent.Vertex));
+                Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, node.Vertex, forest.Beacon));
+            }
+        }
+    }
+
+    private static IEnumerable<AttractionNode> AllNodes(AttractionNode root)
+    {
+        yield return root;
+        foreach (var child in root.Children)
+        {
+            foreach (var node in AllNodes(child))
+            {
+                yield return node;
             }
         }
     }
@@ -104,7 +108,7 @@ public class AttractionProperties
         var text = new StringBuilder(tree.Root.ToString());
         void Walk(AttractionNode node)
         {
-            foreach (var child in tree.Children(node))
+            foreach (var child in node.Children)
             {
                 text.Append(" (").Append(child.Vertex);
                 Walk(child);

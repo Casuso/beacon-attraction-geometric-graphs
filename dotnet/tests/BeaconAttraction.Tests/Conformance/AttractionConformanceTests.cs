@@ -77,7 +77,7 @@ public class AttractionConformanceTests
         var text = new StringBuilder(End(tree.Root));
         void Walk(AttractionNode node)
         {
-            foreach (var child in tree.Children(node))
+            foreach (var child in node.Children)
             {
                 text.Append(" (").Append(child.Vertex);
                 Walk(child);
