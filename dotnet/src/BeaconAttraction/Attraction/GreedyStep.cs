@@ -83,13 +83,14 @@ internal sealed class GreedyStep<T>
         }
 
         // P3 on the chosen edge: n = (b − v)·(w − v) is the r·g of P1, m = |w − v|².
+        // P1 gave n > 0, so P3 is Interior or ReachV, never ReachU.
         var m = Predicates.Dot<T>(_best, _best);
-        if (Predicates.P3(bestDot, m) == P3Region.ReachV)
+        if (Predicates.P3(bestDot, m) == P3Region.Interior)
         {
-            return new Step(StepKind.Moves, best);       // it reaches the neighbor
+            return new Step(StepKind.DeadPoint, best);   // it stops inside the edge
         }
 
-        return new Step(StepKind.DeadPoint, best);       // it stops inside the edge
+        return new Step(StepKind.Moves, best);           // it reaches the neighbor
     }
 
     // P2 between the current direction _r and the best so far: positive when _r is steeper.
