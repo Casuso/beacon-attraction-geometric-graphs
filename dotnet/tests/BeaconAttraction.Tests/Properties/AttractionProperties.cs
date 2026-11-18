@@ -34,6 +34,49 @@ public class AttractionProperties
         }, iter: Iterations);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void FrozenCopy_GivesTheSameResults(int dimension)
+    {
+        GraphGen(dimension).Sample(g =>
+        {
+            var f = g.ToFrozen();
+            Assert.Equal(g.VertexCount, f.VertexCount);
+            Assert.Equal(g.EdgeCount, f.EdgeCount);
+            Assert.Equal(g.Edges.ToHashSet(), f.Edges.ToHashSet());
+            for (var v = 0; v < g.VertexCount; v++)
+            {
+                Assert.Equal(g.Coordinates(v), f.Coordinates(v));
+                Assert.Equal(g.Neighbors(v).Order(), f.Neighbors(v).Order());
+            }
+
+            for (var b = 0; b < g.VertexCount; b++)
+            {
+                var forest = g.AttractionForest(b);
+                Assert.Equal(forest.Trees.Select(Describe), f.AttractionForest(b).Trees.Select(Describe));
+                Assert.Equal(Describe(g.AttractionBeaconTree(b)), Describe(f.AttractionBeaconTree(b)));
+                for (var v = 0; v < g.VertexCount; v++)
+                {
+                    Assert.Equal(Describe(g.AttractionTree(b, v)), Describe(f.AttractionTree(b, v)));
+                    Assert.Equal(
+                        g.AttractionPath(b, v).Nodes.Select(n => n.ToString()),
+                        f.AttractionPath(b, v).Nodes.Select(n => n.ToString()));
+                }
+
+                f.ReferenceMode = true;
+                Assert.Equal(forest.Trees.Select(Describe), f.AttractionForest(b).Trees.Select(Describe));
+                f.ReferenceMode = false;
+
+                Assert.Equal(g.IsInKernel(b), f.IsInKernel(b));
+                Assert.Equal(g.ComponentKernel(b), f.ComponentKernel(b));
+                Assert.Equal(g.IsInComponentKernel(b), f.IsInComponentKernel(b));
+            }
+
+            Assert.Equal(g.Kernel(), f.Kernel());
+        }, iter: Iterations);
+    }
+
     /// <summary>
     /// The vertex kernel is every b whose tree has every vertex; the vertex kernel of a component C
     /// is every b in C whose tree has all of C. The single-candidate tests agree with the lists.

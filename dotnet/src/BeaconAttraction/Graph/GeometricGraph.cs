@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BeaconAttraction.AttractionCompute;
 using BeaconAttraction.KernelCompute;
@@ -58,22 +57,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     public int EdgeCount { get; private set; }
 
     /// <inheritdoc/>
-    public IEnumerable<Edge> Edges
-    {
-        get
-        {
-            for (var u = 0; u < _neighbors.Count; u++)
-            {
-                foreach (var v in _neighbors[u])
-                {
-                    if (u < v)
-                    {
-                        yield return new Edge(u, v);
-                    }
-                }
-            }
-        }
-    }
+    public IEnumerable<Edge> Edges => this.EnumerateEdges();
 
     /// <summary>Increases with every change; used to detect changes during a query.</summary>
     internal int Version { get; private set; }
@@ -116,7 +100,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// <exception cref="GraphValidationException">The move would make the graph invalid; the vertex stays where it was.</exception>
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to)
     {
-        CheckVertex(vertex);
+        this.CheckVertex(vertex);
         var position = Scale(to, vertex);
         if (_validate)
         {
@@ -143,8 +127,8 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// <exception cref="GraphValidationException">A self-loop, or an edge that would pass through another vertex.</exception>
     public bool AddEdge(int u, int v)
     {
-        CheckVertex(u);
-        CheckVertex(v);
+        this.CheckVertex(u);
+        this.CheckVertex(v);
         if (u == v)
         {
             throw new GraphValidationException([new SelfLoop(u)]);
@@ -174,8 +158,8 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// <summary>Removes the edge <c>u–v</c>. Returns <see langword="false"/> if there was no such edge.</summary>
     public bool RemoveEdge(int u, int v)
     {
-        CheckVertex(u);
-        CheckVertex(v);
+        this.CheckVertex(u);
+        this.CheckVertex(v);
         if (!RemoveFrom(_neighbors[u], v))
         {
             return false;
@@ -187,55 +171,49 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         return true;
     }
 
-    /// <inheritdoc/>
-    public IReadOnlyList<decimal> Coordinates(int vertex)
-    {
-        CheckVertex(vertex);
-        var position = Position(vertex);
-        var result = new decimal[Dimension];
-        for (var i = 0; i < result.Length; i++)
-        {
-            result[i] = _precision.ToDecimal(position[i]);
-        }
+    /// <summary>
+    /// An immutable copy of the graph, with the same vertex ids. It is not checked again: it
+    /// is exactly as valid as this graph. Later changes to this graph do not affect it.
+    /// </summary>
+    public FrozenGeometricGraph ToFrozen() => new(this);
 
-        return result;
-    }
+    /// <inheritdoc/>
+    public IReadOnlyList<decimal> Coordinates(int vertex) => this.DecimalCoordinates(vertex);
 
     /// <inheritdoc/>
     public IReadOnlyList<int> Neighbors(int vertex)
     {
-        CheckVertex(vertex);
+        this.CheckVertex(vertex);
         return _neighbors[vertex].AsReadOnly();
     }
 
     /// <inheritdoc/>
-    /// <inheritdoc/>
     public AttractionPath AttractionPath(int beacon, int vertex)
     {
-        CheckVertex(beacon);
-        CheckVertex(vertex);
+        this.CheckVertex(beacon);
+        this.CheckVertex(vertex);
         return Unchanged(Version, Attraction.Path(this, beacon, vertex));
     }
 
     /// <inheritdoc/>
     public AttractionTree AttractionTree(int beacon, int vertex)
     {
-        CheckVertex(beacon);
-        CheckVertex(vertex);
+        this.CheckVertex(beacon);
+        this.CheckVertex(vertex);
         return Unchanged(Version, Attraction.Tree(this, beacon, vertex));
     }
 
     /// <inheritdoc/>
     public AttractionTree AttractionBeaconTree(int beacon)
     {
-        CheckVertex(beacon);
+        this.CheckVertex(beacon);
         return Unchanged(Version, Attraction.BeaconTree(this, beacon));
     }
 
     /// <inheritdoc/>
     public AttractionForest AttractionForest(int beacon)
     {
-        CheckVertex(beacon);
+        this.CheckVertex(beacon);
         return Unchanged(Version, Attraction.Forest(this, beacon));
     }
 
@@ -245,39 +223,33 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// <inheritdoc/>
     public bool IsInKernel(int beacon)
     {
-        CheckVertex(beacon);
+        this.CheckVertex(beacon);
         return Unchanged(Version, Kernels.IsInKernel(this, beacon));
     }
 
     /// <inheritdoc/>
     public IReadOnlyList<int> ComponentKernel(int vertex)
     {
-        CheckVertex(vertex);
+        this.CheckVertex(vertex);
         return Unchanged(Version, Kernels.ComponentKernel(this, vertex));
     }
 
     /// <inheritdoc/>
     public bool IsInComponentKernel(int beacon)
     {
-        CheckVertex(beacon);
+        this.CheckVertex(beacon);
         return Unchanged(Version, Kernels.IsInComponentKernel(this, beacon));
     }
 
     /// <inheritdoc/>
-    public bool HasEdge(int u, int v)
-    {
-        CheckVertex(u);
-        CheckVertex(v);
-        var (shorter, other) = _neighbors[u].Count <= _neighbors[v].Count ? (u, v) : (v, u);
-        return _neighbors[shorter].Contains(other);
-    }
+    public bool HasEdge(int u, int v) => this.ContainsEdge(u, v);
 
-    /// <summary>The scaled coordinates of a vertex (no copy).</summary>
     ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_neighbors[vertex]);
 
-    ReadOnlySpan<Int128> IGraphView.Position(int vertex) => Position(vertex);
+    ReadOnlySpan<Int128> IGraphView.ScaledCoordinates(int vertex) => ScaledCoordinates(vertex);
 
-    internal ReadOnlySpan<Int128> Position(int vertex) =>
+    /// <summary>The scaled coordinates of a vertex (no copy).</summary>
+    internal ReadOnlySpan<Int128> ScaledCoordinates(int vertex) =>
         CollectionsMarshal.AsSpan(_coords).Slice(vertex * Dimension, Dimension);
 
     /// <summary>
@@ -354,13 +326,6 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         }
     }
 
-    private void CheckVertex(int vertex, [CallerArgumentExpression(nameof(vertex))] string? name = null)
-    {
-        if (vertex < 0 || vertex >= VertexCount)
-        {
-            throw new ArgumentOutOfRangeException(name, vertex, $"There is no vertex {vertex}; the graph has {VertexCount}.");
-        }
-    }
 
     private static bool RemoveFrom(List<int> list, int value)
     {

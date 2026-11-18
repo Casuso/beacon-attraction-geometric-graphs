@@ -30,7 +30,7 @@ Possible variants for later:
       coincident vertices (a new vertex at an occupied position is a different, invalid
       vertex, unlike an existing edge). Linear scan in v1. Add only if needed.
 - [ ] Vertex removal. If added: ids stay stable and are never reused (tombstones);
-      `Freeze()` packs vertices and translates ids. Removing a vertex with edges:
+      `ToFrozen()` packs vertices and translates ids. Removing a vertex with edges:
       cascade or refuse, to decide then. See `docs/API.md`.
 
 ## Future (not v1)

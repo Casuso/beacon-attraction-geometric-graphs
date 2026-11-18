@@ -9,9 +9,15 @@ Items marked **open** are still being discussed.
 - **Mutable graph.** `GeometricGraph` is mutable. Every operation is validated when it
   is made (MODEL.md §2 M2). An operation that would make the graph invalid is rejected,
   and the graph is left unchanged.
-- **Frozen copy.** `Freeze()` returns an immutable, optimized copy of the graph. It
-  builds the structures that need the whole graph (for example the 2D circular order
-  of neighbors). Results computed from a frozen copy never go stale.
+- **Frozen copy.** `g.ToFrozen()` returns a `FrozenGeometricGraph`: an immutable,
+  optimized copy of the graph, with the same vertex ids. It implements `IGeometricGraph`
+  and has no operations. The name and the `To` prefix follow .NET's frozen collections
+  (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
+  need the whole graph (packed arrays, an exact bounding box, later the 2D circular order
+  of neighbors). Results computed from a frozen copy never go stale, and it can be
+  queried from any number of threads at once.
+- **No second validation.** `ToFrozen()` does not check the graph again: the copy is
+  exactly as valid as its source. A graph built with `validate: false` stays unchecked.
 - Dimension and fixed precision `k` are given when the graph is created, both required:
   `new GeometricGraph(dimension: 2, decimals: 2)`, with `0 ≤ k ≤ 28`. A vertex with
   the wrong number of coordinates is rejected.
@@ -78,16 +84,20 @@ public sealed class GeometricGraph : IGeometricGraph
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);
     public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
+
+    public FrozenGeometricGraph ToFrozen();   // an immutable copy
 }
 
-public interface IGeometricGraph          // also implemented by the frozen copy
+public sealed class FrozenGeometricGraph : IGeometricGraph { }   // queries only
+
+public interface IGeometricGraph
 {
     int Dimension { get; }
     int Decimals { get; }
     int VertexCount { get; }
     int EdgeCount { get; }
     IReadOnlyList<decimal> Coordinates(int vertex);   // original units
-    IReadOnlyList<int> Neighbors(int vertex);
+    IReadOnlyList<int> Neighbors(int vertex);         // in no particular order
     bool HasEdge(int u, int v);
     IEnumerable<Edge> Edges { get; }                  // each edge once, smaller id first
 }
@@ -109,7 +119,12 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   values; `edge.Normalized()` puts the smaller id first.
 - **Storage.** A vertex is its id: there are no vertex objects. Coordinates live in one
   flat `Int128` array, neighbors in one list per vertex. There is no separate edge set:
-  duplicate checks and `HasEdge` scan the shorter neighbor list.
+  duplicate checks and `HasEdge` scan the shorter neighbor list. The frozen copy packs
+  the neighbors in two arrays (compressed sparse row): every vertex's neighbors back to
+  back, and the offset where each vertex's run starts.
+- **Neighbor order** is unspecified. The mutable graph keeps insertion order (removing an
+  edge moves the last neighbor into its place); the frozen copy may reorder them for its
+  search structures (in 2D, by angle).
 
 ## Reported values
 
@@ -306,7 +321,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
-`Freeze()` also sorts the neighbors of each vertex in parallel, internally.
+`ToFrozen()` will also sort the neighbors of each vertex (2D) in parallel, internally.
 
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):

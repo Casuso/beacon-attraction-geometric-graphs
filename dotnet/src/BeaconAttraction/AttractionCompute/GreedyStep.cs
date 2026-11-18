@@ -37,8 +37,8 @@ internal sealed class GreedyStep<T>
         }
 
         var d = _graph.Dimension;
-        var pu = _graph.Position(u);
-        var pb = _graph.Position(beacon);
+        var pu = _graph.ScaledCoordinates(u);
+        var pb = _graph.ScaledCoordinates(beacon);
         for (var i = 0; i < d; i++)
         {
             _g[i] = checked(T.CreateTruncating(pb[i]) - T.CreateTruncating(pu[i]));
@@ -49,7 +49,7 @@ internal sealed class GreedyStep<T>
         var tie = false;
         foreach (var v in _graph.NeighborSpan(u))
         {
-            var pv = _graph.Position(v);
+            var pv = _graph.ScaledCoordinates(v);
             for (var i = 0; i < d; i++)
             {
                 _r[i] = checked(T.CreateTruncating(pv[i]) - T.CreateTruncating(pu[i]));

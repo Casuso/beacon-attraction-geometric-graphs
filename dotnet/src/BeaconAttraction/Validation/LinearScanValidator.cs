@@ -17,7 +17,7 @@ internal sealed class LinearScanValidator : IGraphValidator
         var path = graph.ValidationArithmetic(position);
         for (var i = 0; i < graph.VertexCount; i++)
         {
-            if (graph.Position(i).SequenceEqual(position))
+            if (graph.ScaledCoordinates(i).SequenceEqual(position))
             {
                 violations.Add(new CoincidentVertices(i, newVertex));
             }
@@ -25,7 +25,7 @@ internal sealed class LinearScanValidator : IGraphValidator
 
         foreach (var edge in graph.Edges)
         {
-            if (Inside(position, graph.Position(edge.U), graph.Position(edge.V), path))
+            if (Inside(position, graph.ScaledCoordinates(edge.U), graph.ScaledCoordinates(edge.V), path))
             {
                 violations.Add(new VertexInsideEdge(newVertex, edge));
             }
@@ -38,11 +38,11 @@ internal sealed class LinearScanValidator : IGraphValidator
     {
         var violations = new List<Violation>();
         var path = graph.ValidationArithmetic([]);
-        var pu = graph.Position(u);
-        var pv = graph.Position(v);
+        var pu = graph.ScaledCoordinates(u);
+        var pv = graph.ScaledCoordinates(v);
         for (var w = 0; w < graph.VertexCount; w++)
         {
-            if (w != u && w != v && Inside(graph.Position(w), pu, pv, path))
+            if (w != u && w != v && Inside(graph.ScaledCoordinates(w), pu, pv, path))
             {
                 violations.Add(new VertexInsideEdge(w, new Edge(u, v)));
             }
@@ -57,7 +57,7 @@ internal sealed class LinearScanValidator : IGraphValidator
         var path = graph.ValidationArithmetic(position);
         for (var i = 0; i < graph.VertexCount; i++)
         {
-            if (i != vertex && graph.Position(i).SequenceEqual(position))
+            if (i != vertex && graph.ScaledCoordinates(i).SequenceEqual(position))
             {
                 violations.Add(new CoincidentVertices(Math.Min(i, vertex), Math.Max(i, vertex)));
             }
@@ -67,7 +67,7 @@ internal sealed class LinearScanValidator : IGraphValidator
         foreach (var edge in graph.Edges)
         {
             if (edge.U != vertex && edge.V != vertex
-                && Inside(position, graph.Position(edge.U), graph.Position(edge.V), path))
+                && Inside(position, graph.ScaledCoordinates(edge.U), graph.ScaledCoordinates(edge.V), path))
             {
                 violations.Add(new VertexInsideEdge(vertex, edge));
             }
@@ -76,10 +76,10 @@ internal sealed class LinearScanValidator : IGraphValidator
         // Its own edges, in their new place, against the other vertices.
         foreach (var x in graph.Neighbors(vertex))
         {
-            var px = graph.Position(x);
+            var px = graph.ScaledCoordinates(x);
             for (var y = 0; y < graph.VertexCount; y++)
             {
-                if (y != vertex && y != x && Inside(graph.Position(y), position, px, path))
+                if (y != vertex && y != x && Inside(graph.ScaledCoordinates(y), position, px, path))
                 {
                     violations.Add(new VertexInsideEdge(y, new Edge(vertex, x).Normalized()));
                 }

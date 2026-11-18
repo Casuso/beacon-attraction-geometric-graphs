@@ -210,9 +210,9 @@ internal static class Attraction
     /// <summary>The dead point on the edge from <paramref name="u"/> toward <paramref name="v"/>.</summary>
     private static DeadEdgeNode DeadEdge(IGraphView graph, int beacon, int u, int v)
     {
-        var pu = graph.Position(u);
-        var pv = graph.Position(v);
-        var pb = graph.Position(beacon);
+        var pu = graph.ScaledCoordinates(u);
+        var pv = graph.ScaledCoordinates(v);
+        var pb = graph.ScaledCoordinates(beacon);
         BigInteger n = 0, m = 0;
         for (var i = 0; i < pu.Length; i++)
         {

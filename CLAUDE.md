@@ -34,10 +34,12 @@ and discussion.
   bit-length bound allows it, otherwise `BigInteger`.
 - The `Int128` path uses `checked` arithmetic.
 - .NET 10 (LTS), `net10.0`. Nullable enabled, warnings as errors.
-- One type per file, named after the type (nested private types in tests are fine).
+- One type per file, named after the type (nested private types in tests are fine). An
+  interface's extension class goes in the interface's file (`IGraphView.cs` holds
+  `GraphViewExtensions`).
 - Library layout: public types are in namespace `BeaconAttraction`, grouped in folders by
   topic (`Graph/`, `AttractionResults/`). Internal subsystems have a folder and a matching
-  sub-namespace (`AttractionCompute/`, `Numerics/`, `Validation/`).
+  sub-namespace (`AttractionCompute/`, `KernelCompute/`, `Numerics/`, `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.
 - Benchmarks: BenchmarkDotNet.

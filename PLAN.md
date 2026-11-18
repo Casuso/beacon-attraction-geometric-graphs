@@ -70,7 +70,7 @@ beacon-attraction-geometric-graphs/
 - [x] Public API sketch ([`docs/API.md`](docs/API.md)): graph lifecycle, coordinate input,
       errors, operations, attraction, kernel, parallel execution.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
-      immutable `Freeze()` copy ([`docs/API.md`](docs/API.md)).
+      immutable copy, `ToFrozen()` → `FrozenGeometricGraph` ([`docs/API.md`](docs/API.md)).
 - [x] Result types: `AttractionPath`, `AttractionBeaconTree`, `AttractionForest`; dead points
       as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
 - [x] Kernel: `Kernel()` (a list), `IsInKernel(b)`, `ComponentKernel(v)` and
@@ -105,14 +105,17 @@ beacon-attraction-geometric-graphs/
 - [x] Kernels: `Kernel()`, `IsInKernel(b)`, `ComponentKernel(v)`, `IsInComponentKernel(b)`:
       connectivity check, early-exit test,
       move-to-front order (MODEL.md §9).
-- [ ] Frozen copy: `Freeze()` returns an immutable graph implementing `IGeometricGraph`,
-      with packed arrays and an exact bounding box.
+- [x] Frozen copy: `ToFrozen()` returns a `FrozenGeometricGraph` implementing
+      `IGeometricGraph`, with packed arrays (neighbors in compressed sparse row form), an
+      exact bounding box and the linear scan. The neighbor index for 2D and 3D is
+      designed after it.
 - [ ] 2D acceleration (in the frozen copy): circular sorting and the binary-search
       algorithms.
 - [x] Conformance runner: predicates, validation, attraction and kernels.
-- [ ] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
-      P2 tangent vs. cosine form, linear scan vs. 2D index, kernel by move-to-front vs.
-      by definition (`AttractionBeaconTree(b).VertexCount == V`).
+- [x] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
+      P2 tangent vs. cosine form, kernel by move-to-front vs. by definition
+      (`AttractionBeaconTree(b).VertexCount == V`).
+- [ ] Property test: linear scan vs. 2D index.
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
       `IsInKernel`, then the attracted tree (split strategy). See `docs/API.md`.
       - One `GreedyStep` per thread (it reuses scratch vectors), created by

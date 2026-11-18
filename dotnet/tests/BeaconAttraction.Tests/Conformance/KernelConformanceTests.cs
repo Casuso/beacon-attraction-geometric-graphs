@@ -8,21 +8,23 @@ public class KernelConformanceTests
 {
     private const string File = "kernels/kernels.json";
 
-    public static TheoryData<string> Cases()
+    /// <summary>Every case, on the mutable graph and on its frozen copy.</summary>
+    public static TheoryData<string, bool> Cases()
     {
         using var doc = ConformanceFiles.Load(File);
-        return new(doc.RootElement.GetProperty("cases").EnumerateArray()
-            .Select(c => c.GetProperty("name").GetString()!));
+        var names = doc.RootElement.GetProperty("cases").EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString()!).ToList();
+        return new(names.SelectMany(name => new[] { (name, false), (name, true) }));
     }
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void Kernels(string name)
+    public void Kernels(string name, bool frozen)
     {
         using var doc = ConformanceFiles.Load(File);
         var c = doc.RootElement.GetProperty("cases").EnumerateArray()
             .Single(x => x.GetProperty("name").GetString() == name);
-        var graph = ConformanceGraphs.Build(c.GetProperty("graph"));
+        var graph = ConformanceGraphs.Build(c.GetProperty("graph"), frozen);
         var expected = c.GetProperty("expected");
 
         if (expected.TryGetProperty("vertex_kernel", out var kernel))

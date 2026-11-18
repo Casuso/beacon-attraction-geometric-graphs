@@ -1,0 +1,176 @@
+using System.Collections.ObjectModel;
+using BeaconAttraction.AttractionCompute;
+using BeaconAttraction.KernelCompute;
+using BeaconAttraction.Numerics;
+
+namespace BeaconAttraction;
+
+/// <summary>
+/// An immutable copy of a <see cref="GeometricGraph"/>, made by
+/// <see cref="GeometricGraph.ToFrozen"/>, with the same vertex ids. It is exactly as valid as
+/// its source and is not checked again. Any number of threads can query it at once.
+/// </summary>
+/// <remarks>
+/// Storage: coordinates in one flat array of scaled integers (<c>value · 10^k</c>). Neighbors
+/// in compressed sparse row form: every vertex's neighbors back to back in one array, and
+/// the offset where each vertex's run starts in another.
+/// </remarks>
+public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
+{
+    private readonly Precision _precision;
+    private readonly Int128[] _coords;
+
+    // The neighbors of v are _neighbors[_start[v] .. _start[v + 1]].
+    private readonly int[] _start;
+    private readonly int[] _neighbors;
+
+    // From the exact bounding box, so it never overestimates.
+    private readonly ArithmeticPath _arithmetic;
+
+    internal FrozenGeometricGraph(IGraphView source)
+    {
+        Dimension = source.Dimension;
+        _precision = source.Precision;
+
+        var n = source.VertexCount;
+        _coords = new Int128[n * Dimension];
+        _start = new int[n + 1];
+        for (var v = 0; v < n; v++)
+        {
+            source.ScaledCoordinates(v).CopyTo(_coords.AsSpan(v * Dimension, Dimension));
+            _start[v + 1] = _start[v] + source.NeighborSpan(v).Length;
+        }
+
+        _neighbors = new int[_start[n]];
+        for (var v = 0; v < n; v++)
+        {
+            source.NeighborSpan(v).CopyTo(_neighbors.AsSpan(_start[v]));
+        }
+
+        _arithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width()), Dimension, reference: false);
+    }
+
+    /// <inheritdoc/>
+    public int Dimension { get; }
+
+    /// <inheritdoc/>
+    public int Decimals => _precision.Decimals;
+
+    /// <inheritdoc/>
+    public int VertexCount => _start.Length - 1;
+
+    /// <inheritdoc/>
+    public int EdgeCount => _neighbors.Length / 2;   // each edge appears once per endpoint
+
+    /// <inheritdoc/>
+    public IEnumerable<Edge> Edges => this.EnumerateEdges();
+
+    /// <summary>Reference mode (tests only): every query computes with <see cref="System.Numerics.BigInteger"/>.</summary>
+    internal bool ReferenceMode { get; set; }
+
+    Precision IGraphView.Precision => _precision;
+
+    ArithmeticPath IGraphView.QueryArithmetic => ReferenceMode ? ArithmeticPath.BigInteger : _arithmetic;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<decimal> Coordinates(int vertex) => this.DecimalCoordinates(vertex);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> Neighbors(int vertex)
+    {
+        this.CheckVertex(vertex);
+        return new ReadOnlyCollection<int>(new ArraySegment<int>(_neighbors, _start[vertex], Degree(vertex)));
+    }
+
+    /// <inheritdoc/>
+    public bool HasEdge(int u, int v) => this.ContainsEdge(u, v);
+
+    /// <inheritdoc/>
+    public AttractionPath AttractionPath(int beacon, int vertex)
+    {
+        this.CheckVertex(beacon);
+        this.CheckVertex(vertex);
+        return Attraction.Path(this, beacon, vertex);
+    }
+
+    /// <inheritdoc/>
+    public AttractionTree AttractionTree(int beacon, int vertex)
+    {
+        this.CheckVertex(beacon);
+        this.CheckVertex(vertex);
+        return Attraction.Tree(this, beacon, vertex);
+    }
+
+    /// <inheritdoc/>
+    public AttractionTree AttractionBeaconTree(int beacon)
+    {
+        this.CheckVertex(beacon);
+        return Attraction.BeaconTree(this, beacon);
+    }
+
+    /// <inheritdoc/>
+    public AttractionForest AttractionForest(int beacon)
+    {
+        this.CheckVertex(beacon);
+        return Attraction.Forest(this, beacon);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> Kernel() => Kernels.Kernel(this);
+
+    /// <inheritdoc/>
+    public bool IsInKernel(int beacon)
+    {
+        this.CheckVertex(beacon);
+        return Kernels.IsInKernel(this, beacon);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<int> ComponentKernel(int vertex)
+    {
+        this.CheckVertex(vertex);
+        return Kernels.ComponentKernel(this, vertex);
+    }
+
+    /// <inheritdoc/>
+    public bool IsInComponentKernel(int beacon)
+    {
+        this.CheckVertex(beacon);
+        return Kernels.IsInComponentKernel(this, beacon);
+    }
+
+    ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => NeighborSpan(vertex);
+
+    ReadOnlySpan<Int128> IGraphView.ScaledCoordinates(int vertex) => _coords.AsSpan(vertex * Dimension, Dimension);
+
+    private ReadOnlySpan<int> NeighborSpan(int vertex) => _neighbors.AsSpan(_start[vertex], Degree(vertex));
+
+    private int Degree(int vertex) => _start[vertex + 1] - _start[vertex];
+
+    /// <summary>The widest extent of the exact bounding box over the axes.</summary>
+    private Int128 Width()
+    {
+        if (VertexCount == 0)
+        {
+            return 0;
+        }
+
+        Int128 largest = 0;
+        for (var i = 0; i < Dimension; i++)
+        {
+            var lo = _coords[i];
+            var hi = lo;
+            for (var v = 1; v < VertexCount; v++)
+            {
+                var x = _coords[(v * Dimension) + i];
+                lo = Int128.Min(lo, x);
+                hi = Int128.Max(hi, x);
+            }
+
+            largest = Int128.Max(largest, hi - lo);
+        }
+
+        return largest;
+    }
+
+}
