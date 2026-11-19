@@ -109,17 +109,20 @@ beacon-attraction-geometric-graphs/
       `IGeometricGraph`, with packed arrays (neighbors in compressed sparse row form), an
       exact bounding box and the linear scan. The neighbor index for 2D and 3D is
       designed after it.
-- [ ] 2D acceleration (in the frozen copy): circular sorting and the binary-search
-      algorithms.
+- [x] Neighbor indexes (`docs/API.md`, "Neighbor indexes"): `NeighborIndex` (per graph,
+      shared) and `NeighborSearch<T>` (per beacon and thread), with `LinearIndex` /
+      `LinearSearch<T>` for the mutable graph and the frozen copy outside 2D.
+- [x] 2D acceleration (in the frozen copy): `CircularIndex` / `CircularSearch<T>`,
+      circular sorting and the binary search (MODEL.md §7).
 - [x] Conformance runner: predicates, validation, attraction and kernels.
 - [x] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, kernel by move-to-front vs. by definition
       (`AttractionBeaconTree(b).VertexCount == V`).
-- [ ] Property test: linear scan vs. 2D index.
+- [x] Property test: linear scan vs. 2D index.
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
       `IsInKernel`, then the attracted tree (split strategy). See `docs/API.md`.
-      - One `GreedyStep` per thread (it reuses scratch vectors), created by
-        `Parallel.For`'s per-thread initializer.
+      - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
+        per-thread initializer.
       - The attracted tree's shared step cache: pack each `Step` into one 64-bit value, so
         a write is atomic and no thread reads a new `Kind` with an old `Next`.
 - [ ] Property tests: parallel results equal sequential results.

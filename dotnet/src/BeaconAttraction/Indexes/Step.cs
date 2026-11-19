@@ -1,6 +1,6 @@
-namespace BeaconAttraction.AttractionCompute;
+namespace BeaconAttraction.Indexes;
 
-/// <summary>One greedy step: what happens to an object at a vertex.</summary>
+/// <summary>One steepest step: what happens to an object at a vertex.</summary>
 /// <param name="Kind">The outcome.</param>
 /// <param name="Next">The chosen neighbor (for <see cref="StepKind.Moves"/> and <see cref="StepKind.DeadPoint"/>), or -1.</param>
 internal readonly record struct Step(StepKind Kind, int Next)

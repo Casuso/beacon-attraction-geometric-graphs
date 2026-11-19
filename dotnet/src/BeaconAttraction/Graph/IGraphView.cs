@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction;
@@ -20,6 +21,9 @@ internal interface IGraphView
 
     /// <summary>The neighbors of a vertex (no copy).</summary>
     ReadOnlySpan<int> NeighborSpan(int vertex);
+
+    /// <summary>How the steepest neighbor is found (MODEL.md §7).</summary>
+    NeighborIndex NeighborIndex { get; }
 }
 
 /// <summary>

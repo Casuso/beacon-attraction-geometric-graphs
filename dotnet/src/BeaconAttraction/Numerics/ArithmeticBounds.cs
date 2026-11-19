@@ -32,14 +32,15 @@ internal static class ArithmeticBounds
             return ArithmeticPath.BigInteger;
         }
 
-        // 2D uses the P2 tangent form: |r1 × g|·(r2·g) < 2^(2b+1) · 2^(2b+1) = 2^(4b+2).
-        // P1 and P3 need less: |r·g| < 2^(2b+1).
+        // 2D uses the P2 tangent form:
+        // |pq × pb|·(pr·pb) < 2^(2·bits + 1) · 2^(2·bits + 1) = 2^(4·bits + 2).
+        // P1, P3 and the angular order need less: |pq·pb|, |pq × pr| < 2^(2·bits + 1).
         if (dimension == 2)
         {
             return 4 * bits + 2 <= 127 ? ArithmeticPath.Int128 : ArithmeticPath.BigInteger;
         }
 
-        // Other dimensions use the P2 cosine form: (r1·g)²·|r2|² < d³ · 2^(6b).
+        // Other dimensions use the P2 cosine form: (pq·pb)²·|pr|² < d³ · 2^(6·bits).
         var largest = BigInteger.Pow(dimension, 3) << (6 * bits);
         return largest <= BigInteger.One << 127 ? ArithmeticPath.Int128 : ArithmeticPath.BigInteger;
     }
@@ -47,7 +48,7 @@ internal static class ArithmeticBounds
     /// <summary>
     /// The arithmetic for products of two coordinate differences, summed over the axes: dot
     /// products and 2×2 minors (validation, MODEL.md §2 M2). They stay below
-    /// <c>d · 2^(2b)</c> in absolute value.
+    /// <c>d · 2^(2·bits)</c> in absolute value.
     /// </summary>
     public static ArithmeticPath ChooseDegreeTwo(int bits, int dimension)
     {

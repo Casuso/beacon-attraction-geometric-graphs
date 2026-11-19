@@ -7,12 +7,12 @@ from fractions import Fraction as Fr
 from decimal import Decimal
 
 
-def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
+def dot(left, right):
+    return sum(x * y for x, y in zip(left, right))
 
 
-def sub(a, b):
-    return tuple(x - y for x, y in zip(a, b))
+def sub(left, right):
+    return tuple(x - y for x, y in zip(left, right))
 
 
 def rat(x):
@@ -21,35 +21,56 @@ def rat(x):
 
 
 # ---------- predicates ----------
-def p1(r, g):
-    return dot(r, g) > 0
+# Directions are named by their two points, start first (MODEL.md, Notation): pq = q - p.
+# An object at p moves toward q (or r); pb points to the beacon.
+def p1(pq, pb):
+    return dot(pq, pb) > 0
 
 
-def p2_cos(r1, r2, g):
-    lhs, rhs = dot(r1, g) ** 2 * dot(r2, r2), dot(r2, g) ** 2 * dot(r1, r1)
+def p2_cos(pq, pr, pb):
+    lhs, rhs = dot(pq, pb) ** 2 * dot(pr, pr), dot(pr, pb) ** 2 * dot(pq, pq)
     return (lhs > rhs) - (lhs < rhs)
 
 
-def p2_tan(r1, r2, g):
-    c1 = abs(r1[0] * g[1] - r1[1] * g[0])
-    c2 = abs(r2[0] * g[1] - r2[1] * g[0])
-    # r1 steeper <=> c1*(r2.g) < c2*(r1.g)
-    lhs, rhs = c1 * dot(r2, g), c2 * dot(r1, g)
+def p2_tan(pq, pr, pb):
+    cross_q = abs(pq[0] * pb[1] - pq[1] * pb[0])
+    cross_r = abs(pr[0] * pb[1] - pr[1] * pb[0])
+    # pq steeper <=> |pq x pb|*(pr.pb) < |pr x pb|*(pq.pb)
+    lhs, rhs = cross_q * dot(pr, pb), cross_r * dot(pq, pb)
     return (lhs < rhs) - (lhs > rhs)
 
 
-def p2(r1, r2, g):
-    assert dot(r1, g) > 0 and dot(r2, g) > 0
-    c = p2_cos(r1, r2, g)
-    if len(g) == 2:
-        t = p2_tan(r1, r2, g)
-        assert t == c, (r1, r2, g, t, c)
+def p2(pq, pr, pb):
+    assert dot(pq, pb) > 0 and dot(pr, pb) > 0
+    c = p2_cos(pq, pr, pb)
+    if len(pb) == 2:
+        t = p2_tan(pq, pr, pb)
+        assert t == c, (pq, pr, pb, t, c)
     return c
 
 
+def angular_order(pq, pr):
+    """-1 if pq comes first counterclockwise from the positive x axis, 1 if pr does, 0 if same direction.
+
+    Independent of the half-plane test of MODEL.md §7: each direction is turned by 90°
+    steps into the quadrant x > 0, y >= 0, and the key is (quarter turns, slope y/x).
+    """
+    def key(direction):
+        x, y = direction
+        assert (x, y) != (0, 0)
+        turns = 0
+        while not (x > 0 and y >= 0):
+            x, y = y, -x  # clockwise by 90°
+            turns += 1
+        return (turns, Fr(y, x))
+
+    key_q, key_r = key(pq), key(pr)
+    return (key_q > key_r) - (key_q < key_r)
+
+
 def p3(u, v, b):
-    r = sub(v, u)
-    t = Fr(dot(sub(b, u), r), dot(r, r))
+    uv = sub(v, u)
+    t = Fr(dot(sub(b, u), uv), dot(uv, uv))
     region = "reach_u" if t <= 0 else "reach_v" if t >= 1 else "interior"
     return t, region
 
@@ -63,10 +84,10 @@ class Graph:
         self.edges = [tuple(e) for e in spec["edges"]]
         self.P = [tuple(int(c.scaleb(self.k)) for c in p) for p in self.raw]  # valid only if precision ok
         self.adj = [[] for _ in self.P]
-        for (a, b) in self.edges:
-            if a != b:
-                self.adj[a].append(b)
-                self.adj[b].append(a)
+        for (u, v) in self.edges:
+            if u != v:
+                self.adj[u].append(v)
+                self.adj[v].append(u)
 
     def violations(self):
         out = []
@@ -79,25 +100,20 @@ class Graph:
                 if self.raw[i] == self.raw[j]:
                     out.append({"kind": "coincident_vertices", "vertices": [i, j]})
         seen = set()
-        for (a, b) in self.edges:
-            if a == b:
-                out.append({"kind": "self_loop", "edge": [a, b]})
+        for (u, v) in self.edges:
+            if u == v:
+                out.append({"kind": "self_loop", "edge": [u, v]})
                 continue
-            key = frozenset((a, b))
+            key = frozenset((u, v))
             if key in seen:
-                out.append({"kind": "duplicate_edge", "edge": [a, b]})
+                out.append({"kind": "duplicate_edge", "edge": [u, v]})
             seen.add(key)
-        for (a, b) in self.edges:
-            if a == b:
+        for (u, v) in self.edges:
+            if u == v:
                 continue
-            r = sub(self.P[b], self.P[a])
             for w in range(n):
-                if w in (a, b):
-                    continue
-                s = sub(self.P[w], self.P[a])
-                collinear = dot(r, r) * dot(s, s) == dot(r, s) ** 2
-                if collinear and 0 < dot(s, r) < dot(r, r):
-                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [a, b]})
+                if w not in (u, v) and self._inside(self.P[w], self.P[u], self.P[v]):
+                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]})
         return out
 
     # ---------- per-operation checks (MODEL.md section 2, M2) ----------
@@ -109,9 +125,10 @@ class Graph:
         return tuple(int(d.scaleb(self.k)) for d in ds)
 
     @staticmethod
-    def _inside(w, a, b):
-        r, s = sub(b, a), sub(w, a)
-        return dot(r, r) * dot(s, s) == dot(r, s) ** 2 and 0 < dot(s, r) < dot(r, r)
+    def _inside(w, u, v):
+        """Whether position w lies inside the edge between positions u and v (MODEL.md M2)."""
+        uv, uw = sub(v, u), sub(w, u)
+        return dot(uv, uv) * dot(uw, uw) == dot(uv, uw) ** 2 and 0 < dot(uw, uv) < dot(uv, uv)
 
     def check(self, op):
         """Violations an operation would cause on this (valid) graph; [] if accepted."""
@@ -126,26 +143,26 @@ class Graph:
             for i, q in enumerate(self.P):
                 if i != w and q == p:
                     out.append({"kind": "coincident_vertices", "vertices": sorted([i, w])})
-            for (a, b) in self.edges:
-                if w not in (a, b) and self._inside(p, self.P[a], self.P[b]):
-                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [a, b]})
+            for (u, v) in self.edges:
+                if w not in (u, v) and self._inside(p, self.P[u], self.P[v]):
+                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]})
             if kind == "move_vertex":
                 pos = list(self.P)
                 pos[w] = p
-                for (a, b) in self.edges:
-                    if w in (a, b):
-                        for x in range(n):
-                            if x not in (a, b) and self._inside(pos[x], pos[a], pos[b]):
-                                out.append({"kind": "vertex_inside_edge", "vertex": x, "edge": [a, b]})
+                for (u, v) in self.edges:
+                    if w in (u, v):
+                        for other in range(n):
+                            if other not in (u, v) and self._inside(pos[other], pos[u], pos[v]):
+                                out.append({"kind": "vertex_inside_edge", "vertex": other, "edge": [u, v]})
             return out
         if kind == "add_edge":
             u, v = arg
             if u == v:
                 return [{"kind": "self_loop", "edge": [u, v]}]
-            if any({a, b} == {u, v} for (a, b) in self.edges):
+            if any(set(edge) == {u, v} for edge in self.edges):
                 return []  # already there: accepted, nothing changes
-            return [{"kind": "vertex_inside_edge", "vertex": x, "edge": [u, v]}
-                    for x in range(n) if x not in (u, v) and self._inside(self.P[x], self.P[u], self.P[v])]
+            return [{"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]}
+                    for w in range(n) if w not in (u, v) and self._inside(self.P[w], self.P[u], self.P[v])]
         if kind == "remove_edge":
             return []
         raise ValueError(kind)
@@ -153,23 +170,23 @@ class Graph:
     def changes(self, op):
         """For add_edge and remove_edge: whether an accepted operation changes the graph."""
         (kind, (u, v)), = op.items()
-        exists = any({a, b} == {u, v} for (a, b) in self.edges)
+        exists = any(set(edge) == {u, v} for edge in self.edges)
         return not exists if kind == "add_edge" else exists
 
     def point(self, xs):  # scaled rational point -> original units, as strings
         return [rat(Fr(x) / 10 ** self.k) for x in xs]
 
     def steepest(self, u, b):
-        g = sub(self.P[b], self.P[u])
+        ub = sub(self.P[b], self.P[u])
         best, tie = None, False
         for v in self.adj[u]:
-            r = sub(self.P[v], self.P[u])
-            if dot(r, g) <= 0:
+            uv = sub(self.P[v], self.P[u])
+            if dot(uv, ub) <= 0:
                 continue
             if best is None:
                 best, tie = v, False
                 continue
-            c = p2(r, sub(self.P[best], self.P[u]), g)
+            c = p2(uv, sub(self.P[best], self.P[u]), ub)
             if c > 0:
                 best, tie = v, False
             elif c == 0:
@@ -192,7 +209,7 @@ class Graph:
                 verts.append(v)
                 cur = v
                 continue
-            pt = [Fr(a) + t * (c - a) for a, c in zip(self.P[cur], self.P[v])]
+            pt = [Fr(start) + t * (end - start) for start, end in zip(self.P[cur], self.P[v])]
             return verts, {"kind": "dead_point", "edge": sorted([cur, v]), "point": self.point(pt)}
 
     def path(self, u, b):
@@ -267,11 +284,11 @@ class Graph:
     def components(self):
         """Connected components, each ascending, listed by smallest vertex id."""
         seen, out = set(), []
-        for s in range(len(self.P)):
-            if s in seen:
+        for start in range(len(self.P)):
+            if start in seen:
                 continue
-            comp, stack = [], [s]
-            seen.add(s)
+            comp, stack = [], [start]
+            seen.add(start)
             while stack:
                 u = stack.pop()
                 comp.append(u)

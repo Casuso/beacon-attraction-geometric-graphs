@@ -1,6 +1,6 @@
-namespace BeaconAttraction.AttractionCompute;
+namespace BeaconAttraction.Indexes;
 
-/// <summary>The outcome of one greedy step from a vertex (MODEL.md §4, §5).</summary>
+/// <summary>The outcome of one steepest step from a vertex (MODEL.md §4, §5).</summary>
 internal enum StepKind : byte
 {
     /// <summary>The vertex is the beacon (R7).</summary>

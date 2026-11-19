@@ -12,6 +12,15 @@ The model follows the author's MSc thesis, *Cobertura por Beacons en Gráficas
 Geométricas* (UNAM, 2017), restated with vector algebra instead of half-plane case
 analysis. Section 10 maps the two notations.
 
+**Notation.** Points are single letters: `u`, `v`, `w` are vertices, `b` is the beacon,
+and `p`, `q`, `r` are any points (for example, a point inside an edge). A **direction** is
+named by its two points, start first, like the thesis's ray from `u` through `v`:
+`uv = v − u`, the direction from `u` toward `v`. Directions are never normalized. In
+prose, "edge `uv`" is the segment; in a formula, `uv` is the direction. Products:
+`uv·uw` (dot), `|uv|² = uv·uv`, and in 2D the cross product `uv × uw = uvₓ·uw_y − uv_y·uwₓ`,
+positive when `uw` is counterclockwise from `uv`. `x` and `y` name coordinates, never
+points.
+
 ---
 
 ## 1. Scope
@@ -35,12 +44,11 @@ endpoints. The core is dimension-agnostic; the plane (`d = 2`) is the primary ca
 
 1. **Distinct positions:** no two vertices share a position.
 2. **No vertex inside an edge:** no vertex lies in the interior of an edge it is not an
-   endpoint of. Vertex `w` lies in the interior of edge `uv` exactly when, with
-   `r = v − u` and `s = w − u`:
-   - `w` is collinear with `u` and `v`: `r × s = 0` in 2D, or `|r|²·|s|² = (r·s)²` in any
-     dimension (equivalently, every 2×2 minor `rᵢsⱼ − rⱼsᵢ` is zero, which needs only
-     products of two coordinates); and
-   - `w` is strictly between them: `0 < s·r < r·r`.
+   endpoint of. Vertex `w` lies in the interior of edge `uv` exactly when:
+   - `w` is collinear with `u` and `v`: `uv × uw = 0` in 2D, or `|uv|²·|uw|² = (uv·uw)²`
+     in any dimension (equivalently, every 2×2 minor `uvᵢ·uwⱼ − uvⱼ·uwᵢ` is zero, which
+     needs only products of two coordinates); and
+   - `w` is strictly between them: `0 < uw·uv < uv·uv`.
 
 Other collinear configurations are allowed (for example, paths along a line, grids, or a
 beacon on the line through an edge). This replaces the thesis's stronger assumption that
@@ -103,8 +111,8 @@ interior of an edge.
 > distance to the beacon decreases fastest. It moves only while that rate is strictly
 > positive. It has no memory and no momentum.
 
-For an object at `p` moving along a unit direction `r̂`, the distance to `b` changes at
-rate `−cos θ`, where `θ = ∠(r̂, b − p)`. Fastest descent is therefore smallest angle.
+For an object at `p` moving at unit speed toward `q`, the distance to `b` changes at rate
+`−cos θ`, where `θ = ∠(pq, pb)`. Fastest descent is therefore smallest angle.
 
 ## 4. Rules
 
@@ -131,44 +139,49 @@ at `b`, at a dead vertex, or at a dead point inside an edge.
 
 All decisions reduce to three exact predicates. For an object at `p`:
 
-- `g = b − p` is the direction toward the beacon;
-- `r = q − p` is the direction of a possible move toward `q`.
+- `pb` is the direction toward the beacon;
+- `pq` is the direction of a possible move toward `q`, and `pr` another one (P2 compares
+  two moves).
 
-Neither vector is normalized.
+At a vertex `u`, moving toward a neighbor `v`, they are `ub` and `uv`.
 
-### P1. Does moving along `r` decrease the distance?
+### P1. Does moving along `pq` decrease the distance?
 
 ```
-r · g > 0
+pq · pb > 0
 ```
 
-**Why.** Moving to `p + s·r` gives squared distance `D(s) = |g|² − 2s(r·g) + s²|r|²`, whose
-slope at `s = 0` is `−2(r·g)`. Geometrically, `r·g = |r||g|cos θ`, which is positive exactly
-when `θ < 90°`.
+**Why.** Moving to `p + s·pq` gives squared distance `D(s) = |pb|² − 2s(pq·pb) + s²|pq|²`,
+whose slope at `s = 0` is `−2(pq·pb)`. Geometrically, `pq·pb = |pq||pb|cos θ`, which is
+positive exactly when `θ < 90°`.
 
-### P2. Is `r₁` strictly steeper than `r₂`?
+### P2. Is `pq` strictly steeper than `pr`?
 
-P2 is defined only for candidates that pass P1 (`r₁·g > 0` and `r₂·g > 0`). Without that
+P2 is defined only for candidates that pass P1 (`pq·pb > 0` and `pr·pb > 0`). Without that
 filter, squaring loses the sign and a direction pointing straight away from `b` would win.
 P2 is a strict weak order (transitive, with transitive ties), so a single linear scan that
 keeps the current best and a tie flag finds the steepest direction.
 
-**Meaning:** `∠(r₁, g) < ∠(r₂, g)`. Two exact forms implement it:
+**Meaning:** `∠(pq, pb) < ∠(pr, pb)`. Two exact forms implement it:
 
-| Form | Dimension | Test (`r₁` steeper ⇔ …) | Degree |
+| Form | Dimension | Test (`pq` steeper ⇔ …) | Degree |
 |---|---|---|---|
-| Tangent | 2 only | `|r₁ × g|·(r₂·g) < |r₂ × g|·(r₁·g)`, with `r × g = rₓg_y − r_yg_x` | 4 |
-| Cosine | any | `(r₁·g)²·|r₂|² > (r₂·g)²·|r₁|²` | 6 |
+| Tangent | 2 only | `|pq × pb|·(pr·pb) < |pr × pb|·(pq·pb)` | 4 |
+| Cosine | any | `(pq·pb)²·|pr|² > (pr·pb)²·|pq|²` | 6 |
 
 Equality in either form is an exact tie (R2). Implementations must use the tangent form in
 2D and the cosine form otherwise. Tests check that both forms agree on every 2D input.
+
+Each form needs two numbers per direction: `pq·pb` (already computed by P1) and
+`|pq × pb|` (tangent) or `|pq|²` (cosine). A search measures each direction once and
+compares the numbers.
 
 ### P3. Where does an edge take you?
 
 For an edge from `u` to `v`, project `b` onto the line through them:
 
 ```
-t = ((b − u)·(v − u)) / |v − u|²        foot of the perpendicular: f = u + t(v − u)
+t = (ub·uv) / |uv|²        foot of the perpendicular: f = u + t·uv
 ```
 
 | `t` | Interior points of `uv` |
@@ -181,7 +194,7 @@ An object leaving vertex `u` along its steepest edge `uv` has `t > 0` (by P1). I
 `v` if `t ≥ 1`, and otherwise stops at `f`.
 
 **Exact form.** `t` explains the geometry, but it is never computed as a fraction. With the
-integers `n = (b − u)·(v − u)` and `m = |v − u|²` (`m > 0`):
+integers `n = ub·uv` and `m = |uv|²` (`m > 0`):
 
 | Integer test | Same as | Interior points of `uv` |
 |---|---|---|
@@ -189,7 +202,7 @@ integers `n = (b − u)·(v − u)` and `m = |v − u|²` (`m > 0`):
 | `0 < n < m` | `0 < t < 1` | stop at `f` |
 | `n ≥ m` | `t ≥ 1` | reach `v` |
 
-The dead point is the exact rational point `f = (m·u + n·(v − u)) / m`: integer
+The dead point is the exact rational point `f = (m·u + n·uv) / m`: integer
 numerators over one common denominator. Example: `u = (0,0)`, `v = (4,1)`, `b = (1,0)`
 gives `n = 4`, `m = 17`, so `0 < 4 < 17` and `f = (16, 4)/17`.
 
@@ -254,7 +267,7 @@ same dead point are joined under that point.
 | Symbol or name | Definition |
 |---|---|
 | `A_V(b)` | vertices whose end is `beacon` (including `b` itself): the vertices of the tree of `b` |
-| `F_b` | spanning subgraph of edges that are monotone-greedy in some direction |
+| `F_b` | spanning subgraph of the edges that steepest steps travel (in either direction) |
 | `T_b` | the tree of `F_b` containing `b` |
 | **vertex kernel** | `{b : A_V(b) = V}` |
 | **component kernel** of a connected component `C` | `{b ∈ C : A_V(b) = C}` |
@@ -291,8 +304,8 @@ A consequence used to compute the kernel (not stated in the thesis):
    vertex 3 stops at a dead point on `(3, 4)`, so 0 is not in the vertex kernel and vertices 4–7 are never
    examined.
 
-4. **Dead zones.** The dead zone `D(v)` of a vertex `v` is the set of positions `x ≠ v`
-   such that the first greedy step of `v` fails when the beacon is at `x`. Then the
+4. **Dead zones.** The dead zone `D(v)` of a vertex `v` is the set of positions `p ≠ v`
+   such that the first steepest step of `v` fails when the beacon is at `p`. Then the
    vertex kernel is `{ b : b ∉ D(v) for every vertex v ≠ b }`.
 
    *Proof.* By result 3, `b` is in the vertex kernel exactly when no `v ≠ b` fails its first step under
@@ -300,7 +313,7 @@ A consequence used to compute the kernel (not stated in the thesis):
 
    The shape of `D(v)` follows from R1–R3 and P3. Outside `D(v)` the positions form one
    convex piece per edge `vw`: those where `vw` is strictly steepest and that are not short
-   of the perpendicular through `w` (`(x − w)·(w − v) ≥ 0`). So `D(v)` is star-shaped
+   of the perpendicular through `w` (`vw·wp ≥ 0`). So `D(v)` is star-shaped
    around `v`: along any ray from `v`, the dead positions are a first stretch of the ray,
    or the whole ray. It contains the **dead cone** of `v`, the positions at 90° or more
    from every edge of `v` (no descending edge, R3).
@@ -317,12 +330,45 @@ A consequence used to compute the kernel (not stated in the thesis):
 
 | Works in any dimension | Planar only |
 |---|---|
-| The model, P1, P3, P2 (cosine form) | P2 tangent form |
+| The model, P1, P3, P2 (cosine form) | P2 tangent form, angular order |
 | Paths, attraction forest, `F_b`, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
 
-Acceleration structures sit behind a **neighbor index** abstraction (linear scan in any
-dimension; circular-sorted in 2D; a 3D convex-hull index is a future option). The exact
-interface is decided during class design.
+A **neighbor index** answers the one question a steepest step asks of the geometry: at
+vertex `u`, with beacon `b`, which neighbor is the steepest descent (P1 filter, P2
+maximum), is there a tie, or does no neighbor descend? Every index gives the same answer;
+they differ only in cost.
+
+- **Linear scan**, any dimension: every neighbor, `O(deg u)`.
+- **Circular order**, 2D: each vertex's neighbors are sorted once in angular order
+  (below). Walking around the circle away from `ub`, the angle to `ub` grows in both
+  directions, so the steepest neighbor is one of the two neighbors on either side of `ub`:
+  the first neighbor not before `ub`, and the one before it. The order wraps around: past
+  the last neighbor comes the first. A binary search finds them: `O(log deg u)`, then P1 on
+  each and P2 between them. Every other neighbor is strictly less steep than one of the
+  two, so the only possible tie is between them. Two neighbors cannot share a direction in
+  a valid graph (one would lie on the other's edge, M2).
+- **Convex hull of the directions**, 3D: a future option (`TODO.md`).
+
+**Angular order.** Directions in the plane are ordered by their angle, counterclockwise
+from the positive x axis, in `[0°, 360°)`. Two exact integer tests decide whether `pq`
+comes before `pr` (degree 2):
+
+1. **Half-plane.** The upper half (`y > 0`, or `y = 0` and `x > 0`: angles in
+   `[0°, 180°)`) comes before the lower half (every other direction: `[180°, 360°)`).
+2. **Cross product,** within the same half: `pq` comes before `pr` when `pq × pr > 0`
+   (`pr` is counterclockwise from `pq`). `pq × pr = 0` means the same direction, since
+   opposite directions are in different halves.
+
+Example (`u = (0, 0)`, so each direction `uv` has the neighbor's own coordinates;
+neighbors `(3, 0)`, `(2, 2)`, `(0, 2)`, `(−2, 1)` in angular order, all in the upper half):
+
+- `b = (4, 3)`: `(3, 0) × (4, 3) = 9 > 0`, so `(3, 0)` comes before `ub`;
+  `(2, 2) × (4, 3) = −2 < 0`, so `(2, 2)` comes after it. `ub` falls between them. Both
+  pass P1 (`12 > 0`, `14 > 0`), and P2 (tangent form) gives `2·12 = 24 < 9·14 = 126`: the
+  steepest neighbor is `(2, 2)`.
+- `b = (4, −1)`: `ub` is in the lower half, after every neighbor. The two around it are
+  the last, `(−2, 1)`, and, wrapping around, the first, `(3, 0)`. Only `(3, 0)` passes P1
+  (`12 > 0`, while `(−2, 1)·(4, −1) = −9`), so it is the steepest neighbor.
 
 ## 8. Numeric representation
 
@@ -345,20 +391,22 @@ interface is decided during class design.
 
 - Stored type: `Int128`. Hard limit: `|X| ≤ 2¹²⁶ − 1` (≈ 8.5 × 10³⁷), so the difference of
   any two coordinates fits. Input beyond the limit is rejected when the vertex is added.
-- The arithmetic is chosen once per query from `b`, the bit length of the largest
+- The arithmetic is chosen once per query from `bits`, the bit length of the largest
   coordinate difference in the graph (largest `max − min` over the axes, tracked as
-  vertices are added or moved). Every difference vector a predicate uses has components
-  below `2ᵇ`. The query computes in `Int128` when the most demanding predicate it uses is
-  safe, otherwise in `BigInteger`. Stored values never change.
+  vertices are added or moved). Every direction a predicate uses has components
+  below `2^bits`. The query computes in `Int128` when the most demanding predicate it uses
+  is safe, otherwise in `BigInteger`. Stored values never change.
 
 | Predicate | Largest intermediate value | `Int128` safe when |
 |---|---|---|
-| P1, P3 | `d · 2²ᵇ` | `b ≤ 62` |
-| P2 tangent form (2D) | `2⁴ᵇ⁺²` | `b ≤ 31` |
-| P2 cosine form (`d ≤ 5`) | `d³ · 2⁶ᵇ` | `b ≤ 20` (in general: `d³ · 2⁶ᵇ ≤ 2¹²⁷`) |
+| P1, P3 | `d · 2^(2·bits)` | `bits ≤ 62` |
+| P2 tangent form (2D) | `2^(4·bits + 2)` | `bits ≤ 31` |
+| P2 cosine form (`d ≤ 5`) | `d³ · 2^(6·bits)` | `bits ≤ 20` (in general: `d³ · 2^(6·bits) ≤ 2¹²⁷`) |
+| Angular order (2D, §7) | `2^(2·bits + 1)` | `bits ≤ 62` |
 
-A 2D query uses the tangent form, so it runs in `Int128` when `b ≤ 31`. A query in any
-other dimension uses the cosine form.
+A 2D query uses the tangent form, so it runs in `Int128` when `bits ≤ 31`. A query in any
+other dimension uses the cosine form. The circular index sorts and searches in the
+arithmetic of the queries, which the angular order's bound always allows.
 
 In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs in `Int128`.
 
@@ -406,9 +454,9 @@ follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 | `b ∈ H^u_{uv}` | `t ≤ 0` (P3) |
 | `b ∈ B_{uv}` (band) | `0 < t < 1` |
 | `b ∈ H^v_{uv}` | `t ≥ 1` |
-| `∠uvb ≥ 90°` | `(b − v)·(u − v) ≤ 0` |
-| Greedy direction (strictly smallest angle) | P1 filter + P2 maximum, unique (R2) |
-| Monotone greedy displacement | R1 + P1 + P2 + P3 |
+| `∠uvb ≥ 90°` | `vb·vu ≤ 0` |
+| Greedy direction (strictly smallest angle) | the steepest direction: P1 filter + P2 maximum, unique (R2) |
+| Monotone greedy displacement | steepest steps: R1 + P1 + P2 + P3 |
 | Punto muerto | dead vertex or dead point |
 | `A_V`, `E_b`, `F_b`, `T_b` | same symbols (Section 6) |
 | `K_V` | vertex kernel (Section 6) |

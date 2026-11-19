@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using BeaconAttraction.AttractionCompute;
+using BeaconAttraction.Indexes;
 using BeaconAttraction.KernelCompute;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
@@ -22,6 +23,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     private readonly LinearScanValidator _validator = LinearScanValidator.Instance;
     private readonly List<Int128> _coords = [];
     private readonly List<List<int>> _neighbors = [];
+    private readonly LinearIndex _neighborIndex;
 
     // Bounding box per axis. It only grows, so the bit length it gives is an upper bound.
     private readonly Int128[] _min;
@@ -42,6 +44,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         _validate = validate;
         _min = new Int128[dimension];
         _max = new Int128[dimension];
+        _neighborIndex = new LinearIndex(this);
     }
 
     /// <inheritdoc/>
@@ -243,6 +246,8 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
 
     /// <inheritdoc/>
     public bool HasEdge(int u, int v) => this.ContainsEdge(u, v);
+
+    NeighborIndex IGraphView.NeighborIndex => _neighborIndex;
 
     ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_neighbors[vertex]);
 

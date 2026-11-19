@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using BeaconAttraction.AttractionCompute;
+using BeaconAttraction.Indexes;
 using BeaconAttraction.KernelCompute;
 using BeaconAttraction.Numerics;
 
@@ -13,7 +14,8 @@ namespace BeaconAttraction;
 /// <remarks>
 /// Storage: coordinates in one flat array of scaled integers (<c>value · 10^k</c>). Neighbors
 /// in compressed sparse row form: every vertex's neighbors back to back in one array, and
-/// the offset where each vertex's run starts in another.
+/// the offset where each vertex's run starts in another. In 2D each run is in angular order,
+/// for the circular index (MODEL.md §7); other dimensions use the linear scan.
 /// </remarks>
 public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 {
@@ -26,6 +28,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
     // From the exact bounding box, so it never overestimates.
     private readonly ArithmeticPath _arithmetic;
+
+    private readonly NeighborIndex _neighborIndex;
 
     internal FrozenGeometricGraph(IGraphView source)
     {
@@ -48,6 +52,20 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
         }
 
         _arithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width()), Dimension, reference: false);
+
+        if (Dimension != 2)
+        {
+            _neighborIndex = new LinearIndex(this);
+            return;
+        }
+
+        // The circular index searches the neighbor array itself, so each run is sorted once.
+        for (var v = 0; v < n; v++)
+        {
+            CircularIndex.SortNeighbors(this, v, _neighbors.AsSpan(_start[v], Degree(v)));
+        }
+
+        _neighborIndex = new CircularIndex(this);
     }
 
     /// <inheritdoc/>
@@ -138,6 +156,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
         this.CheckVertex(beacon);
         return Kernels.IsInComponentKernel(this, beacon);
     }
+
+    NeighborIndex IGraphView.NeighborIndex => _neighborIndex;
 
     ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => NeighborSpan(vertex);
 

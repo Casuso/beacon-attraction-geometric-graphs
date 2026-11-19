@@ -22,6 +22,12 @@ and discussion.
   the exact integer predicates P1–P3 (MODEL.md §5, §8).
 - **Ties are real.** Never introduce tolerances or epsilons in decisions.
 - **Conformance.** Every new behavior gets a language-neutral case in `conformance/`.
+- **Notation** (MODEL.md, "Notation"), in the spec, docs and code alike. Points are single
+  letters: `u`, `v`, `w` vertices, `b` the beacon, `p`, `q`, `r` any point. A direction is
+  named by its two points, start first, as in the thesis: `uv = v − u` (code: `uv`, `_uv`,
+  `UB`). `x` and `y` are coordinates only, and `b` is only the beacon. Vector arithmetic
+  is in `VectorMath` (`Dot` and `Cross` take `left` and `right`; `Direction` takes `start`
+  and `end`); `Predicates` holds only the spec's decisions.
 - **Thesis source.** The thesis LaTeX folder is the author's only copy: read it, never
   modify it. Its local path is in `CLAUDE.local.md` (not committed).
 - **Explaining math.** The author prefers small worked examples with concrete numbers,
@@ -39,7 +45,7 @@ and discussion.
   `GraphViewExtensions`).
 - Library layout: public types are in namespace `BeaconAttraction`, grouped in folders by
   topic (`Graph/`, `AttractionResults/`). Internal subsystems have a folder and a matching
-  sub-namespace (`AttractionCompute/`, `KernelCompute/`, `Numerics/`, `Validation/`).
+  sub-namespace (`AttractionCompute/`, `Indexes/`, `KernelCompute/`, `Numerics/`, `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.
 - Benchmarks: BenchmarkDotNet.

@@ -9,7 +9,7 @@ the expected values. The behavior being tested is specified in
 
 | Folder | What it tests |
 |---|---|
-| `predicates/` | P1, P2 and P3 on explicit vectors |
+| `predicates/` | P1, P2 and P3 on explicit vectors, and the 2D angular order |
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
@@ -63,14 +63,16 @@ value at full precision, ties to even.
 
 ## Predicate cases
 
-All vectors are integer strings. P2 cases always satisfy the P1 precondition
-(`r₁·g > 0` and `r₂·g > 0`).
+All vectors are integer strings. A direction is named by its two points, start first
+(MODEL.md, Notation): an object at `p` moves along `pq` (or `pr`), and `pb` points to the
+beacon. P2 cases always satisfy the P1 precondition (`pq·pb > 0` and `pr·pb > 0`).
 
 | File | Input | `expected` |
 |---|---|---|
-| `p1.json` | `g`, `r` | `true` if `r·g > 0` |
-| `p2.json` | `g`, `r1`, `r2` | `1` if `r1` is strictly steeper, `-1` if `r2` is, `0` on a tie |
-| `p3.json` | `u`, `v`, `b` | `{"t": "n/d", "region": "reach_u" \| "interior" \| "reach_v"}` |
+| `p1.json` | `pb`, `pq` | `true` if `pq·pb > 0` |
+| `p2.json` | `pb`, `pq`, `pr` | `1` if `pq` is strictly steeper, `-1` if `pr` is, `0` on a tie |
+| `p3.json` | `u`, `v`, `b` (points) | `{"t": "n/d", "region": "reach_u" \| "interior" \| "reach_v"}` |
+| `angular-order.json` | `pq`, `pr` (2D, nonzero) | `-1` if `pq` comes first counterclockwise from the positive x axis, `1` if `pr` does, `0` if they point the same way (MODEL.md §7) |
 
 `t` appears only in P3 predicate cases, where it is the quantity under test. No fate
 reports it (MODEL.md §5).

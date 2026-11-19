@@ -1,35 +1,39 @@
 using System.Numerics;
+using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.AttractionCompute;
 
-/// <summary>Builds the attraction results (MODEL.md §6) from greedy steps.</summary>
+/// <summary>Builds the attraction results (MODEL.md §6) from steepest steps.</summary>
 internal static class Attraction
 {
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Path(graph, new GreedyStep<Int128>(graph), beacon, vertex)
-            : Path(graph, new GreedyStep<BigInteger>(graph), beacon, vertex);
+            ? Path(graph, Search<Int128>(graph, beacon), beacon, vertex)
+            : Path(graph, Search<BigInteger>(graph, beacon), beacon, vertex);
 
     public static AttractionTree Tree(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Tree(graph, new GreedyStep<Int128>(graph), beacon, vertex)
-            : Tree(graph, new GreedyStep<BigInteger>(graph), beacon, vertex);
+            ? Tree(graph, Search<Int128>(graph, beacon), beacon, vertex)
+            : Tree(graph, Search<BigInteger>(graph, beacon), beacon, vertex);
 
     public static AttractionTree BeaconTree(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? BeaconTree(graph, new GreedyStep<Int128>(graph), beacon)
-            : BeaconTree(graph, new GreedyStep<BigInteger>(graph), beacon);
+            ? BeaconTree(graph, Search<Int128>(graph, beacon), beacon)
+            : BeaconTree(graph, Search<BigInteger>(graph, beacon), beacon);
 
     public static AttractionForest Forest(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Forest(graph, new GreedyStep<Int128>(graph), beacon)
-            : Forest(graph, new GreedyStep<BigInteger>(graph), beacon);
+            ? Forest(graph, Search<Int128>(graph, beacon), beacon)
+            : Forest(graph, Search<BigInteger>(graph, beacon), beacon);
 
-    private static AttractionPath Path<T>(IGraphView graph, GreedyStep<T> greedy, int beacon, int vertex)
+    private static NeighborSearch<T> Search<T>(IGraphView graph, int beacon)
+        where T : IBinaryInteger<T> => graph.NeighborIndex.CreateSearch<T>(beacon);
+
+    private static AttractionPath Path<T>(IGraphView graph, NeighborSearch<T> search, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
-        var (motion, step) = Follow(greedy, beacon, vertex, cache: null);
+        var (motion, step) = Follow(search, vertex, cache: null);
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
         var root = RootFor(graph, beacon, motion[^1], step);
@@ -45,19 +49,19 @@ internal static class Attraction
         return new AttractionPath(beacon, root);
     }
 
-    private static AttractionTree Tree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon, int vertex)
+    private static AttractionTree Tree<T>(IGraphView graph, NeighborSearch<T> search, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
         // Up to the vertex's end, then down from it. The steps along the path are cached, so the
         // search reuses them.
         var steps = new Dictionary<int, Step>();
-        var (motion, step) = Follow(greedy, beacon, vertex, steps);
-        return Search(graph, greedy, beacon, RootFor(graph, beacon, motion[^1], step), steps);
+        var (motion, step) = Follow(search, vertex, steps);
+        return ReverseSearch(graph, search, beacon, RootFor(graph, beacon, motion[^1], step), steps);
     }
 
-    private static AttractionTree BeaconTree<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
+    private static AttractionTree BeaconTree<T>(IGraphView graph, NeighborSearch<T> search, int beacon)
         where T : IBinaryInteger<T> =>
-        Search(graph, greedy, beacon, new BeaconNode(beacon), []);
+        ReverseSearch(graph, search, beacon, new BeaconNode(beacon), []);
 
     /// <summary>
     /// Follows the steps from <paramref name="vertex"/> while it moves. Returns the vertices in
@@ -65,16 +69,16 @@ internal static class Attraction
     /// strictly decreases, so no vertex repeats.
     /// </summary>
     private static (List<int> Motion, Step Last) Follow<T>(
-        GreedyStep<T> greedy, int beacon, int vertex, Dictionary<int, Step>? cache)
+        NeighborSearch<T> search, int vertex, Dictionary<int, Step>? cache)
         where T : IBinaryInteger<T>
     {
         var motion = new List<int> { vertex };
-        var step = greedy.From(vertex, beacon);
+        var step = search.Steepest(vertex);
         cache?.TryAdd(vertex, step);
         while (step.Kind == StepKind.Moves)
         {
             motion.Add(step.Next);
-            step = greedy.From(step.Next, beacon);
+            step = search.Steepest(step.Next);
             cache?.TryAdd(motion[^1], step);
         }
 
@@ -92,15 +96,15 @@ internal static class Attraction
     /// cached in a dictionary, so the cost follows the tree and its neighbors, not the size of
     /// the graph; each step is computed at most once.
     /// </summary>
-    private static AttractionTree Search<T>(
-        IGraphView graph, GreedyStep<T> greedy, int beacon, AttractionNode root, Dictionary<int, Step> steps)
+    private static AttractionTree ReverseSearch<T>(
+        IGraphView graph, NeighborSearch<T> search, int beacon, AttractionNode root, Dictionary<int, Step> steps)
         where T : IBinaryInteger<T>
     {
         Step StepOf(int v)
         {
             if (!steps.TryGetValue(v, out var step))
             {
-                step = greedy.From(v, beacon);
+                step = search.Steepest(v);
                 steps[v] = step;
             }
 
@@ -147,7 +151,7 @@ internal static class Attraction
         return new AttractionTree(beacon, root);
     }
 
-    private static AttractionForest Forest<T>(IGraphView graph, GreedyStep<T> greedy, int beacon)
+    private static AttractionForest Forest<T>(IGraphView graph, NeighborSearch<T> search, int beacon)
         where T : IBinaryInteger<T>
     {
         var n = graph.VertexCount;
@@ -155,7 +159,7 @@ internal static class Attraction
         var nodes = new VertexNode[n];
         for (var v = 0; v < n; v++)
         {
-            steps[v] = greedy.From(v, beacon);
+            steps[v] = search.Steepest(v);
             nodes[v] = VertexNodeFor(v, steps[v].Kind);
         }
 
@@ -212,15 +216,14 @@ internal static class Attraction
     {
         var pu = graph.ScaledCoordinates(u);
         var pv = graph.ScaledCoordinates(v);
-        var pb = graph.ScaledCoordinates(beacon);
-        BigInteger n = 0, m = 0;
-        for (var i = 0; i < pu.Length; i++)
-        {
-            BigInteger r = pv[i] - pu[i];
-            n += ((BigInteger)pb[i] - pu[i]) * r;
-            m += r * r;
-        }
+        var uv = new BigInteger[graph.Dimension];
+        var ub = new BigInteger[graph.Dimension];
+        VectorMath.Direction(pu, pv, uv);
+        VectorMath.Direction(pu, graph.ScaledCoordinates(beacon), ub);
 
+        // P3's integers (MODEL.md §5): n = ub·uv and m = |uv|².
+        var n = VectorMath.Dot<BigInteger>(ub, uv);
+        var m = VectorMath.Dot<BigInteger>(uv, uv);
         var point = DeadPoint.Coordinates(pu, pv, n, m, graph.Precision);
         return new DeadEdgeNode(new Edge(u, v).Normalized(), Array.AsReadOnly(point));
     }

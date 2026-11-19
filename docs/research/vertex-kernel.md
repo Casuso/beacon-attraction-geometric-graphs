@@ -78,28 +78,29 @@ leave the theoretical data structures out.
 
 ### 2.2 Definition and theorem
 
-The **dead zone** `D(v)` of a vertex `v` is the set of positions `x ≠ v`, anywhere in the
-plane or in space, such that the first greedy step of `v` fails when a beacon is at `x`.
+The **dead zone** `D(v)` of a vertex `v` is the set of positions `p ≠ v`, anywhere in the
+plane or in space, such that the first steepest step of `v` fails when a beacon is at `p`.
 
-**Theorem 1 [Proved].** Let `v` have at least one edge, and let `x ≠ v`. Write `g = x − v`,
-and `r_w = w − v` for each neighbor `w`. The first step of `v` under a beacon at `x`
-succeeds if and only if some neighbor `w` satisfies both conditions:
+**Theorem 1 [Proved].** Let `v` have at least one edge, and let `p ≠ v`. The first step
+of `v` under a beacon at `p` succeeds if and only if some neighbor `w` satisfies both
+conditions (directions as in MODEL.md: `vw = w − v`):
 
-- **(a)** `w` is strictly steepest: the angle between `r_w` and `g` is strictly smaller
-  than the angle between `r_u` and `g`, for every other neighbor `u`.
-- **(b)** `x` is not short of the perpendicular through `w`: `(x − w)·(w − v) ≥ 0`.
+- **(a)** `w` is strictly steepest: the angle between `vw` and `vp` is strictly smaller
+  than the angle between `vu` and `vp`, for every other neighbor `u`.
+- **(b)** `p` is not short of the perpendicular through `w`: `vw·wp ≥ 0`.
 
 *Proof.* By rules R1–R3, the step is taken along the edge that is strictly steepest among
-those that pass P1 (`r·g > 0`). If none passes P1, or two tie, `v` is a dead vertex. By
-P3, the step along `vw` reaches `w` when `n ≥ m`, that is, `(x − v)·r_w ≥ |r_w|²`, which
-is the same inequality as (b). Conversely, (b) gives `r_w·g ≥ |r_w|² > 0`, so `w` passes
-P1. An edge that fails P1 makes an angle of 90° or more with `g`, so "strictly steepest
-among all edges" and "strictly steepest among those that pass P1" agree. ∎
+those that pass P1 (`vw·vp > 0`). If none passes P1, or two tie, `v` is a dead vertex. By
+P3, the step along `vw` reaches `w` when `n ≥ m`, that is, `vp·vw ≥ |vw|²`, which is the
+same inequality as (b), since `vp − vw = wp`. Conversely, (b) gives `vw·vp ≥ |vw|² > 0`,
+so `w` passes P1. An edge that fails P1 makes an angle of 90° or more with `vp`, so
+"strictly steepest among all edges" and "strictly steepest among those that pass P1"
+agree. ∎
 
 So the positions outside the dead zone form one **piece** per edge of `v`:
 
 ```
-Q(v, w) = { x : conditions (a) and (b) hold for w }
+Q(v, w) = { p : conditions (a) and (b) hold for w }
 ```
 
 Three properties follow **[Proved]**:
@@ -107,12 +108,12 @@ Three properties follow **[Proved]**:
 1. **The pieces of one vertex are disjoint.** Two neighbors cannot both be strictly
    steepest.
 2. **Each piece is convex, in any dimension.** Condition (b) is a half-space. Condition
-   (a), for one other neighbor `u`, is `(r̂_w − r̂_u)·g > 0` with unit vectors `r̂`: a
-   half-space through `v`.
-3. **The dead zone is star-shaped around `v`.** Along a ray from `v` the direction of `g`
+   (a), for one other neighbor `u`, is `(vw/|vw| − vu/|vu|)·vp > 0`: a half-space
+   through `v`.
+3. **The dead zone is star-shaped around `v`.** Along a ray from `v` the direction of `vp`
    does not change, so the steepest edge does not change. Either no edge is strictly
    steepest and the whole ray is dead, or the dead positions are those with
-   `|g|·cos θ < |r_w|`: the first stretch of the ray. In words: *in every direction, a
+   `|vp|·cos θ < |vw|`: the first stretch of the ray. In words: *in every direction, a
    beacon has to be far enough from `v`.*
 
 **[Checked]** On 5,090 random valid graphs (78,640 witness–candidate pairs), three
@@ -133,18 +134,18 @@ Sort the neighbors of `v` by angle. Two consecutive neighbors `w_i` and `w_{i+1}
 This gives three cases:
 
 - **Narrow sector (`γ < 180°`).** The dead part is two right triangles, `v w_i c` and
-  `v w_{i+1} c′`, where `c` and `c′` lie on the bisector at distances `|r_i| / cos(γ/2)`
-  and `|r_{i+1}| / cos(γ/2)` from `v`. The rest of the bisector is also dead: the
+  `v w_{i+1} c′`, where `c` and `c′` lie on the bisector at distances `|vw_i| / cos(γ/2)`
+  and `|vw_{i+1}| / cos(γ/2)` from `v`. The rest of the bisector is also dead: the
   **tie ray**.
 - **Wide sector (`γ ≥ 180°`).** The dead part is unbounded: the sector minus the two
   half-planes beyond `w_i` and `w_{i+1}`. It contains the dead cone of section 4.1.
 - **A single edge.** The dead zone is the open half-plane short of the perpendicular
   through the only neighbor.
 
-**Tie rays rarely matter [Proved].** A beacon at an integer point can tie two edges `r_i`
-and `r_j` only if `|r_i|²·|r_j|²` is a perfect square. A tie means
-`(r_i·g)·|r_j| = (r_j·g)·|r_i|` with both dot products positive integers, so
-`|r_j| / |r_i|` is rational. In every other case the bisector has an irrational slope and
+**Tie rays rarely matter [Proved].** A beacon at an integer point `b` can tie two edges
+`vw_i` and `vw_j` only if `|vw_i|²·|vw_j|²` is a perfect square. A tie means
+`(vw_i·vb)·|vw_j| = (vw_j·vb)·|vw_i|` with both dot products positive integers, so
+`|vw_j| / |vw_i|` is rational. In every other case the bisector has an irrational slope and
 no vertex can lie on it. The same holds for scaled decimal coordinates.
 
 ### 2.4 A worked example
@@ -157,16 +158,16 @@ no vertex can lie on it. The same holds for scaled decimal coordinates.
 `w₂–w₃` (56.3°) are narrow: two triangles each, and a tie ray. The sector `w₃–w₁`
 (213.7°) is wide: its dead part is unbounded and contains the dead cone.*
 
-| Beacon | Steepest edge (`r·g` divided by the length of `r`) | P3: `n` against `m` | Result |
+| Beacon `b` | Steepest edge (`vw·vb` divided by `|vw|`) | P3: `n` against `m` | Result |
 |---|---|---|---|
 | `(3, 2)` | `w₁`: 12/4 = 3, against `w₂`: 6/3 = 2 | `12 < 16` | dead: short of the perpendicular |
 | `(6, 3)` | `w₁`: 24/4 = 6, against `w₂`: 9/3 = 3 | `24 ≥ 16` | safe |
 | `(5, 5)` | `w₁`: 20/4 = 5 and `w₂`: 15/3 = 5 | | dead: a tie |
-| `(−2, −5)` | none: `r·g` is −8, −15 and −4 | | dead: in the dead cone |
-| `(−4, −2)` | `w₃`: `r·g = 8` (the only positive one) | `8 < 13` | dead: short of the perpendicular |
-| `(−5, −1)` | `w₃`: `r·g = 13` | `13 ≥ 13` | safe: exactly on the perpendicular (R9) |
+| `(−2, −5)` | none: `vw·vb` is −8, −15 and −4 | | dead: in the dead cone |
+| `(−4, −2)` | `w₃`: `vw·vb = 8` (the only positive one) | `8 < 13` | dead: short of the perpendicular |
+| `(−5, −1)` | `w₃`: `vw·vb = 13` | `13 ≥ 13` | safe: exactly on the perpendicular (R9) |
 
-The tie ray of `w₁–w₂` is the diagonal `y = x`: `|r₁|²·|r₂|² = 16·9 = 144 = 12²`, so
+The tie ray of `w₁–w₂` is the diagonal `y = x`: `|vw₁|²·|vw₂|² = 16·9 = 144 = 12²`, so
 vertices can lie on it. For `w₂–w₃` the product is `9·13 = 117`, not a square, so no
 vertex can ever tie those two edges.
 
@@ -213,7 +214,7 @@ half-plane cannot attract `v`.
 **The exact statement [Proved].** Define the **dead cone** of `v`:
 
 ```
-C(v) = { x : (w − v)·(x − v) ≤ 0 for every neighbor w of v }
+C(v) = { p : vw·vp ≤ 0 for every neighbor w of v }
 ```
 
 These are the positions at 90° or more from every edge of `v`. For a beacon there no edge
@@ -231,7 +232,7 @@ cone, and a beacon in the difference can attract `v`:
 
 - `v = (0,0)` has one edge, to `w = (10,−1)`. No edge points into the half-plane `y > 0`.
 - The beacon `b = (50,10)` is in that half-plane, and it is joined to `w`.
-- P1: `r·g = 10·50 + (−1)·10 = 490 > 0`. P3: `n = 490 ≥ m = 101`. So `v` reaches `w`,
+- P1: `vw·vb = 10·50 + (−1)·10 = 490 > 0`. P3: `n = 490 ≥ m = 101`. So `v` reaches `w`,
   which is adjacent to `b`. The beacon attracts `v`.
 
 The dead cone of this `v` is the half-plane `10x − y ≤ 0`: the one perpendicular to the

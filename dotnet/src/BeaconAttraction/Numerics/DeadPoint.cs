@@ -7,8 +7,8 @@ internal static class DeadPoint
 {
     /// <summary>
     /// The dead point on the edge from <paramref name="u"/> to <paramref name="v"/> (scaled
-    /// coordinates), from P3's integers <c>n = (b − u)·(v − u)</c> and <c>m = |v − u|²</c>:
-    /// <c>f = (m·u + n·(v − u)) / m</c>, as <see cref="decimal"/> coordinates in original units.
+    /// coordinates), from P3's integers <c>n = ub·uv</c> and <c>m = |uv|²</c>:
+    /// <c>f = (m·u + n·uv) / m</c>, as <see cref="decimal"/> coordinates in original units.
     /// </summary>
     public static decimal[] Coordinates(
         ReadOnlySpan<Int128> u, ReadOnlySpan<Int128> v, BigInteger n, BigInteger m, Precision precision)

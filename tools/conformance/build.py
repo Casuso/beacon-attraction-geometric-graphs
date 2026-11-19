@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from ref import Graph, p1, p2, p3, rat  # noqa: E402
+from ref import Graph, angular_order, p1, p2, p3, rat  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "conformance")
 SPEC = "0.1"
@@ -56,37 +56,37 @@ def ints(v):
 
 # ---------------- predicates ----------------
 p1_cases = []
-for name, desc, g, r in [
-    ("ex1-toward-v1", "Explainer example 1: r = (3,0), g = (4,3). r·g = 12.", (4, 3), (3, 0)),
-    ("ex1-toward-v2", "Explainer example 1: r = (0,2). r·g = 6.", (4, 3), (0, 2)),
-    ("ex1-toward-v3-away", "Explainer example 1: r = (-2,1) moves away. r·g = -5.", (4, 3), (-2, 1)),
-    ("ex1-toward-v4", "Explainer example 1: r = (2,2). r·g = 14.", (4, 3), (2, 2)),
-    ("perpendicular", "r perpendicular to g: r·g = 0, no descent (R3).", (4, 3), (-3, 4)),
-    ("straight-at-beacon", "r points exactly at the beacon.", (4, 3), (8, 6)),
-    ("straight-away", "r points exactly away from the beacon.", (4, 3), (-4, -3)),
-    ("3d-descends", "3D: g = (1,2,2), r = (-1,0,1). r·g = 1.", (1, 2, 2), (-1, 0, 1)),
-    ("3d-perpendicular", "3D: g = (1,2,2), r = (2,-1,0). r·g = 0.", (1, 2, 2), (2, -1, 0)),
+for name, desc, pb, pq in [
+    ("ex1-toward-v1", "Explainer example 1: pq = (3,0), pb = (4,3). pq·pb = 12.", (4, 3), (3, 0)),
+    ("ex1-toward-v2", "Explainer example 1: pq = (0,2). pq·pb = 6.", (4, 3), (0, 2)),
+    ("ex1-toward-v3-away", "Explainer example 1: pq = (-2,1) moves away. pq·pb = -5.", (4, 3), (-2, 1)),
+    ("ex1-toward-v4", "Explainer example 1: pq = (2,2). pq·pb = 14.", (4, 3), (2, 2)),
+    ("perpendicular", "pq perpendicular to pb: pq·pb = 0, no descent (R3).", (4, 3), (-3, 4)),
+    ("straight-at-beacon", "pq points exactly at the beacon.", (4, 3), (8, 6)),
+    ("straight-away", "pq points exactly away from the beacon.", (4, 3), (-4, -3)),
+    ("3d-descends", "3D: pb = (1,2,2), pq = (-1,0,1). pq·pb = 1.", (1, 2, 2), (-1, 0, 1)),
+    ("3d-perpendicular", "3D: pb = (1,2,2), pq = (2,-1,0). pq·pb = 0.", (1, 2, 2), (2, -1, 0)),
 ]:
-    p1_cases.append({"name": name, "description": desc, "g": V(g)[0], "r": V(r)[0], "expected": p1(r, g)})
-write("predicates/p1.json", "P1: does moving along r decrease the distance to the beacon (r·g > 0)?", p1_cases)
+    p1_cases.append({"name": name, "description": desc, "pb": V(pb)[0], "pq": V(pq)[0], "expected": p1(pq, pb)})
+write("predicates/p1.json", "P1: does moving along pq decrease the distance to the beacon (pq·pb > 0)?", p1_cases)
 
 p2_cases = []
-for name, desc, g, r1, r2 in [
+for name, desc, pb, pq, pr in [
     ("ex1-v4-vs-v1", "Explainer example 1: 14²·9 = 1764 > 12²·8 = 1152, so v4 is steeper.", (4, 3), (2, 2), (3, 0)),
     ("ex1-v1-vs-v4", "Same pair in the other order.", (4, 3), (3, 0), (2, 2)),
     ("ex1-v4-vs-v2", "Explainer example 1: v4 against v2.", (4, 3), (2, 2), (0, 2)),
     ("ex1-v1-vs-v2", "Explainer example 1: v1 against v2.", (4, 3), (3, 0), (0, 2)),
-    ("mirror-tie", "Explainer example 2: (3,1) and (3,-1) mirrored across g = (4,0). Exact tie.", (4, 0), (3, 1), (3, -1)),
+    ("mirror-tie", "Explainer example 2: (3,1) and (3,-1) mirrored across pb = (4,0). Exact tie.", (4, 0), (3, 1), (3, -1)),
     ("rotated-tie", "Tie with no axis symmetry (the decimal case 0.3,0.4 / 0.7,0.1 / -0.1,0.7 scaled by 10). Floating point gets this wrong.", (3, 4), (7, 1), (-1, 7)),
     ("same-direction-tie", "Two directions on the same ray tie: (2,0) and (4,0). Why M2 forbids a vertex inside an edge.", (4, 0), (2, 0), (4, 0)),
-    ("near-tie", "Almost a tie: (7,1) against (-1,7) with g = (3,4) nudged to (30,41).", (30, 41), (7, 1), (-1, 7)),
+    ("near-tie", "Almost a tie: (7,1) against (-1,7) with pb = (3,4) nudged to (30,41).", (30, 41), (7, 1), (-1, 7)),
     ("3d-close-angles", "3D: (1,1,0) at 45.0° beats (0,0,3) at 48.2°; scores 9/2 and 4.", (1, 2, 2), (1, 1, 0), (0, 0, 3)),
     ("3d-reverse", "3D: same pair in the other order.", (1, 2, 2), (0, 0, 3), (1, 1, 0)),
-    ("3d-tie", "3D: two directions at equal angles to g = (0,0,1).", (0, 0, 1), (1, 0, 1), (0, 1, 1)),
+    ("3d-tie", "3D: two directions at equal angles to pb = (0,0,1).", (0, 0, 1), (1, 0, 1), (0, 1, 1)),
 ]:
-    p2_cases.append({"name": name, "description": desc, "g": V(g)[0], "r1": V(r1)[0], "r2": V(r2)[0],
-                     "expected": p2(r1, r2, g)})
-write("predicates/p2.json", "P2: is r1 strictly steeper than r2 (smaller angle to g)? Both pass P1.", p2_cases)
+    p2_cases.append({"name": name, "description": desc, "pb": V(pb)[0], "pq": V(pq)[0], "pr": V(pr)[0],
+                     "expected": p2(pq, pr, pb)})
+write("predicates/p2.json", "P2: is pq strictly steeper than pr (smaller angle to pb)? Both pass P1.", p2_cases)
 
 p3_cases = []
 for name, desc, u, v, b in [
@@ -103,6 +103,26 @@ for name, desc, u, v, b in [
     p3_cases.append({"name": name, "description": desc, "u": V(u)[0], "v": V(v)[0], "b": V(b)[0],
                      "expected": {"t": rat(t), "region": region}})
 write("predicates/p3.json", "P3: projection parameter t of b on the edge from u to v, and the region it falls in.", p3_cases)
+
+angular_cases = []
+for name, desc, pq, pr in [
+    ("ex-first-before-ub", "MODEL.md §7 example, ub = (4,3): (3,0) × ub = 9 > 0, so (3,0) comes before ub.", (3, 0), (4, 3)),
+    ("ex-ub-before-second", "MODEL.md §7 example: (2,2) × ub = -2 < 0, so ub comes before (2,2).", (4, 3), (2, 2)),
+    ("ex-wraps", "MODEL.md §7 example, ub = (4,-1): ub is in the lower half, after every neighbor.", (-2, 1), (4, -1)),
+    ("same-direction", "(2,2) and (3,3) point the same way: pq × pr = 0 in the same half.", (2, 2), (3, 3)),
+    ("opposite", "(1,1) and (-1,-1): pq × pr = 0, but different halves, so (1,1) comes first.", (1, 1), (-1, -1)),
+    ("opposite-reversed", "Same pair in the other order.", (-1, -1), (1, 1)),
+    ("positive-x-axis-first", "(1,0) is at 0°, the first direction of all.", (1, 0), (5, -1)),
+    ("negative-x-axis", "(-1,0) is at 180°, the first direction of the lower half: after (-5,1), before (-5,-1).", (-5, 1), (-1, 0)),
+    ("negative-x-axis-lower", "(-1,0) comes before (-5,-1), in the lower half.", (-1, 0), (-5, -1)),
+    ("lower-half", "Both in the lower half: (0,-1) at 270° before (1,-1) at 315°.", (0, -1), (1, -1)),
+    ("lower-half-reversed", "Same pair in the other order.", (1, -1), (0, -1)),
+    ("close-angles", "(999,998) comes just before (1000,999): pq × pr = 1.", (999, 998), (1000, 999)),
+]:
+    angular_cases.append({"name": name, "description": desc, "pq": V(pq)[0], "pr": V(pr)[0],
+                          "expected": angular_order(pq, pr)})
+write("predicates/angular-order.json",
+      "Angular order of two 2D directions, counterclockwise from the positive x axis (MODEL.md §7).", angular_cases)
 
 # ---------------- validation ----------------
 def gspec(decimals, verts, edges):

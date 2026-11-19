@@ -1,93 +1,93 @@
 {
   "spec_version": "0.1",
-  "description": "P2: is r1 strictly steeper than r2 (smaller angle to g)? Both pass P1.",
+  "description": "P2: is pq strictly steeper than pr (smaller angle to pb)? Both pass P1.",
   "cases": [
     {
       "name": "ex1-v4-vs-v1",
       "description": "Explainer example 1: 14²·9 = 1764 > 12²·8 = 1152, so v4 is steeper.",
-      "g": ["4", "3"],
-      "r1": ["2", "2"],
-      "r2": ["3", "0"],
+      "pb": ["4", "3"],
+      "pq": ["2", "2"],
+      "pr": ["3", "0"],
       "expected": 1
     },
     {
       "name": "ex1-v1-vs-v4",
       "description": "Same pair in the other order.",
-      "g": ["4", "3"],
-      "r1": ["3", "0"],
-      "r2": ["2", "2"],
+      "pb": ["4", "3"],
+      "pq": ["3", "0"],
+      "pr": ["2", "2"],
       "expected": -1
     },
     {
       "name": "ex1-v4-vs-v2",
       "description": "Explainer example 1: v4 against v2.",
-      "g": ["4", "3"],
-      "r1": ["2", "2"],
-      "r2": ["0", "2"],
+      "pb": ["4", "3"],
+      "pq": ["2", "2"],
+      "pr": ["0", "2"],
       "expected": 1
     },
     {
       "name": "ex1-v1-vs-v2",
       "description": "Explainer example 1: v1 against v2.",
-      "g": ["4", "3"],
-      "r1": ["3", "0"],
-      "r2": ["0", "2"],
+      "pb": ["4", "3"],
+      "pq": ["3", "0"],
+      "pr": ["0", "2"],
       "expected": 1
     },
     {
       "name": "mirror-tie",
-      "description": "Explainer example 2: (3,1) and (3,-1) mirrored across g = (4,0). Exact tie.",
-      "g": ["4", "0"],
-      "r1": ["3", "1"],
-      "r2": ["3", "-1"],
+      "description": "Explainer example 2: (3,1) and (3,-1) mirrored across pb = (4,0). Exact tie.",
+      "pb": ["4", "0"],
+      "pq": ["3", "1"],
+      "pr": ["3", "-1"],
       "expected": 0
     },
     {
       "name": "rotated-tie",
       "description": "Tie with no axis symmetry (the decimal case 0.3,0.4 / 0.7,0.1 / -0.1,0.7 scaled by 10). Floating point gets this wrong.",
-      "g": ["3", "4"],
-      "r1": ["7", "1"],
-      "r2": ["-1", "7"],
+      "pb": ["3", "4"],
+      "pq": ["7", "1"],
+      "pr": ["-1", "7"],
       "expected": 0
     },
     {
       "name": "same-direction-tie",
       "description": "Two directions on the same ray tie: (2,0) and (4,0). Why M2 forbids a vertex inside an edge.",
-      "g": ["4", "0"],
-      "r1": ["2", "0"],
-      "r2": ["4", "0"],
+      "pb": ["4", "0"],
+      "pq": ["2", "0"],
+      "pr": ["4", "0"],
       "expected": 0
     },
     {
       "name": "near-tie",
-      "description": "Almost a tie: (7,1) against (-1,7) with g = (3,4) nudged to (30,41).",
-      "g": ["30", "41"],
-      "r1": ["7", "1"],
-      "r2": ["-1", "7"],
+      "description": "Almost a tie: (7,1) against (-1,7) with pb = (3,4) nudged to (30,41).",
+      "pb": ["30", "41"],
+      "pq": ["7", "1"],
+      "pr": ["-1", "7"],
       "expected": -1
     },
     {
       "name": "3d-close-angles",
       "description": "3D: (1,1,0) at 45.0° beats (0,0,3) at 48.2°; scores 9/2 and 4.",
-      "g": ["1", "2", "2"],
-      "r1": ["1", "1", "0"],
-      "r2": ["0", "0", "3"],
+      "pb": ["1", "2", "2"],
+      "pq": ["1", "1", "0"],
+      "pr": ["0", "0", "3"],
       "expected": 1
     },
     {
       "name": "3d-reverse",
       "description": "3D: same pair in the other order.",
-      "g": ["1", "2", "2"],
-      "r1": ["0", "0", "3"],
-      "r2": ["1", "1", "0"],
+      "pb": ["1", "2", "2"],
+      "pq": ["0", "0", "3"],
+      "pr": ["1", "1", "0"],
       "expected": -1
     },
     {
       "name": "3d-tie",
-      "description": "3D: two directions at equal angles to g = (0,0,1).",
-      "g": ["0", "0", "1"],
-      "r1": ["1", "0", "1"],
-      "r2": ["0", "1", "1"],
+      "description": "3D: two directions at equal angles to pb = (0,0,1).",
+      "pb": ["0", "0", "1"],
+      "pq": ["1", "0", "1"],
+      "pr": ["0", "1", "1"],
       "expected": 0
     }
   ]

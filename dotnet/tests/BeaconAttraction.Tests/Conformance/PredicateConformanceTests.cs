@@ -15,19 +15,21 @@ public class PredicateConformanceTests
 
     public static TheoryData<string> P3Cases() => CaseNames("predicates/p3.json");
 
+    public static TheoryData<string> AngularOrderCases() => CaseNames("predicates/angular-order.json");
+
     [Theory]
     [MemberData(nameof(P1Cases))]
     public void P1(string name)
     {
         var c = Case("predicates/p1.json", name);
-        var g = Vector(c, "g");
-        var r = Vector(c, "r");
+        var pb = Vector(c, "pb");
+        var pq = Vector(c, "pq");
         var expected = c.GetProperty("expected").GetBoolean();
 
-        Assert.Equal(expected, Predicates.P1<BigInteger>(r, g));
-        if (FitsInt128(g, r))
+        Assert.Equal(expected, Predicates.P1<BigInteger>(pq, pb));
+        if (FitsInt128(pb, pq))
         {
-            Assert.Equal(expected, Predicates.P1<Int128>(ToInt128(r), ToInt128(g)));
+            Assert.Equal(expected, Predicates.P1<Int128>(ToInt128(pq), ToInt128(pb)));
         }
     }
 
@@ -36,17 +38,17 @@ public class PredicateConformanceTests
     public void P2(string name)
     {
         var c = Case("predicates/p2.json", name);
-        var g = Vector(c, "g");
-        var r1 = Vector(c, "r1");
-        var r2 = Vector(c, "r2");
+        var pb = Vector(c, "pb");
+        var pq = Vector(c, "pq");
+        var pr = Vector(c, "pr");
         var expected = c.GetProperty("expected").GetInt32();
 
         // The JSON gives 1, -1 or 0; P2 promises only the sign, like CompareTo.
-        Assert.Equal(expected, Math.Sign(Predicates.P2Cosine<BigInteger>(r1, r2, g)));
-        if (g.Length == 2)
+        Assert.Equal(expected, Math.Sign(Predicates.P2Cosine<BigInteger>(pq, pr, pb)));
+        if (pb.Length == 2)
         {
             // conformance/README.md: 2D cases are checked with both forms.
-            Assert.Equal(expected, Math.Sign(Predicates.P2Tangent<BigInteger>(r1[0], r1[1], r2[0], r2[1], g[0], g[1])));
+            Assert.Equal(expected, Math.Sign(Predicates.P2Tangent<BigInteger>(pq[0], pq[1], pr[0], pr[1], pb[0], pb[1])));
         }
     }
 
@@ -60,10 +62,10 @@ public class PredicateConformanceTests
         var b = Vector(c, "b");
         var expected = c.GetProperty("expected");
 
-        BigInteger[] r = [.. v.Zip(u, (x, y) => x - y)];
-        BigInteger[] s = [.. b.Zip(u, (x, y) => x - y)];
-        var n = Predicates.Dot<BigInteger>(s, r);
-        var m = Predicates.Dot<BigInteger>(r, r);
+        BigInteger[] uv = [.. v.Zip(u, (end, start) => end - start)];
+        BigInteger[] ub = [.. b.Zip(u, (end, start) => end - start)];
+        var n = VectorMath.Dot<BigInteger>(ub, uv);
+        var m = VectorMath.Dot<BigInteger>(uv, uv);
 
         Assert.Equal(expected.GetProperty("t").GetString(), Fraction(n, m));
         Assert.Equal(expected.GetProperty("region").GetString(), Predicates.P3(n, m) switch
@@ -72,6 +74,23 @@ public class PredicateConformanceTests
             P3Region.Interior => "interior",
             _ => "reach_v",
         });
+    }
+
+    [Theory]
+    [MemberData(nameof(AngularOrderCases))]
+    public void AngularOrder(string name)
+    {
+        var c = Case("predicates/angular-order.json", name);
+        var pq = Vector(c, "pq");
+        var pr = Vector(c, "pr");
+        var expected = c.GetProperty("expected").GetInt32();
+
+        // The JSON gives 1, -1 or 0; the order promises only the sign, like CompareTo.
+        Assert.Equal(expected, Math.Sign(Predicates.AngularOrder(pq[0], pq[1], pr[0], pr[1])));
+        if (FitsInt128(pq, pr))
+        {
+            Assert.Equal(expected, Math.Sign(Predicates.AngularOrder((Int128)pq[0], (Int128)pq[1], (Int128)pr[0], (Int128)pr[1])));
+        }
     }
 
     private static TheoryData<string> CaseNames(string file)

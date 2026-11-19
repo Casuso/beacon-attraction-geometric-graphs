@@ -1,0 +1,90 @@
+{
+  "spec_version": "0.1",
+  "description": "Angular order of two 2D directions, counterclockwise from the positive x axis (MODEL.md §7).",
+  "cases": [
+    {
+      "name": "ex-first-before-ub",
+      "description": "MODEL.md §7 example, ub = (4,3): (3,0) × ub = 9 > 0, so (3,0) comes before ub.",
+      "pq": ["3", "0"],
+      "pr": ["4", "3"],
+      "expected": -1
+    },
+    {
+      "name": "ex-ub-before-second",
+      "description": "MODEL.md §7 example: (2,2) × ub = -2 < 0, so ub comes before (2,2).",
+      "pq": ["4", "3"],
+      "pr": ["2", "2"],
+      "expected": -1
+    },
+    {
+      "name": "ex-wraps",
+      "description": "MODEL.md §7 example, ub = (4,-1): ub is in the lower half, after every neighbor.",
+      "pq": ["-2", "1"],
+      "pr": ["4", "-1"],
+      "expected": -1
+    },
+    {
+      "name": "same-direction",
+      "description": "(2,2) and (3,3) point the same way: pq × pr = 0 in the same half.",
+      "pq": ["2", "2"],
+      "pr": ["3", "3"],
+      "expected": 0
+    },
+    {
+      "name": "opposite",
+      "description": "(1,1) and (-1,-1): pq × pr = 0, but different halves, so (1,1) comes first.",
+      "pq": ["1", "1"],
+      "pr": ["-1", "-1"],
+      "expected": -1
+    },
+    {
+      "name": "opposite-reversed",
+      "description": "Same pair in the other order.",
+      "pq": ["-1", "-1"],
+      "pr": ["1", "1"],
+      "expected": 1
+    },
+    {
+      "name": "positive-x-axis-first",
+      "description": "(1,0) is at 0°, the first direction of all.",
+      "pq": ["1", "0"],
+      "pr": ["5", "-1"],
+      "expected": -1
+    },
+    {
+      "name": "negative-x-axis",
+      "description": "(-1,0) is at 180°, the first direction of the lower half: after (-5,1), before (-5,-1).",
+      "pq": ["-5", "1"],
+      "pr": ["-1", "0"],
+      "expected": -1
+    },
+    {
+      "name": "negative-x-axis-lower",
+      "description": "(-1,0) comes before (-5,-1), in the lower half.",
+      "pq": ["-1", "0"],
+      "pr": ["-5", "-1"],
+      "expected": -1
+    },
+    {
+      "name": "lower-half",
+      "description": "Both in the lower half: (0,-1) at 270° before (1,-1) at 315°.",
+      "pq": ["0", "-1"],
+      "pr": ["1", "-1"],
+      "expected": -1
+    },
+    {
+      "name": "lower-half-reversed",
+      "description": "Same pair in the other order.",
+      "pq": ["1", "-1"],
+      "pr": ["0", "-1"],
+      "expected": 1
+    },
+    {
+      "name": "close-angles",
+      "description": "(999,998) comes just before (1000,999): pq × pr = 1.",
+      "pq": ["999", "998"],
+      "pr": ["1000", "999"],
+      "expected": -1
+    }
+  ]
+}

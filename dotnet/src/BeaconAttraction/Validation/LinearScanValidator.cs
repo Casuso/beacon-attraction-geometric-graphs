@@ -91,8 +91,8 @@ internal sealed class LinearScanValidator : IGraphValidator
 
     /// <summary>
     /// Whether <paramref name="w"/> lies strictly inside the segment from <paramref name="u"/>
-    /// to <paramref name="v"/>: collinear (every 2×2 minor of <c>r = v − u</c> and
-    /// <c>s = w − u</c> is zero) and <c>0 &lt; s·r &lt; r·r</c>.
+    /// to <paramref name="v"/> (MODEL.md M2): collinear (every 2×2 minor of <c>uv</c> and
+    /// <c>uw</c> is zero) and <c>0 &lt; uw·uv &lt; uv·uv</c>.
     /// </summary>
     internal static bool Inside(ReadOnlySpan<Int128> w, ReadOnlySpan<Int128> u, ReadOnlySpan<Int128> v, ArithmeticPath path)
     {
@@ -106,35 +106,31 @@ internal sealed class LinearScanValidator : IGraphValidator
             }
         }
 
-        // Differences of stored coordinates always fit: |X| ≤ 2^126 − 1.
         var d = w.Length;
-        Span<Int128> r = d <= 16 ? stackalloc Int128[d] : new Int128[d];
-        Span<Int128> s = d <= 16 ? stackalloc Int128[d] : new Int128[d];
-        for (var i = 0; i < d; i++)
-        {
-            r[i] = v[i] - u[i];
-            s[i] = w[i] - u[i];
-        }
+        Span<Int128> uv = d <= 16 ? stackalloc Int128[d] : new Int128[d];
+        Span<Int128> uw = d <= 16 ? stackalloc Int128[d] : new Int128[d];
+        VectorMath.Direction(u, v, uv);
+        VectorMath.Direction(u, w, uw);
 
-        return path == ArithmeticPath.Int128 ? StrictlyBetween<Int128>(r, s) : StrictlyBetween(Widen(r), Widen(s));
+        return path == ArithmeticPath.Int128 ? StrictlyBetween<Int128>(uv, uw) : StrictlyBetween(Widen(uv), Widen(uw));
     }
 
-    private static bool StrictlyBetween<T>(ReadOnlySpan<T> r, ReadOnlySpan<T> s)
+    private static bool StrictlyBetween<T>(ReadOnlySpan<T> uv, ReadOnlySpan<T> uw)
         where T : IBinaryInteger<T>
     {
-        for (var i = 0; i < r.Length; i++)
+        for (var i = 0; i < uv.Length; i++)
         {
-            for (var j = i + 1; j < r.Length; j++)
+            for (var j = i + 1; j < uv.Length; j++)
             {
-                if (checked(r[i] * s[j]) != checked(r[j] * s[i]))
+                if (checked(uv[i] * uw[j]) != checked(uv[j] * uw[i]))
                 {
                     return false;
                 }
             }
         }
 
-        var sr = Predicates.Dot(s, r);
-        return sr > T.Zero && sr < Predicates.Dot(r, r);
+        var dot = VectorMath.Dot(uw, uv);
+        return dot > T.Zero && dot < VectorMath.Dot(uv, uv);
     }
 
     private static BigInteger[] Widen(ReadOnlySpan<Int128> values)

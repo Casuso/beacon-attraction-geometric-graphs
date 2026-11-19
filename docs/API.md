@@ -13,7 +13,7 @@ Items marked **open** are still being discussed.
   optimized copy of the graph, with the same vertex ids. It implements `IGeometricGraph`
   and has no operations. The name and the `To` prefix follow .NET's frozen collections
   (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
-  need the whole graph (packed arrays, an exact bounding box, later the 2D circular order
+  need the whole graph (packed arrays, an exact bounding box, and in 2D the circular order
   of neighbors). Results computed from a frozen copy never go stale, and it can be
   queried from any number of threads at once.
 - **No second validation.** `ToFrozen()` does not check the graph again: the copy is
@@ -152,7 +152,7 @@ again. The parallel overloads are described under "Parallel execution".
 | `graph.AttractionBeaconTree(b)` | `AttractionTree` | the beacon's tree: a reverse search from `b`. That tree and its neighbors only, at most `O(E)` |
 | `graph.AttractionForest(b)` | `AttractionForest` | one steepest step per vertex, `O(E)` |
 
-They share one internal greedy step, and their results agree: `AttractionForest(b).Trees[0]`
+They share one internal steepest step (see "Neighbor indexes"), and their results agree: `AttractionForest(b).Trees[0]`
 has the same contents as `AttractionBeaconTree(b)`, `AttractionTree(b, v)` equals the forest's tree that
 contains `v` (so `AttractionTree(b, b)` equals `AttractionBeaconTree(b)`), and every path is the
 branch of its vertex's tree. Property tests check all three.
@@ -253,8 +253,8 @@ var attracted = g.AttractionBeaconTree(0).Nodes.OfType<VertexNode>().Select(n =>
 
 ### Internals
 
-- One greedy step per vertex, written once for `Int128` and `BigInteger`; each query picks
-  the arithmetic once (MODEL.md §8.2). P3's `n` is the `r·g` already computed by P1.
+- The steepest step is written once for `Int128` and `BigInteger`; each query picks the
+  arithmetic once (MODEL.md §8.2). P3's `n` is the `uv·ub` already computed by P1.
 - The builders link the nodes directly; results hold nothing else. A forest creates one
   node per vertex, plus one per dead edge. Measured on a 90,000-vertex grid, a forest query
   allocates about 215 bytes per vertex, and walking it allocates only the walk's own stack.
@@ -291,8 +291,84 @@ neighbor, and the test stops at the first vertex that does not. No tree is built
 Internals (namespace `BeaconAttraction.KernelCompute`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
 linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree.
-`GreedyStep.From(u, beacon)` takes the beacon per call, so one instance serves every
-candidate.
+A search is created for one beacon, so `Kernel()` creates one per candidate (a few small
+arrays, next to the candidate's `O(V)` steps).
+
+## Neighbor indexes (internal)
+
+The steepest step (MODEL.md §4, §5) is the only place where attraction reads the geometry.
+It sits behind a neighbor index (MODEL.md §7). Namespace `BeaconAttraction.Indexes`. Every
+index is a pair of classes, split where the threads split:
+
+| Type | Lifetime | Holds |
+|---|---|---|
+| `NeighborIndex` (abstract) | one per graph: built once, immutable, shared by every query and thread | the graph and the index's data, if any |
+| `NeighborSearch<T>` (abstract) | one per beacon and thread; not thread-safe | `ub`, the steepest neighbor so far, scratch vectors of type `T` (`Int128` or `BigInteger`) |
+| `Step` | a value: `Kind` and `Next` | the boundary between the geometry and the results |
+
+```csharp
+var search = graph.NeighborIndex.CreateSearch<Int128>(beacon);   // once per beacon and thread
+Step step = search.Steepest(u);              // AtBeacon, Moves, DeadPoint, Tie or NoDescent
+```
+
+What `NeighborSearch<T>` writes once, and what each search writes:
+
+- `Steepest(u)`, written once: the beacon check, `ub`, the search's walk, then the
+  outcome: no descent, a tie, or P3 on the steepest edge (reach the neighbor or stop at a
+  dead point).
+- `FindSteepest(u)`, written by each search: the walk. It calls `Consider(v)` on every
+  neighbor that can be the steepest. The linear search considers them all; the circular
+  search binary-searches `ub` in angular order and considers the two neighbors around it.
+- `Consider(v)`, written once: P1, then P2 against the steepest so far, with ties. The
+  calls can come in any order, and a neighbor can be considered twice. It returns whether
+  `v` is now the steepest so far, for walks that steer by it (a future 3D walk).
+- Tools for a walk: `Direction(u, v, into)` (writes `uv`), `UB` and `Graph`.
+
+**Each direction is measured once.** `Consider` computes, for `uv`, the two numbers P2
+needs (MODEL.md §5): `uv·ub` (also P1, and P3's `n`) and `|uv × ub|` in 2D or `|uv|²`
+otherwise. P2 then compares numbers (`Predicates.P2Tangent(dotQ, crossQ, dotR, crossR)`,
+`Predicates.P2Cosine(dotQ, squaredLengthQ, dotR, squaredLengthR)`, for the moves `pq` and
+`pr`), and P3 uses the numbers kept for the steepest neighbor. In 2D, `|uv|²` is computed
+only when a neighbor becomes the steepest so far.
+
+Example (MODEL.md §7: `u = (0, 0)`, `b = (4, 3)`, so `ub = (4, 3)` and each `uv` is the
+neighbor's own coordinates), counting multiplications. The linear search, neighbors in
+insertion order:
+
+| Neighbor | What `Consider` computes | Multiplications |
+|---|---|---|
+| `(3, 0)` | `uv·ub = 12`, `\|uv × ub\| = 9`; the first, so the steepest: `\|uv\|² = 9` | 6 |
+| `(0, 2)` | `uv·ub = 6`, `\|uv × ub\| = 8`; P2: `8·12 = 96 > 9·6 = 54`, less steep | 6 |
+| `(−2, 1)` | `uv·ub = −5`: fails P1 | 2 |
+| `(2, 2)` | `uv·ub = 14`, `\|uv × ub\| = 2`; P2: `2·12 = 24 < 9·14 = 126`, steeper: `\|uv\|² = 8` | 8 |
+| P3 | `n = 14 ≥ m = 8`: it reaches `(2, 2)` | 0 |
+
+Total 22. The circular search on the frozen copy (neighbors sorted: `(3, 0)`, `(2, 2)`,
+`(0, 2)`, `(−2, 1)`) probes `(0, 2)`, `(2, 2)` and `(3, 0)` (one cross product each, 6),
+then considers `(2, 2)` and `(3, 0)` (6 each): 18. The linear search grows with the
+degree (about 6 per neighbor), the circular one with its logarithm (2 per probe, plus 12).
+
+Rules:
+
+- One search per thread: a parallel loop creates it in its per-thread initializer.
+- `FindSteepest` must not call `Steepest`, and only `FindSteepest` calls `Consider`.
+  Debug builds assert both.
+- Each search allocates its scratch once, in its constructor, so a step allocates nothing.
+
+| Index | Search | Used by | Cost per step |
+|---|---|---|---|
+| `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy outside 2D | `O(deg u)` |
+| `CircularIndex` | `CircularSearch<T>` | the frozen copy in 2D | `O(log deg u)` |
+| `HullIndex` (later) | `HullSearch<T>` | the frozen copy in 3D | `O(log deg u)` |
+
+`ToFrozen()` picks the index. In 2D it first sorts each vertex's neighbors in angular order
+(`CircularIndex.SortNeighbors`, in the arithmetic of the queries, MODEL.md §8.2); the
+circular index has no other data. A property test compares it, step by step, with the
+mutable graph's linear search.
+
+A new index (for example, a grid) is another pair: a `NeighborIndex` with the shared data
+and `CreateSearch`, and a `NeighborSearch<T>` with `FindSteepest` and any per-thread
+scratch of its own. `Steepest`, `Consider` and the algorithms do not change.
 
 ## Parallel execution
 
@@ -321,7 +397,8 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
-`ToFrozen()` will also sort the neighbors of each vertex (2D) in parallel, internally.
+`ToFrozen()` sorts the neighbors of each vertex (2D) sequentially for now. Each vertex
+writes only its own run, so the sort can run in parallel later.
 
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):
