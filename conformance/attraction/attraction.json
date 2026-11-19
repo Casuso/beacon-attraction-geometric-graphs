@@ -87,7 +87,7 @@
       ]
     },
     {
-      "name": "greedy-edge-ex1",
+      "name": "steepest-edge-ex1",
       "description": "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
       "graph": {
         "decimals": 0,

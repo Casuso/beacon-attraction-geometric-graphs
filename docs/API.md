@@ -147,10 +147,10 @@ again. The parallel overloads are described under "Parallel execution".
 
 | Method | Returns | Work |
 |---|---|---|
-| `graph.AttractionPath(b, v)` | `AttractionPath` | greedy steps from `v` only |
+| `graph.AttractionPath(b, v)` | `AttractionPath` | steepest steps from `v` only |
 | `graph.AttractionTree(b, v)` | `AttractionTree` | the tree `v` belongs to: up `v`'s path to its end, then a reverse search down from that end. That tree and its neighbors only |
 | `graph.AttractionBeaconTree(b)` | `AttractionTree` | the beacon's tree: a reverse search from `b`. That tree and its neighbors only, at most `O(E)` |
-| `graph.AttractionForest(b)` | `AttractionForest` | one greedy step per vertex, `O(E)` |
+| `graph.AttractionForest(b)` | `AttractionForest` | one steepest step per vertex, `O(E)` |
 
 They share one internal greedy step, and their results agree: `AttractionForest(b).Trees[0]`
 has the same contents as `AttractionBeaconTree(b)`, `AttractionTree(b, v)` equals the forest's tree that
@@ -277,7 +277,7 @@ its own: attraction never leaves a component. For a connected graph, `ComponentK
 equals `Kernel()` for every `v`.
 
 All four use the early-exit test of MODEL.md §6, result 3: `b` is in the kernel when every
-other vertex (of the graph, or of its component) has a greedy step that reaches its
+other vertex (of the graph, or of its component) has a steepest step that reaches its
 neighbor, and the test stops at the first vertex that does not. No tree is built.
 
 - `Kernel()` first checks connectivity (`O(V + E)`; a disconnected graph has an empty
@@ -316,8 +316,8 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 
 | Method | Strategy |
 |---|---|
-| `AttractionForest` | Phase 1 in parallel: the greedy step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` greedy steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Greedy steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
+| `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
+| `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` steepest steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Steepest steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
@@ -326,15 +326,15 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):
 
-| Family | All greedy steps in parallel | Split at queue `S` + step trigger |
+| Family | All steepest steps in parallel | Split at queue `S` + step trigger |
 |---|---|---|
 | King's grid, Delaunay, dense random geometric | 6.9–8.0× | 5.9–6.4× |
 | Gabriel | 5.4× | 4.1× |
 | Sparse random geometric, spanning tree (small trees) | 0.01–0.14× (much slower) | 1.0× |
 | Cycle on a circle (large, narrow tree) | 8.0× | 1.6× |
 
-Computing every greedy step in parallel wastes work on small trees, so it is used only by
+Computing every steepest step in parallel wastes work on small trees, so it is used only by
 `AttractionForest`. Starting the search sequentially and splitting into subtrees never
-loses. A further option, for large narrow trees, is to switch to all greedy steps in
+loses. A further option, for large narrow trees, is to switch to all steepest steps in
 parallel once `V / cores` steps are spent (4.3× on the cycle); it is not in v1.
 

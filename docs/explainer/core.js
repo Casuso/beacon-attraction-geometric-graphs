@@ -19,7 +19,7 @@
   }
 
   // Predicate 1 + 2 at vertex u: pick the strictly steepest descending neighbor.
-  function greedyStep(P, adj, u, bi) {
+  function steepestStep(P, adj, u, bi) {
     const g = sub(P[bi], P[u]);
     let best = null, bNum = 0, bDen = 1, tie = false;
     const cands = [];
@@ -45,7 +45,7 @@
     const path = [u]; let cur = u;
     for (;;) {
       if (cur === bi) return { kind: 'beacon', path };
-      const s = greedyStep(P, adj, cur, bi);
+      const s = steepestStep(P, adj, cur, bi);
       if (s.best === null || s.tie) return { kind: 'deadVertex', at: cur, reason: s.tie ? 'tie' : 'no descent', path };
       const v = s.best, t = projT(P[cur], P[v], P[bi]);
       if (t.n >= t.d) { path.push(v); cur = v; continue; }
@@ -77,6 +77,6 @@
     return out;
   }
 
-  const api = { dot, sub, cross, frac, buildAdj, greedyStep, projT, vertexFate, attracted, vertexKernel, collinearTriples };
+  const api = { dot, sub, cross, frac, buildAdj, steepestStep, projT, vertexFate, attracted, vertexKernel, collinearTriples };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else global.BA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

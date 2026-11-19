@@ -43,7 +43,7 @@
       "expected": {"t": "0", "region": "reach_u"}
     },
     {
-      "name": "ex1-greedy-edge",
+      "name": "ex1-steepest-edge",
       "description": "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.",
       "u": ["0", "0"],
       "v": ["2", "2"],

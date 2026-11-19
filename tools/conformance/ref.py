@@ -159,7 +159,7 @@ class Graph:
     def point(self, xs):  # scaled rational point -> original units, as strings
         return [rat(Fr(x) / 10 ** self.k) for x in xs]
 
-    def greedy(self, u, b):
+    def steepest(self, u, b):
         g = sub(self.P[b], self.P[u])
         best, tie = None, False
         for v in self.adj[u]:
@@ -183,7 +183,7 @@ class Graph:
         while True:
             if cur == b:
                 return verts, {"kind": "beacon", "vertex": b}
-            v, tie = self.greedy(cur, b)
+            v, tie = self.steepest(cur, b)
             if v is None or tie:
                 return verts, {"kind": "dead_vertex", "vertex": cur,
                                "reason": "tie" if tie else "no_descent"}
@@ -259,7 +259,7 @@ class Graph:
         for v in range(len(self.P)):
             if v == b:
                 continue
-            w, tie = self.greedy(v, b)
+            w, tie = self.steepest(v, b)
             if w is None or tie or p3(self.P[v], self.P[w], self.P[b])[0] < 1:
                 return False
         return True
@@ -287,7 +287,7 @@ class Graph:
         for v in comp:
             if v == b:
                 continue
-            w, tie = self.greedy(v, b)
+            w, tie = self.steepest(v, b)
             if w is None or tie or p3(self.P[v], self.P[w], self.P[b])[0] < 1:
                 return False
         return True

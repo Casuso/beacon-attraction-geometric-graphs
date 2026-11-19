@@ -70,7 +70,7 @@ leave the theoretical data structures out.
 ### 2.1 Terms
 
 - A **candidate** is a vertex `b` being tested for membership in the kernel.
-- A **witness** against `b` is a vertex `v ≠ b` whose first greedy step fails under `b`:
+- A **witness** against `b` is a vertex `v ≠ b` whose first steepest step fails under `b`:
   `v` is a dead vertex, or it stops at a dead point inside its steepest edge. By result 3
   of MODEL.md §6, `b` is in the vertex kernel exactly when it has no witness.
 - A **pair test** decides whether one vertex `v` is a witness against one candidate `b`.

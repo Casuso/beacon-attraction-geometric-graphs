@@ -145,7 +145,7 @@ beacon-attraction-geometric-graphs/
 - [ ] Pure Python implementation passing the conformance suite.
 
 ### Later options
-- Attracted tree in parallel: switch to all greedy steps for large narrow trees.
+- Attracted tree in parallel: switch to all steepest steps for large narrow trees.
 - Floating-point filter in front of the exact predicates.
 - 3D neighbor index (convex hull, Dobkin–Kirkpatrick).
 - Rust implementation or Rust core for Python.

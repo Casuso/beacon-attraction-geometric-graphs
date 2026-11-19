@@ -95,7 +95,7 @@ for name, desc, u, v, b in [
     ("beyond-u", "Explainer example 3, b3: t = -1/2.", (0, 0), (4, 0), (-2, 1)),
     ("boundary-v", "Explainer example 3, b4: t = 1 exactly; the edge reaches v (R9).", (0, 0), (4, 0), (4, 3)),
     ("boundary-u", "t = 0 exactly: b on the perpendicular through u; P3 gives u.", (0, 0), (4, 0), (0, 5)),
-    ("ex1-greedy-edge", "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.", (0, 0), (2, 2), (4, 3)),
+    ("ex1-steepest-edge", "Explainer example 1: u = (0,0) to v4 = (2,2) with b = (4,3): t = 14/8 = 7/4.", (0, 0), (2, 2), (4, 3)),
     ("beacon-on-line", "b on the line through the edge, beyond v (collinear but valid).", (0, 0), (2, 0), (5, 0)),
     ("3d-band", "3D: u = (0,0,0), v = (2,0,0), b = (1,5,7): t = 1/2.", (0, 0, 0), (2, 0, 0), (1, 5, 7)),
 ]:
@@ -185,7 +185,7 @@ att("rotated-tie-decimals", "The decimal tie: u = (0,0), b = (0.3,0.4), neighbor
     gspec(1, [("0", "0"), ("0.3", "0.4"), ("0.7", "0.1"), ("-0.1", "0.7")], [(0, 2), (0, 3), (2, 1), (3, 1)]), [1])
 att("right-angle-decimals", "The decimal right angle: vertex 0 moves along 0–1 with ∠(0,1,2) = 90° exactly, so it reaches 1 (R9) and is attracted; floating point says otherwise.",
     gspec(1, [("0", "0"), ("0.1", "0.2"), ("0.3", "0.1")], [(0, 1), (1, 2)]), [2])
-att("greedy-edge-ex1", "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
+att("steepest-edge-ex1", "Explainer example 1 as a graph: vertex 0 commits to v4 (vertex 5), which leads to the beacon.",
     gspec(0, [(0, 0), (4, 3), (3, 0), (0, 2), (-2, 1), (2, 2)], [(0, 2), (0, 3), (0, 4), (0, 5), (5, 1)]), [1])
 att("stop-inside-edge", "Explainer example 4 as a graph: vertex 0 leaves along 0–1 and stops at the dead point (1,0).",
     gspec(0, [(0, 0), (4, 0), (-3, -1), (1, 3)], [(0, 1), (0, 2), (1, 3)]), [3])

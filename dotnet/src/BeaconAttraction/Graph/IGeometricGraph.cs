@@ -49,7 +49,7 @@ public interface IGeometricGraph
     /// </summary>
     AttractionTree AttractionBeaconTree(int beacon);
 
-    /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One greedy step per vertex.</summary>
+    /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One steepest step per vertex.</summary>
     AttractionForest AttractionForest(int beacon);
 
     /// <summary>

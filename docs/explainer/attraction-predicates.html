@@ -58,7 +58,7 @@ tr.win td { color: var(--accent); font-weight: 500; }
 .edge { stroke: var(--soft); stroke-width: 2; }
 .edge.faint { stroke: var(--rule); stroke-width: 1.5; }
 .edge.away { stroke: var(--muted); stroke-dasharray: 5 4; }
-.edge.greedy { stroke: var(--accent); stroke-width: 3.5; }
+.edge.steepest { stroke: var(--accent); stroke-width: 3.5; }
 .edge.ok { stroke: var(--ok); stroke-width: 3; }
 .edge.tie { stroke: var(--dead); stroke-width: 2.5; }
 .gvec { stroke: var(--beacon); stroke-width: 1.6; stroke-dasharray: 4 3; }
@@ -172,7 +172,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
 
   <section>
     <div class="eyebrow">Example 1 · P1 and P2</div>
-    <h2>Choosing the greedy edge at a vertex</h2>
+    <h2>Choosing the steepest edge at a vertex</h2>
     <div class="ex">
       <div class="fig"><svg id="ex1" role="img" aria-label="Vertex u at the origin with four neighbors and beacon b at (4,3)"></svg></div>
       <div class="calc">
@@ -180,7 +180,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
         <div class="tbl"><table id="t1"></table></div>
         <p><span class="m">v₃</span> fails P1 (<span class="m">r·g = −5</span>), so moving there increases the distance. Among the rest, P2 compares by cross-multiplication:</p>
         <div class="tbl"><table id="t1b"></table></div>
-        <p class="verdict">The greedy edge is <span class="m">uv₄</span>. Then P3 for that edge gives <span class="m">t = (4,3)·(2,2) / 8 = 14/8 = 7/4 ≥ 1</span>, so the object travels the full edge and arrives at <span class="m">v₄</span>.</p>
+        <p class="verdict">The steepest edge is <span class="m">uv₄</span>. Then P3 for that edge gives <span class="m">t = (4,3)·(2,2) / 8 = 14/8 = 7/4 ≥ 1</span>, so the object travels the full edge and arrives at <span class="m">v₄</span>.</p>
         <p style="color:var(--soft);font-size:.88rem">For reference only, since the code never computes angles: <span class="m">∠(r, g)</span> is 8.1° for v₄, 36.9° for v₁ and 53.1° for v₂. P2 gives the same order without any trigonometry.</p>
       </div>
     </div>
@@ -195,7 +195,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
         <p><span class="m">u = (0,0)</span>, <span class="m">b = (4,0)</span>, neighbors <span class="m">v = (3,1)</span> and <span class="m">w = (3,−1)</span>. No three vertices are collinear, so this is in general position.</p>
         <div class="tbl"><table id="t2"></table></div>
         <p>P2: <span class="m">(12)²·10 = 1440</span> and <span class="m">(12)²·10 = 1440</span>. Both sides are equal.</p>
-        <p class="verdict dead">Both moves descend, but neither is strictly steepest, so there is no greedy direction and <span class="m">u</span> is a dead vertex. With floating-point angles, both would be about 18.43° and rounding could pick either one. With integers, the tie is exact.</p>
+        <p class="verdict dead">Both moves descend, but neither is strictly steepest, so there is no steepest direction and <span class="m">u</span> is a dead vertex. With floating-point angles, both would be about 18.43° and rounding could pick either one. With integers, the tie is exact.</p>
       </div>
     </div>
   </section>
@@ -221,7 +221,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
       <div class="calc">
         <p><span class="m">u = (0,0)</span>, <span class="m">b = (1,3)</span>, neighbors <span class="m">v = (4,0)</span> and <span class="m">w = (−3,−1)</span>. Here <span class="m">b</span> is drawn as a point for clarity; in a full graph it would be a vertex.</p>
         <div class="tbl"><table id="t4"></table></div>
-        <p>Only <span class="m">v</span> passes P1, so <span class="m">uv</span> is the greedy edge (rule R1: the object commits to it). P3 gives <span class="m">t = (1,3)·(4,0) / 16 = 4/16 = 1/4</span>, which is between 0 and 1.</p>
+        <p>Only <span class="m">v</span> passes P1, so <span class="m">uv</span> is the steepest edge (rule R1: the object commits to it). P3 gives <span class="m">t = (1,3)·(4,0) / 16 = 4/16 = 1/4</span>, which is between 0 and 1.</p>
         <p class="verdict dead">The object stops at the dead point <span class="m">f = u + ¼(v − u) = (1, 0)</span>. Its squared distance to <span class="m">b</span> drops from 10 to 9, and nothing on the edge is closer. Coordinates stay rational, so the dead point is exact.</p>
       </div>
     </div>
@@ -265,7 +265,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
       <div class="calc">
         <p><span class="m">u = (0,0,0)</span>, <span class="m">b = (1,2,2)</span>, so <span class="m">g = (1,2,2)</span>. With four neighbors, the linear scan with P1 and P2 works exactly as in 2D.</p>
         <div class="tbl"><table id="t5"></table></div>
-        <p class="verdict">Greedy edge: toward <span class="m">(1,1,0)</span>, with score 9/2 against 4. The angles (45.0° and 48.2°) are close, and exact integers still separate them without rounding.</p>
+        <p class="verdict">Steepest edge: toward <span class="m">(1,1,0)</span>, with score 9/2 against 4. The angles (45.0° and 48.2°) are close, and exact integers still separate them without rounding.</p>
       </div>
       <div class="calc">
         <h3>What carries over, and what doesn't</h3>
@@ -282,7 +282,7 @@ ul { margin: 0; padding-left: 20px; max-width: 68ch; } li + li { margin-top: 6px
 <script>
 (() => {
 const NS = 'http://www.w3.org/2000/svg';
-const {dot, sub, frac, buildAdj, greedyStep, projT, attracted, vertexKernel, collinearTriples} = BA;
+const {dot, sub, frac, buildAdj, steepestStep, projT, attracted, vertexKernel, collinearTriples} = BA;
 
 function Plot(svg, [x0, x1, y0, y1], s = 40, pad = 28) {
   const W = (x1 - x0) * s + 2 * pad, H = (y1 - y0) * s + 2 * pad;
@@ -383,7 +383,7 @@ const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
 {
   const u = [0, 0], b = [4, 3], N = [['v₁', [3, 0]], ['v₂', [0, 2]], ['v₃', [-2, 1]], ['v₄', [2, 2]]];
   const P = Plot(document.getElementById('ex1'), [-3, 5, -1, 4], 44); P.grid();
-  N.forEach(([n, q]) => P.seg(u, q, n === 'v₄' ? 'edge greedy' : n === 'v₃' ? 'edge away' : 'edge'));
+  N.forEach(([n, q]) => P.seg(u, q, n === 'v₄' ? 'edge steepest' : n === 'v₃' ? 'edge away' : 'edge'));
   P.arrow(u, b, 'bea', undefined, 9);
   N.forEach(([n, q]) => { P.pt(q); P.text(q, `${n} ${fmtV(q)}`, n === 'v₃' ? -22 : 8, n === 'v₁' ? 18 : -9, 'lbl s'); });
   P.pt(u); P.text(u, 'u', -16, 16); P.beacon(b); P.text(b, 'b (4, 3)', -30, -16, 'lbl bea-l');
@@ -411,7 +411,7 @@ const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>`;
   const P = Plot(document.getElementById('ex3'), [-3, 7, -1, 4], 40);
   P.rect(-3, 0, 'zone-u'); P.rect(0, 4, 'zone-band'); P.rect(4, 7, 'zone-v'); P.grid();
   P.text([-3, -1], 'Hᵘ: t ≤ 0', 6, -8, 'lbl s'); P.text([0, -1], 'band: 0 < t < 1', 6, -8, 'lbl s'); P.text([4, -1], 'Hᵛ: t ≥ 1', 6, -8, 'lbl s');
-  P.seg(u, v, 'edge greedy');
+  P.seg(u, v, 'edge steepest');
   let h = head(['beacon', '(b−u)·(v−u)', 't', 'an object on the edge']);
   B.forEach(([n, b]) => {
     const t = projT(u, v, b), f = [Math.min(Math.max(t.val, -0.75), 1.75) * 4, 0];
@@ -488,7 +488,7 @@ function renderPlay() {
   // first move of each vertex
   PTS.forEach((p, u) => {
     if (u === BEACON) return;
-    const s = greedyStep(PTS, adj, u, BEACON);
+    const s = steepestStep(PTS, adj, u, BEACON);
     if (s.best === null || s.tie) return;
     const t = projT(p, PTS[s.best], PTS[BEACON]);
     const end = t.n >= t.d ? PTS[s.best] : [p[0] + t.val * (PTS[s.best][0] - p[0]), p[1] + t.val * (PTS[s.best][1] - p[1])];

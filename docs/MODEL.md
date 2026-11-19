@@ -113,8 +113,8 @@ interior point of edge `uv`: exactly two directions, toward `u` and toward `v`.
 
 | Rule | Statement |
 |---|---|
-| **R1** Greedy first, monotone second | At a vertex, the object commits to the steepest available direction, even if that edge leads to a dead point inside it while a less steep edge would have reached `b`. |
-| **R2** Tie means stuck | If two or more available directions are equally steepest, there is no greedy direction and the object does not move. |
+| **R1** Steepest first, monotone second | At a vertex, the object commits to the steepest available direction, even if that edge leads to a dead point inside it while a less steep edge would have reached `b`. |
+| **R2** Tie means stuck | If two or more available directions are equally steepest, there is no steepest direction and the object does not move. |
 | **R3** Zero rate means stuck | If the steepest available direction has `θ ≥ 90°`, the object does not move. |
 | **R4** Edge interiors | An interior point moves toward the endpoint with `θ < 90°`. It stays put only at the foot of the perpendicular from `b`. |
 | **R5** Re-evaluation | On arriving at a vertex, the object applies the rules again from scratch. |
@@ -151,7 +151,7 @@ when `θ < 90°`.
 P2 is defined only for candidates that pass P1 (`r₁·g > 0` and `r₂·g > 0`). Without that
 filter, squaring loses the sign and a direction pointing straight away from `b` would win.
 P2 is a strict weak order (transitive, with transitive ties), so a single linear scan that
-keeps the current best and a tie flag finds the greedy direction.
+keeps the current best and a tie flag finds the steepest direction.
 
 **Meaning:** `∠(r₁, g) < ∠(r₂, g)`. Two exact forms implement it:
 
@@ -177,7 +177,7 @@ t = ((b − u)·(v − u)) / |v − u|²        foot of the perpendicular: f = u
 | `0 < t < 1` | stop at the dead point `f` |
 | `t ≥ 1` | reach `v` |
 
-An object leaving vertex `u` along its greedy edge `uv` has `t > 0` (by P1). It reaches
+An object leaving vertex `u` along its steepest edge `uv` has `t > 0` (by P1). It reaches
 `v` if `t ≥ 1`, and otherwise stops at `f`.
 
 **Exact form.** `t` explains the geometry, but it is never computed as a fraction. With the
@@ -201,7 +201,7 @@ location of its minimum.
 
 ## 6. Ends, paths, attraction trees, kernel
 
-**End.** An object that starts at a vertex under beacon `b` follows greedy steps until it
+**End.** An object that starts at a vertex under beacon `b` follows steepest steps until it
 stops. Where it stops is its **end**, one of:
 
 | End | Meaning |
@@ -270,21 +270,21 @@ empty vertex kernel, and each triangle can be its own component kernel.
 
 Thesis results that implementations rely on, and that property tests check:
 
-1. `F_b` is a forest, with at most one outgoing greedy edge per vertex.
+1. `F_b` is a forest, with at most one outgoing steepest edge per vertex.
 2. `A_V(b) = V(T_b)`.
 
 The tree of `b` in the attraction forest is `T_b` with its edges reversed.
 
 A consequence used to compute the kernel (not stated in the thesis):
 
-3. `b` is in the vertex kernel ⇔ every vertex `v ≠ b` has a greedy step that reaches its neighbor (it is
+3. `b` is in the vertex kernel ⇔ every vertex `v ≠ b` has a steepest step that reaches its neighbor (it is
    neither a dead vertex nor stops at a dead point).
 
    *Proof.* In `F_b` every vertex has at most one outgoing edge, and each tree has exactly
    one vertex without one (its root), so the number of trees equals the number of vertices
    without an outgoing edge. `b` has none. If it is the only one, `F_b` is a single tree,
    which is `T_b`, so `A_V(b) = V` by result 2. Conversely, if `A_V(b) = V`, every `v ≠ b`
-   moves along its path toward `b`, so its first greedy step reaches a neighbor.
+   moves along its path toward `b`, so its first steepest step reaches a neighbor.
 
    Testing `b` can therefore stop at the first vertex that fails, without building any
    tree. Example (MODEL.md §6 forest example, `b = 0`): vertex 1 steps to 0, vertex 2 to 1,

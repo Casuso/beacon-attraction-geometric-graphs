@@ -21,7 +21,7 @@ Possible variants for later:
       "which vertices lie on this segment?": preferably an R-tree (any graph shape, any
       dimension, supports moves and edge removal); a uniform grid is the simpler
       alternative. A k-d tree is a poor fit (segments, updates). Spatial indexes do not
-      help the greedy step, which is a query on neighbor directions, not positions.
+      help the steepest step, which is a query on neighbor directions, not positions.
 
 ## API (deferred)
 - [ ] `int? FindVertex(params coordinates)`: which vertex is at this position, if any.
@@ -35,7 +35,7 @@ Possible variants for later:
 
 ## Future (not v1)
 - [ ] 3D neighbor index: extreme-point queries on the convex hull of the unit
-      neighbor directions (Dobkin–Kirkpatrick), `O(log d)` per greedy step.
+      neighbor directions (Dobkin–Kirkpatrick), `O(log d)` per steepest step.
       Needs an exactness strategy (floating-point filter + exact P1/P2 verify).
 - [ ] Prove/verify that the vertex-kernel bound `O(V²(1 + log(E/V)))` carries
       over to 3D with that index.
