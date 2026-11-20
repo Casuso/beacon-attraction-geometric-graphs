@@ -4,14 +4,13 @@ using BeaconAttraction.Numerics;
 namespace BeaconAttraction.Validation;
 
 /// <summary>
-/// v1 validator: scans every vertex or every edge. A bounding-box test (integer comparisons
-/// only) skips most candidates before the exact collinearity test.
+/// v1 validator: scans every vertex or every edge of its graph. A bounding-box test (integer
+/// comparisons only) skips most candidates before the exact collinearity test. It holds no data
+/// of its own beyond the graph.
 /// </summary>
-internal sealed class LinearScanValidator : IGraphValidator
+internal sealed class LinearScanValidator(GeometricGraph graph) : IGraphValidator
 {
-    public static readonly LinearScanValidator Instance = new();
-
-    public IReadOnlyList<Violation> CheckAddVertex(GeometricGraph graph, ReadOnlySpan<Int128> position, int newVertex)
+    public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
     {
         var violations = new List<Violation>();
         var path = graph.ValidationArithmetic(position);
@@ -34,7 +33,7 @@ internal sealed class LinearScanValidator : IGraphValidator
         return violations;
     }
 
-    public IReadOnlyList<Violation> CheckAddEdge(GeometricGraph graph, int u, int v)
+    public IReadOnlyList<Violation> CheckAddEdge(int u, int v)
     {
         var violations = new List<Violation>();
         var path = graph.ValidationArithmetic([]);
@@ -51,7 +50,7 @@ internal sealed class LinearScanValidator : IGraphValidator
         return violations;
     }
 
-    public IReadOnlyList<Violation> CheckMoveVertex(GeometricGraph graph, int vertex, ReadOnlySpan<Int128> position)
+    public IReadOnlyList<Violation> CheckMoveVertex(int vertex, ReadOnlySpan<Int128> position)
     {
         var violations = new List<Violation>();
         var path = graph.ValidationArithmetic(position);

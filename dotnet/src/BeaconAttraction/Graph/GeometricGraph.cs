@@ -20,7 +20,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
 {
     private readonly Precision _precision;
     private readonly bool _validate;
-    private readonly LinearScanValidator _validator = LinearScanValidator.Instance;
+    private readonly LinearScanValidator _validator;
     private readonly List<Int128> _coords = [];
     private readonly List<List<int>> _neighbors = [];
     private readonly LinearIndex _neighborIndex;
@@ -44,6 +44,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         _validate = validate;
         _min = new Int128[dimension];
         _max = new Int128[dimension];
+        _validator = new LinearScanValidator(this);
         _neighborIndex = new LinearIndex(this);
     }
 
@@ -85,7 +86,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         var position = Scale(coordinates, id);
         if (_validate)
         {
-            var violations = _validator.CheckAddVertex(this, position, id);
+            var violations = _validator.CheckAddVertex(position, id);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);
@@ -107,7 +108,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         var position = Scale(to, vertex);
         if (_validate)
         {
-            var violations = _validator.CheckMoveVertex(this, vertex, position);
+            var violations = _validator.CheckMoveVertex(vertex, position);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);
@@ -144,7 +145,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
 
         if (_validate)
         {
-            var violations = _validator.CheckAddEdge(this, u, v);
+            var violations = _validator.CheckAddEdge(u, v);
             if (violations.Count > 0)
             {
                 throw new GraphValidationException(violations);
