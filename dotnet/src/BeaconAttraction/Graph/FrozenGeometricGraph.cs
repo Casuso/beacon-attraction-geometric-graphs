@@ -15,7 +15,8 @@ namespace BeaconAttraction;
 /// Storage: coordinates in one flat array of scaled integers (<c>value · 10^k</c>). Neighbors
 /// in compressed sparse row form: every vertex's neighbors back to back in one array, and
 /// the offset where each vertex's run starts in another. In 2D each run is in angular order,
-/// for the circular index (MODEL.md §7); other dimensions use the linear scan.
+/// for the circular index; in 3D it is arranged as a cone k-d tree (MODEL.md §7). Other
+/// dimensions use the linear scan.
 /// </remarks>
 public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 {
@@ -31,7 +32,9 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
     private readonly NeighborIndex _neighborIndex;
 
-    internal FrozenGeometricGraph(IGraphView source)
+    /// <param name="source">The graph to copy.</param>
+    /// <param name="leafSize">The cone k-d tree's leaf size (3D); tests make it small to get deep trees.</param>
+    internal FrozenGeometricGraph(IGraphView source, int leafSize = KDTreeIndex.DefaultLeafSize)
     {
         Dimension = source.Dimension;
         _precision = source.Precision;
@@ -53,19 +56,14 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
         _arithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width()), Dimension, reference: false);
 
-        if (Dimension != 2)
+        // The 2D and 3D indexes search the neighbor array itself: Build reorders each
+        // vertex's run once.
+        _neighborIndex = Dimension switch
         {
-            _neighborIndex = new LinearIndex(this);
-            return;
-        }
-
-        // The circular index searches the neighbor array itself, so each run is sorted once.
-        for (var v = 0; v < n; v++)
-        {
-            CircularIndex.SortNeighbors(this, v, _neighbors.AsSpan(_start[v], Degree(v)));
-        }
-
-        _neighborIndex = new CircularIndex(this);
+            2 => CircularIndex.Build(this, _neighbors, _start),
+            3 => KDTreeIndex.Build(this, _neighbors, _start, leafSize),
+            _ => new LinearIndex(this),
+        };
     }
 
     /// <inheritdoc/>

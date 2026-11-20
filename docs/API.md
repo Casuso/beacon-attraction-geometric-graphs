@@ -321,8 +321,10 @@ What `NeighborSearch<T>` writes once, and what each search writes:
   search binary-searches `ub` in angular order and considers the two neighbors around it.
 - `Consider(v)`, written once: P1, then P2 against the steepest so far, with ties. The
   calls can come in any order, and a neighbor can be considered twice. It returns whether
-  `v` is now the steepest so far, for walks that steer by it (a future 3D walk).
-- Tools for a walk: `Direction(u, v, into)` (writes `uv`), `UB` and `Graph`.
+  `v` is now the steepest so far, for walks that steer by it.
+- Tools for a walk: `Direction(u, v, into)` (writes `uv`), `UB` and `Graph`, and, read-only,
+  the steepest neighbor's numbers: `HasSteepest`, `SteepestDot` (`uv·ub`) and
+  `SteepestSquaredLength` (`|uv|²`). The k-d search's half-space test needs them.
 
 **Each direction is measured once.** `Consider` computes, for `uv`, the two numbers P2
 needs (MODEL.md §5): `uv·ub` (also P1, and P3's `n`) and `|uv × ub|` in 2D or `|uv|²`
@@ -357,14 +359,33 @@ Rules:
 
 | Index | Search | Used by | Cost per step |
 |---|---|---|---|
-| `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy outside 2D | `O(deg u)` |
+| `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy above 3D | `O(deg u)` |
 | `CircularIndex` | `CircularSearch<T>` | the frozen copy in 2D | `O(log deg u)` |
-| `HullIndex` (later) | `HullSearch<T>` | the frozen copy in 3D | `O(log deg u)` |
+| `KDTreeIndex` | `KDTreeSearch<T>` | the frozen copy in 3D | about `O(log deg u)`, `O(deg u)` at worst |
 
-`ToFrozen()` picks the index. In 2D it first sorts each vertex's neighbors in angular order
-(`CircularIndex.SortNeighbors`, in the arithmetic of the queries, MODEL.md §8.2); the
-circular index has no other data. A property test compares it, step by step, with the
-mutable graph's linear search.
+`ToFrozen()` picks the index. The 2D and 3D indexes search the frozen copy's own neighbor
+array, so their `Build(graph, neighbors, start)` reorders each vertex's run once, in the
+arithmetic of the queries (MODEL.md §8.2):
+
+- `CircularIndex.Build` sorts each run in angular order. The circular index has no other
+  data.
+- `KDTreeIndex.Build` arranges each run as the vertex's cone k-d tree (MODEL.md §7): grouped
+  by face, then each face sorted part by part, so every part of the tree is a range of the
+  run, with its cut's neighbor in the middle. The tree needs no nodes. The index holds only
+  where each face starts: `2d + 1` integers per vertex. Its leaf size is 8: a vertex with at
+  most 8 neighbors is simply scanned. The constant is a guess, to be tuned by benchmarks.
+- `KDTreeSearch<T>.FindSteepest` searches `ub`'s face first, then each other face unless
+  the half-space test rules out one of the face's bounding half-spaces. Within a face, at
+  each cut it considers the cut's neighbor, goes first to the side that holds `ub`, and
+  searches the other side unless the half-space test rules it out. The recursion is as deep
+  as the tree, about `log₂(deg u)`.
+
+Property tests compare both, step by step, with the mutable graph's linear search; the 3D
+ones use leaves of 1 to 8 neighbors so the trees are deep.
+
+The k-d tree is defined in any dimension from 3, and `KDTreeIndex` accepts any such graph.
+Above 3D, `ToFrozen()` keeps the linear scan until benchmarks show the tree pays off: a k-d
+tree helps only when a vertex has many more neighbors than about `2^d`.
 
 A new index (for example, a grid) is another pair: a `NeighborIndex` with the shared data
 and `CreateSearch`, and a `NeighborSearch<T>` with `FindSteepest` and any per-thread
@@ -397,8 +418,10 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
-`ToFrozen()` sorts the neighbors of each vertex (2D) sequentially for now. Each vertex
-writes only its own run, so the sort can run in parallel later.
+`ToFrozen()` builds the 2D and 3D indexes sequentially for now. Each vertex writes only its
+own run (and, in 3D, its own face starts), and `Build` keeps no shared state, so its loop
+over the vertices can run in parallel later. A step stays sequential: one search per
+thread.
 
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):

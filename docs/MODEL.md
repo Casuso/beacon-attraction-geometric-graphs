@@ -330,7 +330,7 @@ A consequence used to compute the kernel (not stated in the thesis):
 
 | Works in any dimension | Planar only |
 |---|---|
-| The model, P1, P3, P2 (cosine form) | P2 tangent form, angular order |
+| The model, P1, P3, P2 (cosine form), the cone k-d tree (used in 3D) | P2 tangent form, angular order |
 | Paths, attraction forest, `F_b`, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
 
 A **neighbor index** answers the one question a steepest step asks of the geometry: at
@@ -347,7 +347,12 @@ they differ only in cost.
   each and P2 between them. Every other neighbor is strictly less steep than one of the
   two, so the only possible tie is between them. Two neighbors cannot share a direction in
   a valid graph (one would lie on the other's edge, M2).
-- **Convex hull of the directions**, 3D: a future option (`TODO.md`).
+- **Cone k-d tree**, 3D (below): each vertex's neighbors are grouped by the face of a
+  cube around `u` and arranged as a k-d tree within each face. A step goes down toward
+  `ub`, then back up, skipping every part proven strictly less steep than the steepest
+  neighbor so far. Usually `O(log deg u)`, and `O(deg u)` at worst. It is defined in any
+  dimension from 3; above 3D the linear scan is used until benchmarks show the tree pays
+  off.
 
 **Angular order.** Directions in the plane are ordered by their angle, counterclockwise
 from the positive x axis, in `[0°, 360°)`. Two exact integer tests decide whether `pq`
@@ -369,6 +374,70 @@ neighbors `(3, 0)`, `(2, 2)`, `(0, 2)`, `(−2, 1)` in angular order, all in the
 - `b = (4, −1)`: `ub` is in the lower half, after every neighbor. The two around it are
   the last, `(−2, 1)`, and, wrapping around, the first, `(3, 0)`. Only `(3, 0)` passes P1
   (`12 > 0`, while `(−2, 1)·(4, −1) = −9`), so it is the steepest neighbor.
+
+**Cone k-d tree.** On the unit sphere around `u`, the steepest neighbor is the one whose
+direction is closest to `ub` (P2 compares those angles). The tree cuts the space around `u`
+into cones with planes through `u`, so every side test is the sign of an integer dot
+product, which scaling a direction does not change.
+
+*Faces.* The cube centered at `u` has `2d` faces. A direction `up` points through the face
+of its largest component in absolute value, `upᵢ` (the lowest such axis `i` on ties), with
+that component's sign `s`: face `(i, s)`. Every direction of face `(i, s)` has
+`|upⱼ| ≤ s·upᵢ` for every axis `j`. Examples: `(4, 3, 2)` is on face `(x, +)`, `(1, −5, 2)`
+on `(y, −)`, and `(−2, 1, 2)` ties between x and z, so it is on `(x, −)`.
+
+*Face coordinates.* On face `(i, s)`, the face coordinate of `up` on an axis `j ≠ i` is
+`upⱼ / (s·upᵢ)`, a number in `[−1, 1]`. Two directions of the same face are compared by
+cross-multiplying, since both denominators are positive (degree 2):
+`uvⱼ / (s·uvᵢ) < uwⱼ / (s·uwᵢ)` exactly when `uvⱼ·|uwᵢ| < uwⱼ·|uvᵢ|`.
+
+*The tree.* Each vertex's neighbors are grouped by face. Within a face, they are sorted by
+their face coordinate on the first axis `j ≠ i`, and the middle neighbor `w` (position
+`⌊n/2⌋`, counting from 0) becomes the part's cut: the neighbors before it form the lower
+part and those after it the upper part. Each of the two is arranged the same way on the
+next axis (the axes `j ≠ i` in increasing order, cycling), while `w` stays in place, until
+a part holds at most `K` neighbors: a **leaf**. `K` is a constant of the implementation; a
+vertex with at most `K` neighbors is simply scanned. The **cut** through `w` is the plane
+through `u` of the directions with `w`'s face coordinate: `h·up = 0`, with
+`h = |uwᵢ|·eⱼ − s·uwⱼ·eᵢ` (`eⱼ` is the unit vector of axis `j`). The lower part lies in
+`h·up ≤ 0` and the upper part in `h·up ≥ 0`. Neighbors with `w`'s face coordinate may be on
+either side: both sides are closed.
+
+*The half-space test.* Let `v` be the steepest neighbor so far (`uv·ub > 0`). Every
+direction `up` of the half-space `h·up ≥ 0`, bounded by a plane through `u`, is strictly
+less steep than `uv` when
+
+    h·ub < 0   and   (h·ub)² · |uv|² > |h|² · (|uv|²·|ub|² − (uv·ub)²)
+
+The angle `φ` from `ub` to the half-space has `sin φ = |h·ub| / (|h|·|ub|)`, and the angle
+`θ` from `ub` to `uv` has `sin² θ = (|uv|²·|ub|² − (uv·ub)²) / (|uv|²·|ub|²)`. Both are at
+most 90° (`θ` is below 90° by P1), so `φ > θ` exactly when `sin φ > sin θ`, which the test
+squares and multiplies out. The test is strict: a half-space that may hold a direction
+exactly as steep as `uv` is still searched, so ties are never lost.
+
+*The search.* A step searches the face of `ub` first, then every other face in order,
+unless the half-space test rules out one of the face's bounding half-spaces: `s·upᵢ ≥ 0`
+and, for each `j ≠ i`, `s·upᵢ − upⱼ ≥ 0` and `s·upᵢ + upⱼ ≥ 0`. Within a face, at each
+part that is not a leaf it considers the cut's neighbor `w`, goes first to the side that
+holds `ub` (the upper side when `h·ub ≥ 0`), and on the way back searches the other side
+unless the half-space test rules that side out. At a leaf it considers every neighbor. Before any neighbor descends, nothing is ruled
+out. The answer is the linear scan's: every skipped neighbor lies in a half-space proven
+strictly less steep than a neighbor that was considered, so it is neither the steepest nor
+tied with it.
+
+Example (`u = (0, 0, 0)` and `b = (4, 3, 2)`, so `ub = (4, 3, 2)`, on face `(x, +)`).
+Suppose the leaf of `ub` gives the steepest neighbor so far `v = (1, 1, 1)`: `|uv|² = 3`,
+`uv·ub = 9` and `|uv|²·|ub|² − (uv·ub)² = 3·29 − 81 = 6`.
+
+| Half-space | `h` | `h·ub` | Test | Result |
+|---|---|---|---|---|
+| `y ≤ 0` (a cut at `y = 0`) | `(0, −1, 0)` | `−3` | `9·3 = 27 > 1·6 = 6` | ruled out: 33.9° from `ub`, beyond `θ = 15.2°` |
+| `−x ≥ 0`, bounding face `(x, −)` | `(−1, 0, 0)` | `−4` | `16·3 = 48 > 1·6 = 6` | ruled out |
+| `y − x ≥ 0`, bounding face `(y, +)` | `(−1, 1, 0)` | `−1` | `1·3 = 3 < 2·6 = 12` | searched: 7.5° from `ub` |
+| `z − x ≥ 0`, bounding face `(z, +)` | `(−1, 0, 1)` | `−2` | `4·3 = 12 = 2·6 = 12` | searched: `(1, 1, 1)` lies on this plane, so the face may hold a neighbor exactly as steep |
+
+Faces `(y, +)` and `(z, +)` are searched because none of their other bounding half-spaces
+is ruled out either.
 
 ## 8. Numeric representation
 
@@ -403,10 +472,14 @@ neighbors `(3, 0)`, `(2, 2)`, `(0, 2)`, `(−2, 1)` in angular order, all in the
 | P2 tangent form (2D) | `2^(4·bits + 2)` | `bits ≤ 31` |
 | P2 cosine form (`d ≤ 5`) | `d³ · 2^(6·bits)` | `bits ≤ 20` (in general: `d³ · 2^(6·bits) ≤ 2¹²⁷`) |
 | Angular order (2D, §7) | `2^(2·bits + 1)` | `bits ≤ 62` |
+| Face coordinate order (cone k-d tree, §7) | `2^(2·bits)` | `bits ≤ 62` |
+| Half-space test (cone k-d tree, §7) | `2·d² · 2^(6·bits)` | whenever the P2 cosine form is (`2·d² ≤ d³`) |
 
 A 2D query uses the tangent form, so it runs in `Int128` when `bits ≤ 31`. A query in any
-other dimension uses the cosine form. The circular index sorts and searches in the
-arithmetic of the queries, which the angular order's bound always allows.
+other dimension uses the cosine form. The circular index and the cone k-d tree build and
+search in the arithmetic of the queries, which their own bounds always allow. In the
+half-space test, a cut's normal `h` has components below `2^bits` (a face's bounding
+normals have components 0 and ±1), so `|h·ub| < 2^(2·bits + 1)` and `|h|² < 2^(2·bits + 1)`.
 
 In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs in `Int128`.
 
@@ -431,6 +504,10 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
 | Vertex kernel | `O(VE)` | `O(V²(1 + log(E/V)))` |
 | Is `b` in the vertex kernel? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
+
+In 3D, the cone k-d tree (§7) costs `O(E log² Δ)` to build once (a sort at every level of
+every vertex's tree). A step then costs about `O(log deg u)` when the neighbors' directions
+are spread out, and `O(deg u)` at worst, like the linear scan.
 
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
 which is checked first in `O(V + E)`. Otherwise every candidate gets the early-exit test,

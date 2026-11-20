@@ -34,11 +34,13 @@ Possible variants for later:
       cascade or refuse, to decide then. See `docs/API.md`.
 
 ## Future (not v1)
-- [ ] 3D neighbor index: extreme-point queries on the convex hull of the unit
-      neighbor directions (Dobkin–Kirkpatrick), `O(log d)` per steepest step.
-      Needs an exactness strategy (floating-point filter + exact P1/P2 verify).
-- [ ] Prove/verify that the vertex-kernel bound `O(V²(1 + log(E/V)))` carries
-      over to 3D with that index.
+- [ ] Cone k-d tree (MODEL.md §7): tune the leaf size (8 for now) by benchmarks, and decide
+      whether 4D and up use it instead of the linear scan. If backing up turns out to
+      dominate a step, consider the direction map (candidate lists per cell, decided when
+      it is built); see `docs/research/neighbor-index-dimensions.md`.
+- [ ] The vertex-kernel bound `O(V²(1 + log(E/V)))` assumes a logarithmic step. The cone
+      k-d tree is logarithmic when directions are spread out, `O(deg u)` at worst: decide
+      whether MODEL.md §9 states a 3D bound.
 
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).

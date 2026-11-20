@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from ref import Graph, angular_order, p1, p2, p3, rat  # noqa: E402
+from ref import Graph, angular_order, cube_face, half_space_less_steep, p1, p2, p3, rat  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "conformance")
 SPEC = "0.1"
@@ -124,6 +124,50 @@ for name, desc, pq, pr in [
 write("predicates/angular-order.json",
       "Angular order of two 2D directions, counterclockwise from the positive x axis (MODEL.md §7).", angular_cases)
 
+face_cases = []
+for name, desc, pq in [
+    ("ex-x-positive", "MODEL.md §7 example: (4,3,2) points through face (x, +).", (4, 3, 2)),
+    ("ex-y-negative", "MODEL.md §7 example: (1,-5,2) points through face (y, -).", (1, -5, 2)),
+    ("ex-tie-x-z", "MODEL.md §7 example: |-2| = |2|, x and z tie; the lowest axis wins, face (x, -).", (-2, 1, 2)),
+    ("tie-y-z", "|3| = |-3|, y and z tie: face (y, +).", (0, 3, -3)),
+    ("diagonal", "(1,1,1): all three tie, face (x, +).", (1, 1, 1)),
+    ("z-negative", "(0,0,-7): face (z, -).", (0, 0, -7)),
+    ("4d-tie", "4D: |-3| = |3| on axes 2 and 3; face (axis 2, -).", (1, 2, -3, 3)),
+]:
+    axis, sign = cube_face(pq)
+    face_cases.append({"name": name, "description": desc, "pq": V(pq)[0], "expected": {"axis": axis, "sign": sign}})
+write("predicates/cube-face.json",
+      "The face of the cube a direction points through, for the cone k-d tree (MODEL.md §7).", face_cases)
+
+half_space_cases = []
+for name, desc, h, pq, pb in [
+    ("ex-cut-y", "MODEL.md §7 example: the half-space y <= 0 against (1,1,1), pb = (4,3,2): 9·3 = 27 > 1·6.",
+     (0, -1, 0), (1, 1, 1), (4, 3, 2)),
+    ("ex-face-x-negative", "MODEL.md §7 example: face (x, -)'s bounding half-space -x >= 0: 16·3 = 48 > 1·6.",
+     (-1, 0, 0), (1, 1, 1), (4, 3, 2)),
+    ("ex-face-y-positive", "MODEL.md §7 example: y - x >= 0 reaches within 7.5° of pb: 1·3 = 3 < 2·6.",
+     (-1, 1, 0), (1, 1, 1), (4, 3, 2)),
+    ("ex-boundary-tie", "MODEL.md §7 example: z - x >= 0 holds (1,1,1) on its plane: 4·3 = 12 = 2·6, not strictly less steep.",
+     (-1, 0, 1), (1, 1, 1), (4, 3, 2)),
+    ("pb-inside", "pb is in the half-space x >= 0, so nothing is ruled out.", (1, 0, 0), (1, 1, 1), (4, 3, 2)),
+    ("pb-on-plane", "pb lies on the plane z = 0 (h·pb = 0): pb itself is in the half-space.", (0, 0, 1), (1, 0, 0), (4, 3, 0)),
+    ("pq-at-beacon", "pq points straight at the beacon: any half-space without pb is strictly less steep.",
+     (0, -1, 0), (8, 6, 4), (4, 3, 2)),
+    ("cut-through-neighbor", "A cut through w = (10,3,1) on face (x, +), axis y: h = (-3,10,0). pq points at the beacon.",
+     (-3, 10, 0), (4, 1, 2), (4, 1, 2)),
+    ("cut-through-neighbor-near", "The same cut, with pq = (5,1,2) at a wider angle: 4·30 = 120 < 109·5 = 545.",
+     (-3, 10, 0), (5, 1, 2), (4, 1, 2)),
+    ("4d-ruled-out", "4D: pb = (1,2,2,4), pq = (1,1,1,1); the half-space w <= 0: 16·4 = 64 > 1·19.",
+     (0, 0, 0, -1), (1, 1, 1, 1), (1, 2, 2, 4)),
+    ("4d-searched", "4D: same pb and pq; the half-space x - y >= 0 (h·pb = -1): 1·4 = 4 < 2·19 = 38.",
+     (1, -1, 0, 0), (1, 1, 1, 1), (1, 2, 2, 4)),
+]:
+    half_space_cases.append({"name": name, "description": desc, "h": V(h)[0], "pq": V(pq)[0], "pb": V(pb)[0],
+                             "expected": half_space_less_steep(h, pq, pb)})
+write("predicates/half-space.json",
+      "The half-space test of the cone k-d tree: is every direction pr with h·pr >= 0 strictly less steep than pq? "
+      "pq passes P1 (MODEL.md §7).", half_space_cases)
+
 # ---------------- validation ----------------
 def gspec(decimals, verts, edges):
     return {"decimals": decimals, "vertices": V(*verts), "edges": [list(e) for e in edges]}
@@ -229,6 +273,16 @@ PG = [(0, 0), (5, 1), (10, 0), (2, 5), (7, 4), (12, 5), (4, 9), (10, 9), (0, 10)
 PGE = [(1, 2), (0, 3), (1, 4), (2, 5), (4, 5), (3, 4), (6, 7), (5, 7), (3, 8), (8, 6), (2, 4), (6, 5)]
 att("playground-full", "The explainer playground graph with beacon 4: full fates.", gspec(0, PG, PGE), [4])
 att("playground-sets", "The explainer playground graph: attracted sets for every beacon.", gspec(0, PG, PGE), list(range(9)), full=False)
+
+# A 3D hub: vertex 0 joined to the 26 points of {-1,0,1}³ (all directions differ, so no vertex
+# lies inside an edge), and isolated beacons in other directions. With 26 neighbors, a frozen
+# copy steps from the hub through its cone k-d tree (MODEL.md §7). The hub's path shows its
+# steepest neighbor toward each beacon.
+CUBE = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
+HUB_BEACONS = [(4, 3, 2), (2, 2, -1), (-2, 5, 1), (0, 0, -7), (5, -2, 3), (-3, -3, 4)]
+HUB = gspec(0, [(0, 0, 0)] + CUBE + HUB_BEACONS, [(0, k) for k in range(1, len(CUBE) + 1)])
+hub_beacons = list(range(len(CUBE) + 1, len(CUBE) + 1 + len(HUB_BEACONS)))
+att("3d-hub", "3D hub with 26 neighbors and beacons in six directions: full fates.", HUB, hub_beacons)
 write("attraction/attraction.json", "Paths, attraction forests and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
 
 # ---------------- kernels ----------------

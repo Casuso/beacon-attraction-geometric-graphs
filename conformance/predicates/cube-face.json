@@ -1,0 +1,48 @@
+{
+  "spec_version": "0.1",
+  "description": "The face of the cube a direction points through, for the cone k-d tree (MODEL.md §7).",
+  "cases": [
+    {
+      "name": "ex-x-positive",
+      "description": "MODEL.md §7 example: (4,3,2) points through face (x, +).",
+      "pq": ["4", "3", "2"],
+      "expected": {"axis": 0, "sign": 1}
+    },
+    {
+      "name": "ex-y-negative",
+      "description": "MODEL.md §7 example: (1,-5,2) points through face (y, -).",
+      "pq": ["1", "-5", "2"],
+      "expected": {"axis": 1, "sign": -1}
+    },
+    {
+      "name": "ex-tie-x-z",
+      "description": "MODEL.md §7 example: |-2| = |2|, x and z tie; the lowest axis wins, face (x, -).",
+      "pq": ["-2", "1", "2"],
+      "expected": {"axis": 0, "sign": -1}
+    },
+    {
+      "name": "tie-y-z",
+      "description": "|3| = |-3|, y and z tie: face (y, +).",
+      "pq": ["0", "3", "-3"],
+      "expected": {"axis": 1, "sign": 1}
+    },
+    {
+      "name": "diagonal",
+      "description": "(1,1,1): all three tie, face (x, +).",
+      "pq": ["1", "1", "1"],
+      "expected": {"axis": 0, "sign": 1}
+    },
+    {
+      "name": "z-negative",
+      "description": "(0,0,-7): face (z, -).",
+      "pq": ["0", "0", "-7"],
+      "expected": {"axis": 2, "sign": -1}
+    },
+    {
+      "name": "4d-tie",
+      "description": "4D: |-3| = |3| on axes 2 and 3; face (axis 2, -).",
+      "pq": ["1", "2", "-3", "3"],
+      "expected": {"axis": 2, "sign": -1}
+    }
+  ]
+}

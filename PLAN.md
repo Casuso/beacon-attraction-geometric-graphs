@@ -118,7 +118,9 @@ beacon-attraction-geometric-graphs/
 - [x] Property tests: the thesis results in MODEL.md §6, reference mode vs. fast path,
       P2 tangent vs. cosine form, kernel by move-to-front vs. by definition
       (`AttractionBeaconTree(b).VertexCount == V`).
-- [x] Property test: linear scan vs. 2D index.
+- [x] 3D acceleration (in the frozen copy): `KDTreeIndex` / `KDTreeSearch<T>`, the cone k-d
+      tree, with the cube face and the half-space test as new exact decisions (MODEL.md §7).
+- [x] Property tests: linear scan vs. the 2D and 3D indexes.
 - [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
       `IsInKernel`, then the attracted tree (split strategy). See `docs/API.md`.
       - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
@@ -150,6 +152,7 @@ beacon-attraction-geometric-graphs/
 ### Later options
 - Attracted tree in parallel: switch to all steepest steps for large narrow trees.
 - Floating-point filter in front of the exact predicates.
-- 3D neighbor index (convex hull, Dobkin–Kirkpatrick).
+- 3D direction map, if benchmarks show the k-d tree's backing up dominates; the k-d tree
+  above 3D, if benchmarks favor it.
 - Rust implementation or Rust core for Python.
 - Visualization helpers.

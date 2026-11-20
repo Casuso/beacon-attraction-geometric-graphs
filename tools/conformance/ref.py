@@ -68,6 +68,31 @@ def angular_order(pq, pr):
     return (key_q > key_r) - (key_q < key_r)
 
 
+def cube_face(pq):
+    """The face of the cube that pq points through (MODEL.md §7): (axis, sign) of the largest
+    component in absolute value, the lowest axis on ties."""
+    assert any(pq)
+    largest = max(abs(c) for c in pq)
+    axis = next(i for i, c in enumerate(pq) if abs(c) == largest)
+    return axis, 1 if pq[axis] > 0 else -1
+
+
+def half_space_less_steep(h, pq, pb):
+    """Whether every direction pr with h·pr >= 0 is strictly less steep than pq (MODEL.md §7).
+
+    Independent of the spec's multiplied-out test: the direction of the half-space closest to
+    pb is the projection of pb on the plane h·p = 0 (or pb itself when h·pb >= 0), and its
+    angle to pb is compared with pq's through exact squared cosines.
+    """
+    assert dot(pq, pb) > 0
+    if dot(h, pb) >= 0:
+        return False  # pb itself is in the half-space
+    proj = [Fr(c) - Fr(dot(h, pb), dot(h, h)) * x for c, x in zip(pb, h)]
+    cos2_half_space = dot(proj, proj) / Fr(dot(pb, pb))  # cos² of the angle from pb to proj
+    cos2_pq = Fr(dot(pq, pb) ** 2, dot(pq, pq) * dot(pb, pb))
+    return cos2_half_space < cos2_pq
+
+
 def p3(u, v, b):
     uv = sub(v, u)
     t = Fr(dot(sub(b, u), uv), dot(uv, uv))

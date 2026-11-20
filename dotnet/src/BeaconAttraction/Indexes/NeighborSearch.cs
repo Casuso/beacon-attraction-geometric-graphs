@@ -47,6 +47,15 @@ internal abstract class NeighborSearch<T>
     /// <summary>The direction <c>ub = b − u</c> of the current step.</summary>
     protected ReadOnlySpan<T> UB => _ub;
 
+    /// <summary>Whether a neighbor considered so far descends (passes P1), so there is a steepest one.</summary>
+    protected bool HasSteepest => _steepest >= 0;
+
+    /// <summary><c>uv·ub</c> for the steepest neighbor <c>v</c> so far. Read it only when <see cref="HasSteepest"/>.</summary>
+    protected T SteepestDot => _steepestDot;
+
+    /// <summary><c>|uv|²</c> for the steepest neighbor <c>v</c> so far. Read it only when <see cref="HasSteepest"/>.</summary>
+    protected T SteepestSquaredLength => _steepestSquaredLength;
+
     /// <summary>
     /// R1–R3 and P1–P3 at vertex <paramref name="u"/>: the steepest neighbor, a tie, or none;
     /// then P3 on the chosen edge.

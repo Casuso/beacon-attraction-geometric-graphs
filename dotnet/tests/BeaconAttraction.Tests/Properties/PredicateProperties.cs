@@ -118,6 +118,35 @@ public class PredicateProperties
             }, iter: Iterations);
     }
 
+    /// <summary>Normals have components below <c>2^bits</c>, like a cut's normal (MODEL.md §8.2).</summary>
+    [Fact]
+    public void HalfSpaceTest_Int128_Equals_BigInteger_In3D()
+    {
+        Gen.Select(_component3D.Array[3], _component3D.Array[3], _component3D.Array[3])
+            .Where((_, pq, pb) => VectorMath.Dot<BigInteger>(AsBig(pq), AsBig(pb)) > 0)
+            .Sample((normal, pq, pb) =>
+                Predicates.HalfSpaceLessSteep<Int128>(AsInt128(normal), AsInt128(pq), AsInt128(pb))
+                == Predicates.HalfSpaceLessSteep<BigInteger>(AsBig(normal), AsBig(pq), AsBig(pb)), iter: Iterations);
+    }
+
+    /// <summary>
+    /// When the test rules a half-space out, every direction <c>pr</c> in it is strictly less
+    /// steep than <c>pq</c>: it fails P1, or P2 prefers <c>pq</c>.
+    /// </summary>
+    [Fact]
+    public void HalfSpaceTest_RulesOutOnlyStrictlyLessSteepDirections()
+    {
+        Gen.Select(Gen.Long[-4, 4].Array[3], Gen.Long[-4, 4].Array[3], Gen.Long[-4, 4].Array[3], Gen.Long[-4, 4].Array[3])
+            .Where((normal, pq, pr, pb) =>
+                VectorMath.Dot<BigInteger>(AsBig(pq), AsBig(pb)) > 0
+                && VectorMath.Dot<BigInteger>(AsBig(normal), AsBig(pr)) >= 0
+                && pr.Any(x => x != 0))
+            .Sample((normal, pq, pr, pb) =>
+                !Predicates.HalfSpaceLessSteep<BigInteger>(AsBig(normal), AsBig(pq), AsBig(pb))
+                || !Predicates.P1<BigInteger>(AsBig(pr), AsBig(pb))
+                || Predicates.P2Cosine<BigInteger>(AsBig(pq), AsBig(pr), AsBig(pb)) > 0, iter: Iterations);
+    }
+
     [Fact]
     public void P3_Int128_Equals_BigInteger()
     {

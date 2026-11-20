@@ -33,11 +33,11 @@ public class NeighborIndexTests
     }
 
     [Fact]
-    public void ToFrozen_UsesTheLinearScan_OutsideTwoDimensions()
+    public void ToFrozen_UsesTheLinearScan_AboveThreeDimensions()
     {
-        var g = new GeometricGraph(dimension: 3, decimals: 0);
-        g.AddVertex(0, 0, 0);
-        g.AddVertex(1, 2, 2);
+        var g = new GeometricGraph(dimension: 4, decimals: 0);
+        g.AddVertex(0, 0, 0, 0);
+        g.AddVertex(1, 2, 2, 1);
         g.AddEdge(0, 1);
 
         Assert.IsType<LinearIndex>(((IGraphView)g.ToFrozen()).NeighborIndex);

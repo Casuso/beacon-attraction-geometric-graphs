@@ -1,0 +1,904 @@
+<title>Cone Trees on the Sphere</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: controls on top; the two trees side by side (3D view, numbers, face view), stacking on phones; the comparison below. */
+:root {
+  --bg: #f6f8fa; --panel: #ffffff; --fg: #1b2430; --soft: #4d5a6a; --muted: #8a96a6; --rule: #d3dae3; --grid: #e2e7ed;
+  --beacon: #d98a00; --accent: #2563c9; --ok: #138a6b; --dead: #c8382f;
+  --sphere: #e3e9f0; --cell-line: #8d9aab; --face-line: #3d4a5a; --pruned: #8a96a6; --cone: #2563c9;
+  --f-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161d; --panel: #18202a; --fg: #e3e9f0; --soft: #aab6c4; --muted: #6f7c8c; --rule: #2c3846; --grid: #222c38;
+  --beacon: #f2a93b; --accent: #6b9cf0; --ok: #3cc49b; --dead: #f06a5f;
+  --sphere: #2a3646; --cell-line: #607084; --face-line: #c3ccd8; --pruned: #7d8a9b; --cone: #6b9cf0; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11161d; --panel: #18202a; --fg: #e3e9f0; --soft: #aab6c4; --muted: #6f7c8c; --rule: #2c3846; --grid: #222c38;
+  --beacon: #f2a93b; --accent: #6b9cf0; --ok: #3cc49b; --dead: #f06a5f;
+  --sphere: #2a3646; --cell-line: #607084; --face-line: #c3ccd8; --pruned: #7d8a9b; --cone: #6b9cf0; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 2rem; letter-spacing: -.01em; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.02rem; }
+p { margin: 0; max-width: 72ch; }
+header { display: grid; gap: 8px; }
+.eyebrow { font-family: var(--f-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--soft); font-size: 1.02rem; }
+.m, code { font-family: var(--f-mono); font-size: .9em; }
+sub { font-size: .72em; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 16px; }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--soft); flex-wrap: wrap; }
+.ctl output { font-family: var(--f-mono); color: var(--fg); min-width: 3ch; font-variant-numeric: tabular-nums; }
+.ctl input[type="range"] { width: 110px; accent-color: var(--accent); }
+.ctl input[type="checkbox"] { accent-color: var(--accent); }
+select, .btn { font: inherit; font-size: .85rem; color: var(--fg); background: var(--bg); border: 1px solid var(--rule); border-radius: 7px; padding: 5px 10px; }
+.btn { cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+select:focus-visible, .btn:focus-visible, .seg button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-family: var(--f-mono); font-size: .8rem; color: var(--soft); border: 0; border-right: 1px solid var(--rule); background: transparent; padding: 4px 8px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.readout { font-family: var(--f-mono); font-size: .82rem; color: var(--fg); }
+.hint { font-size: .82rem; color: var(--muted); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .8rem; color: var(--soft); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 11px; height: 11px; display: inline-block; flex: none; }
+.sw.dot { border-radius: 50%; }
+.sw.dia { transform: rotate(45deg) scale(.85); }
+.sw.cell { border-radius: 2px; }
+
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 860px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.tree { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.tree .rule { color: var(--soft); font-size: .88rem; }
+.view3d { position: relative; aspect-ratio: 1 / 1; width: 100%; max-width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid var(--grid); background: var(--panel); }
+.view3d canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.view3d canvas.dragging { cursor: grabbing; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--soft); font-size: .9rem; }
+.stats { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: .86rem; }
+.stats dt { color: var(--muted); font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; padding-top: 3px; }
+.stats dd { margin: 0; font-variant-numeric: tabular-nums; min-width: 0; }
+.meter { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.good { color: var(--ok); } .bad { color: var(--dead); }
+.face { display: grid; gap: 6px; }
+.face svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; cursor: crosshair; touch-action: manipulation; }
+.face figcaption { font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* Face view (SVG) */
+.fv-bg { fill: var(--bg); stroke: var(--face-line); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.fv-searched { fill: var(--ok); fill-opacity: .14; }
+.fv-leaf { fill: var(--ok); fill-opacity: .38; }
+.fv-pruned { fill: var(--pruned); fill-opacity: .28; }
+.fv-cut { stroke: var(--face-line); vector-effect: non-scaling-stroke; stroke-linecap: square; }
+.fv-cone { fill: none; stroke: var(--cone); stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.fv-circle { fill: none; stroke: var(--beacon); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.fv-pt { fill: var(--muted); }
+.fv-pt.c { fill: var(--fg); }
+.fv-pt.best { fill: var(--accent); stroke: var(--panel); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.fv-pt.tie { fill: var(--dead); stroke: var(--panel); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.fv-b { fill: var(--beacon); stroke: var(--panel); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.fv-txt { fill: var(--soft); font-family: var(--f-mono); font-size: 7.5px; }
+.fv-title { fill: var(--fg); font-family: var(--f-display); font-weight: 600; font-size: 9px; }
+
+.notes { display: grid; gap: 14px; margin-top: 12px; }
+.notes h3 { margin-top: 8px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 12px; border-bottom: 1px solid var(--rule); }
+th { font-weight: 600; color: var(--soft); font-size: .76rem; letter-spacing: .04em; text-transform: uppercase; }
+td:first-child { color: var(--soft); white-space: nowrap; }
+.formula { font-family: var(--f-mono); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; overflow-x: auto; white-space: nowrap; font-size: .92rem; justify-self: start; max-width: 100%; }
+.fine { color: var(--muted); font-size: .84rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Neighbor index · 3D</p>
+    <h1>Cone trees on the sphere</h1>
+    <p class="lede">Each neighbor v of u is the point <span class="m">p<sub>v</sub> = u + uv/|uv|</span> on the unit sphere around u, and the steepest step goes to the <span class="m">p<sub>v</sub></span> closest to <span class="m">p<sub>b</sub></span>. Both trees cut the sphere with planes through u, so every cell is a cone and every side test is the sign of an integer dot product. They differ only in where they cut.</p>
+  </header>
+
+  <div class="controls">
+    <label class="ctl" for="dataset">Neighbors
+      <select id="dataset">
+        <option value="uniform">Uniform (random integer directions)</option>
+        <option value="clustered">Clustered (four groups)</option>
+        <option value="grid">Integer grid (|coordinate| ≤ 2)</option>
+        <option value="example">Research note example (5 neighbors)</option>
+      </select>
+    </label>
+    <label class="ctl" for="count">Count <input type="range" id="count" min="8" max="300" value="60"><output id="countOut" for="count">60</output></label>
+    <label class="ctl" for="leaf">Leaf size K <input type="range" id="leaf" min="1" max="8" value="2"><output id="leafOut" for="leaf">2</output></label>
+    <button class="btn" id="reseed" type="button">New points</button>
+    <label class="ctl" for="opacity">Sphere <input type="range" id="opacity" min="0" max="100" value="55"></label>
+    <label class="ctl" for="showCone"><input type="checkbox" id="showCone" checked> Show the cone</label>
+    <div class="ctl">Face view
+      <div class="seg" id="faceSel" role="group" aria-label="Face shown in the face views">
+        <button type="button" data-face="auto" aria-pressed="true">p<sub>b</sub>'s</button>
+        <button type="button" data-face="0" aria-pressed="false">x+</button>
+        <button type="button" data-face="1" aria-pressed="false">x−</button>
+        <button type="button" data-face="2" aria-pressed="false">y+</button>
+        <button type="button" data-face="3" aria-pressed="false">y−</button>
+        <button type="button" data-face="4" aria-pressed="false">z+</button>
+        <button type="button" data-face="5" aria-pressed="false">z−</button>
+      </div>
+    </div>
+    <div class="ctl"><span class="readout" id="beaconOut"></span><button class="btn" id="resetB" type="button">p<sub>b</sub> from b = (4, 3, 2)</button></div>
+  </div>
+
+  <p class="hint">Drag to rotate (both views turn together) · scroll or pinch to zoom · click the sphere or a face view to move p<sub>b</sub> · hover a face view to show that cell's cone</p>
+
+  <div class="legend" aria-label="Legend">
+    <span><i class="sw dot" style="background: var(--muted)"></i>neighbor p<sub>v</sub>, not considered</span>
+    <span><i class="sw dot" style="background: var(--fg)"></i>considered</span>
+    <span><i class="sw dot" style="background: var(--accent)"></i>steepest</span>
+    <span><i class="sw dot" style="background: var(--dead)"></i>tie</span>
+    <span><i class="sw dia" style="background: var(--beacon)"></i>p<sub>b</sub>, and the circle through the steepest</span>
+    <span><i class="sw cell" style="background: color-mix(in srgb, var(--ok) 38%, var(--panel))"></i>cell of p<sub>b</sub></span>
+    <span><i class="sw cell" style="background: color-mix(in srgb, var(--ok) 15%, var(--panel))"></i>searched cell</span>
+    <span><i class="sw cell" style="background: color-mix(in srgb, var(--pruned) 30%, var(--panel))"></i>skipped by the prune test</span>
+    <span><i class="sw cell" style="border: 2px solid var(--cone)"></i>cone shown in 3D</span>
+  </div>
+
+  <div class="pair">
+    <section class="tree" id="kd" aria-labelledby="kd-h">
+      <div><h2 id="kd-h">Cone k-d tree</h2><p class="rule">Cuts a cell in two along one face coordinate, a and c in turn, between the two middle neighbors, until it holds at most K.</p></div>
+      <div class="view3d"><canvas tabindex="0" aria-label="Sphere with the cone k-d tree. Drag or use the arrow keys to rotate."></canvas></div>
+      <dl class="stats">
+        <dt>Tree</dt><dd data-st="tree"></dd>
+        <dt>Search</dt><dd data-st="search"></dd>
+        <dt>Considered</dt><dd data-st="considered"></dd>
+        <dt>Steepest</dt><dd data-st="steepest"></dd>
+      </dl>
+      <figure class="face" style="margin:0"><svg viewBox="-132 -120 240 252" role="img" aria-label="Face view of the cone k-d tree"></svg><figcaption></figcaption></figure>
+    </section>
+    <section class="tree" id="quad" aria-labelledby="quad-h">
+      <div><h2 id="quad-h">Cone quadtree</h2><p class="rule">Cuts a cell in four at the middle of both face coordinates, until it holds at most K. The cuts don't depend on the neighbors.</p></div>
+      <div class="view3d"><canvas tabindex="0" aria-label="Sphere with the cone quadtree. Drag or use the arrow keys to rotate."></canvas></div>
+      <dl class="stats">
+        <dt>Tree</dt><dd data-st="tree"></dd>
+        <dt>Search</dt><dd data-st="search"></dd>
+        <dt>Considered</dt><dd data-st="considered"></dd>
+        <dt>Steepest</dt><dd data-st="steepest"></dd>
+      </dl>
+      <figure class="face" style="margin:0"><svg viewBox="-132 -120 240 252" role="img" aria-label="Face view of the cone quadtree"></svg><figcaption></figcaption></figure>
+    </section>
+  </div>
+
+  <section class="notes">
+    <h2>Are they the same tree?</h2>
+    <p>No, but they are close relatives. Both start from the six faces of a cube around u. On a face, a direction has two face coordinates: on face x+, <span class="m">a = y/x</span> and <span class="m">c = z/x</span>. Every cut is a line <span class="m">a = t</span> or <span class="m">c = t</span> on the face, which in space is a plane through u, such as <span class="m">y = t·x</span>. So every cell is a cone, and which side a neighbor falls on is the sign of <span class="m">n·uv</span>, which doesn't change when uv is scaled.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th></th><th>Cone k-d tree</th><th>Cone quadtree</th></tr></thead>
+        <tbody>
+          <tr><td>A cut</td><td>One face coordinate per level, a and c in turn; two children</td><td>Both face coordinates at once; four children</td></tr>
+          <tr><td>Where</td><td>Between the two middle neighbors, so it follows the data</td><td>At the middle of the cell, so the planes are fixed: <span class="m">t = j/2<sup>k</sup></span></td></tr>
+          <tr><td>Leaves</td><td>At most K neighbors, never empty, depth about <span class="m">log₂(d/K)</span></td><td>At most K neighbors, may be empty, deeper where neighbors crowd</td></tr>
+          <tr><td>Plane normals</td><td>Come from the data; picking a short dyadic t between the two middle values keeps them small</td><td>Always dyadic; depth k needs about k bits</td></tr>
+          <tr><td>Search</td><td colspan="2">The same for both: go down toward p<sub>b</sub>, then back up, searching every cell the prune test doesn't rule out</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>The prune test</h3>
+    <p>A cell lies inside the half-spaces <span class="m">n·p ≥ 0</span> of its bounding planes, all through u. If p<sub>b</sub> is outside one of them and</p>
+    <div class="formula">(n·ub)² · |uv|² &gt; |n|² · |uv × ub|²</div>
+    <p>then every direction in the cell is farther from p<sub>b</sub> than the steepest neighbor so far, v, and the search skips the cell. The inequality is strict, so a cell that may hold a tie is still searched. The gray cells in both views were skipped by this test.</p>
+    <h3>Where the direction map fits</h3>
+    <p>The direction map uses the quadtree's cells the other way around. Each cell keeps every neighbor that can be steepest for some p<sub>b</sub> inside it, decided when the map is built. A step finds the cell of p<sub>b</sub> and considers only those neighbors, without backing up.</p>
+    <p class="fine">This page draws and searches with floating point. The library would decide with the exact integer forms above.</p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+// CORE START: geometry, trees and search (no DOM, no THREE)
+const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+const unit = p => { const n = Math.sqrt(dot(p, p)); return [p[0] / n, p[1] / n, p[2] / n]; };
+const gcd = (x, y) => { while (y) { [x, y] = [y, x % y]; } return Math.abs(x); };
+
+function mulberry32(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Faces of the cube: f = 2·axis + (0 for +, 1 for −). Face coordinates a = p_j/|p_axis|, c = p_k/|p_axis|.
+const AX = [{ j: 1, k: 2 }, { j: 2, k: 0 }, { j: 0, k: 1 }];
+const AXN = 'xyz';
+const FACE_NAMES = ['x+', 'x−', 'y+', 'y−', 'z+', 'z−'];
+
+function faceOf(v) {
+  let ax = 0, m = Math.abs(v[0]);
+  if (Math.abs(v[1]) > m) { ax = 1; m = Math.abs(v[1]); }
+  if (Math.abs(v[2]) > m) { ax = 2; m = Math.abs(v[2]); }
+  const { j, k } = AX[ax];
+  return { f: ax * 2 + (v[ax] > 0 ? 0 : 1), a: v[j] / m, c: v[k] / m };
+}
+
+function faceDir(f, a, c) {
+  const ax = f >> 1, s = (f & 1) ? -1 : 1, { j, k } = AX[ax];
+  const d = [0, 0, 0];
+  d[ax] = s; d[j] = a; d[k] = c;
+  return d;
+}
+
+function makeNeighbors(kind, n, seed) {
+  const rnd = mulberry32(seed);
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const out = [];
+  if (kind === 'example') return [[2, 0, 0], [0, 3, 0], [0, 0, 1], [1, 1, 1], [-1, 0, 0]];
+  if (kind === 'grid') {
+    for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) {
+      if ((x || y || z) && gcd(gcd(x, y), z) === 1) out.push([x, y, z]);
+    }
+    return out;
+  }
+  if (kind === 'clustered') {
+    const centers = [0, 1, 2, 3].map(() => unit([gauss(), gauss(), gauss()]));
+    while (out.length < n) {
+      const c = centers[out.length % 4];
+      const v = c.map(x => Math.round((x + 0.2 * gauss()) * 1000));
+      if (dot(v, v) > 0) out.push(v);
+    }
+    return out;
+  }
+  while (out.length < n) {
+    const v = [0, 1, 2].map(() => Math.floor(rnd() * 2001) - 1000);
+    const q = dot(v, v);
+    if (q > 0 && q <= 1e6) out.push(v);
+  }
+  return out;
+}
+
+function makePoints(uvs) {
+  return uvs.map((uv, i) => { const fc = faceOf(uv); return { i, uv, p: unit(uv), f: fc.f, a: fc.a, c: fc.c }; });
+}
+
+// A cell is the cone over the rectangle [a0, a1] × [c0, c1] of face f. Its bounding planes go through u;
+// the cell lies in every half-space n·p ≥ 0.
+function cellPlanes(cell) {
+  const ax = cell.f >> 1, s = (cell.f & 1) ? -1 : 1, { j, k } = AX[ax];
+  const plane = (i, vi, axValue) => { const n = [0, 0, 0]; n[i] = vi; n[ax] += axValue; return n; };
+  return [
+    plane(ax, s, 0),               // the face's hemisphere
+    plane(j, 1, -cell.a0 * s),     // a ≥ a0
+    plane(j, -1, cell.a1 * s),     // a ≤ a1
+    plane(k, 1, -cell.c0 * s),     // c ≥ c0
+    plane(k, -1, cell.c1 * s),     // c ≤ c1
+  ];
+}
+
+function makeCell(f, a0, a1, c0, c1, depth) {
+  const cell = { f, a0, a1, c0, c1, depth, leaf: false, children: [], pts: [] };
+  cell.planes = cellPlanes(cell);
+  return cell;
+}
+
+function medianCut(vals) {
+  const n = vals.length, m = n >> 1;
+  for (let off = 0; off < n; off++) {
+    for (const k of [m - off, m + off]) {
+      if (k >= 1 && k < n && vals[k - 1] < vals[k]) return (vals[k - 1] + vals[k]) / 2;
+    }
+  }
+  return null;
+}
+
+function splitKd(cell, idx, pts) {
+  const first = cell.depth % 2 === 0 ? 'a' : 'c';
+  for (const axis of [first, first === 'a' ? 'c' : 'a']) {
+    const t = medianCut(idx.map(i => pts[i][axis]).sort((x, y) => x - y));
+    if (t === null) continue;
+    cell.axis = axis; cell.split = t;
+    const lo = idx.filter(i => pts[i][axis] < t), hi = idx.filter(i => pts[i][axis] >= t), d = cell.depth + 1;
+    return axis === 'a'
+      ? [[makeCell(cell.f, cell.a0, t, cell.c0, cell.c1, d), lo], [makeCell(cell.f, t, cell.a1, cell.c0, cell.c1, d), hi]]
+      : [[makeCell(cell.f, cell.a0, cell.a1, cell.c0, t, d), lo], [makeCell(cell.f, cell.a0, cell.a1, t, cell.c1, d), hi]];
+  }
+  return null;
+}
+
+function splitQuad(cell, idx, pts) {
+  const am = (cell.a0 + cell.a1) / 2, cm = (cell.c0 + cell.c1) / 2, d = cell.depth + 1;
+  const parts = [[], [], [], []];
+  for (const i of idx) parts[(pts[i].a >= am ? 1 : 0) + (pts[i].c >= cm ? 2 : 0)].push(i);
+  cell.am = am; cell.cm = cm;
+  return [
+    [makeCell(cell.f, cell.a0, am, cell.c0, cm, d), parts[0]],
+    [makeCell(cell.f, am, cell.a1, cell.c0, cm, d), parts[1]],
+    [makeCell(cell.f, cell.a0, am, cm, cell.c1, d), parts[2]],
+    [makeCell(cell.f, am, cell.a1, cm, cell.c1, d), parts[3]],
+  ];
+}
+
+function walk(node, fn) {
+  if (fn(node) === false || node.leaf) return;
+  for (const ch of node.children) walk(ch, fn);
+}
+
+function buildTree(kind, pts, K) {
+  const root = { virtual: true, leaf: false, children: [], depth: -1, planes: [] };
+  const byFace = [[], [], [], [], [], []];
+  pts.forEach(p => byFace[p.f].push(p.i));
+  const split = kind === 'kd' ? splitKd : splitQuad;
+  const maxDepth = kind === 'kd' ? 40 : 12;
+  const grow = (cell, idx) => {
+    cell.pts = idx;
+    const kids = idx.length > K && cell.depth < maxDepth ? split(cell, idx, pts) : null;
+    if (!kids) { cell.leaf = true; return cell; }
+    cell.children = kids.map(([child, sub]) => grow(child, sub));
+    return cell;
+  };
+  for (let f = 0; f < 6; f++) root.children.push(grow(makeCell(f, -1, 1, -1, 1, 0), byFace[f]));
+  const stats = { cells: 0, leaves: 0, empty: 0, depth: 0 };
+  root.children.forEach(fc => walk(fc, n => {
+    stats.cells++;
+    stats.depth = Math.max(stats.depth, n.depth);
+    if (n.leaf) { stats.leaves++; if (!n.pts.length) stats.empty++; }
+  }));
+  return { kind, root, stats };
+}
+
+function findLeaf(node, a, c) {
+  while (!node.leaf) {
+    node = node.children.find(ch => a >= ch.a0 && a <= ch.a1 && c >= ch.c0 && c <= ch.c1) || node.children[0];
+  }
+  return node;
+}
+
+// Angle from p_b to the cell, at least: the farthest bounding plane that p_b is outside of. Used only to order children.
+function lowerBound(cell, pb) {
+  let lb = 0;
+  for (const n of cell.planes) {
+    const t = dot(n, pb) / Math.sqrt(dot(n, n));
+    if (t < 0) lb = Math.max(lb, Math.asin(Math.min(1, -t)));
+  }
+  return lb;
+}
+
+function newResult() {
+  return { best: -1, ties: [], bestDot: 0, bestLen2: 0, bestS2: 0, considered: new Set(), visited: new Set(), pruned: new Set(), leafOfB: null, angle: 0 };
+}
+
+// Consider: P1 (uv·ub > 0), then P2 in the cosine form against the steepest so far, with ties.
+function considerInto(res, pts, ub, i) {
+  res.considered.add(i);
+  const v = pts[i].uv, d = dot(v, ub);
+  if (!(d > 0)) return;
+  const len2 = dot(v, v);
+  if (res.best >= 0) {
+    const lhs = d * d * res.bestLen2, rhs = res.bestDot * res.bestDot * len2;
+    if (lhs < rhs) return;
+    if (lhs === rhs) { res.ties.push(i); return; }
+  }
+  const c = cross(v, ub);
+  res.best = i; res.ties = []; res.bestDot = d; res.bestLen2 = len2; res.bestS2 = dot(c, c);
+}
+
+function finish(res, ub) {
+  if (res.best >= 0) res.angle = Math.acos(Math.min(1, res.bestDot / Math.sqrt(res.bestLen2 * dot(ub, ub))));
+  return res;
+}
+
+function search(tree, pts, ub) {
+  const pb = unit(ub), res = newResult();
+  // The prune test: some bounding plane n has n·ub < 0 and (n·ub)²·|uv|² > |n|²·|uv × ub|².
+  const prunes = cell => {
+    if (res.best < 0) return false;
+    for (const n of cell.planes) {
+      const t = dot(n, ub);
+      if (t < 0 && t * t * res.bestLen2 > dot(n, n) * res.bestS2 * (1 + 1e-9)) return true;
+    }
+    return false;
+  };
+  const visit = node => {
+    if (!node.virtual) res.visited.add(node);
+    if (node.leaf) { for (const i of node.pts) considerInto(res, pts, ub, i); return; }
+    const order = node.children.map(ch => [ch, lowerBound(ch, pb)]).sort((x, y) => x[1] - y[1]);
+    for (const [ch] of order) {
+      if (prunes(ch)) { res.pruned.add(ch); continue; }
+      visit(ch);
+    }
+  };
+  visit(tree.root);
+  const fc = faceOf(ub);
+  res.leafOfB = findLeaf(tree.root.children[fc.f], fc.a, fc.c);
+  return finish(res, ub);
+}
+
+function linearScan(pts, ub) {
+  const res = newResult();
+  pts.forEach(p => considerInto(res, pts, ub, p.i));
+  return finish(res, ub);
+}
+
+const winners = r => r.best < 0 ? '' : [r.best, ...r.ties].sort((x, y) => x - y).join(',');
+
+function circlePoints(pb, theta, n) {
+  const e1 = unit(cross(pb, Math.abs(pb[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), e2 = cross(pb, e1);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = 2 * Math.PI * i / n, ct = Math.cos(t), st = Math.sin(t);
+    out.push([0, 1, 2].map(m => Math.cos(theta) * pb[m] + Math.sin(theta) * (ct * e1[m] + st * e2[m])));
+  }
+  return out;
+}
+// CORE END
+
+// ---------- page state ----------
+const S = { kind: 'uniform', n: 60, K: 2, seed: 7, ub: [4, 3, 2], face: 'auto', opacity: 0.55, cone: true, dist: 4.4, q: null };
+let DATA = null, PAL = null;
+const views = [];
+const $ = (sel, root = document) => root.querySelector(sel);
+const vname = i => `v<sub>${i + 1}</sub>`;
+const currentFace = () => S.face === 'auto' ? faceOf(S.ub).f : S.face;
+
+function readPalette() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+  return { panel: g('--panel'), fg: g('--fg'), muted: g('--muted'), sphere: g('--sphere'), cellLine: g('--cell-line'), faceLine: g('--face-line'),
+    accent: g('--accent'), beacon: g('--beacon'), ok: g('--ok'), dead: g('--dead'), pruned: g('--pruned'), cone: g('--cone') };
+}
+
+// ---------- 3D helpers ----------
+function edgeLoop(cell, r, dens) {
+  const corners = [[cell.a0, cell.c0], [cell.a1, cell.c0], [cell.a1, cell.c1], [cell.a0, cell.c1]], out = [];
+  for (let e = 0; e < 4; e++) {
+    const [a0, c0] = corners[e], [a1, c1] = corners[(e + 1) % 4];
+    const n = Math.max(2, Math.ceil(Math.hypot(a1 - a0, c1 - c0) * dens));
+    for (let t = 0; t < n; t++) {
+      const d = unit(faceDir(cell.f, a0 + (a1 - a0) * t / n, c0 + (c1 - c0) * t / n));
+      out.push([d[0] * r, d[1] * r, d[2] * r]);
+    }
+  }
+  return out;
+}
+
+function loopToSegments(loop, arr) {
+  for (let i = 0; i < loop.length; i++) arr.push(...loop[i], ...loop[(i + 1) % loop.length]);
+}
+
+function patchInto(cell, r, arr) {
+  const na = Math.max(1, Math.ceil((cell.a1 - cell.a0) * 12)), nc = Math.max(1, Math.ceil((cell.c1 - cell.c0) * 12));
+  const P = (ia, ic) => {
+    const d = unit(faceDir(cell.f, cell.a0 + (cell.a1 - cell.a0) * ia / na, cell.c0 + (cell.c1 - cell.c0) * ic / nc));
+    return [d[0] * r, d[1] * r, d[2] * r];
+  };
+  for (let ia = 0; ia < na; ia++) for (let ic = 0; ic < nc; ic++) {
+    const p00 = P(ia, ic), p10 = P(ia + 1, ic), p11 = P(ia + 1, ic + 1), p01 = P(ia, ic + 1);
+    arr.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01);
+  }
+}
+
+function geo(arr) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  return g;
+}
+
+function rod(from, to, r, mat) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), dir = b.clone().sub(a), len = dir.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10, 1), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return m;
+}
+
+function clearGroup(g) {
+  for (const ch of [...g.children]) {
+    g.remove(ch);
+    ch.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+  }
+}
+
+let renderPending = false;
+function scheduleRender() {
+  if (renderPending) return;
+  renderPending = true;
+  requestAnimationFrame(() => { renderPending = false; views.forEach(v => v.render()); });
+}
+
+function rotateBy(dx, dy) {
+  const len = Math.hypot(dx, dy);
+  if (!len || !S.q) return;
+  S.q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dy / len, dx / len, 0), len * 0.0075)).normalize();
+  scheduleRender();
+}
+
+function zoomBy(f) { S.dist = Math.min(9, Math.max(2.6, S.dist * f)); scheduleRender(); }
+
+// ---------- a view: one tree, its 3D sphere, numbers and face view ----------
+class View {
+  constructor(kind, el) {
+    this.kind = kind; this.el = el; this.hover = null; this.res = null; this.ok = false;
+    this.canvas = $('canvas', el); this.svg = $('svg', el); this.caption = $('figcaption', el);
+    this.bindFace();
+    if (typeof THREE === 'undefined') { this.noGl('The 3D view needs three.js, which did not load. The face view and numbers still work.'); return; }
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    } catch (e) {
+      this.noGl('This browser could not start WebGL, so the 3D view is off. The face view and numbers still work.');
+      return;
+    }
+    this.ok = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    this.scene.add(this.camera);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const light = new THREE.DirectionalLight(0xffffff, 0.5);
+    light.position.set(-1.2, 1.6, 2);
+    this.camera.add(light);
+    this.world = new THREE.Group();
+    this.scene.add(this.world);
+    this.sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 72, 54), new THREE.MeshPhongMaterial({ transparent: true, depthWrite: false, shininess: 16 }));
+    this.sphere.renderOrder = 10;
+    this.ptGeo = new THREE.SphereGeometry(1, 14, 10);
+    this.ptGeo.userData.shared = true;
+    this.staticGroup = new THREE.Group(); this.queryGroup = new THREE.Group(); this.coneGroup = new THREE.Group();
+    this.world.add(this.sphere, this.staticGroup, this.queryGroup, this.coneGroup);
+    this.raycaster = new THREE.Raycaster();
+    this.makeMats();
+    this.bindPointer();
+    new ResizeObserver(() => this.resize()).observe(this.canvas.parentElement);
+  }
+
+  noGl(msg) {
+    const d = document.createElement('div');
+    d.className = 'nogl'; d.textContent = msg;
+    this.canvas.parentElement.appendChild(d);
+    this.canvas.hidden = true;
+  }
+
+  makeMats() {
+    if (this.m) Object.values(this.m).forEach(m => m.dispose());
+    const P = PAL, basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, ...extra });
+    const fill = (color, opacity) => basic(color, { transparent: true, opacity, side: THREE.DoubleSide });
+    this.m = {
+      cellLine: new THREE.LineBasicMaterial({ color: P.cellLine }),
+      faceLine: new THREE.LineBasicMaterial({ color: P.faceLine }),
+      coneLine: new THREE.LineBasicMaterial({ color: P.cone }),
+      searched: fill(P.ok, 0.16), leafB: fill(P.ok, 0.42), pruned: fill(P.pruned, 0.3),
+      coneFace: basic(P.cone, { transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
+      coneEdge: basic(P.cone),
+      pt: basic(P.muted), ptC: basic(P.fg), best: basic(P.accent), tie: basic(P.dead), beacon: basic(P.beacon), center: basic(P.fg),
+    };
+    this.sphere.material.color.set(P.sphere);
+  }
+
+  setData() {
+    clearGroup(this.staticGroup);
+    const tree = DATA.trees[this.kind], cells = [], faces = [];
+    tree.root.children.forEach(fc => {
+      loopToSegments(edgeLoop(fc, 1.005, 28), faces);
+      walk(fc, n => { if (n.leaf) loopToSegments(edgeLoop(n, 1.004, 28), cells); });
+    });
+    this.staticGroup.add(new THREE.LineSegments(geo(cells), this.m.cellLine), new THREE.LineSegments(geo(faces), this.m.faceLine));
+    const center = new THREE.Mesh(this.ptGeo, this.m.center);
+    center.scale.setScalar(0.028);
+    this.staticGroup.add(center);
+    this.pointMeshes = DATA.pts.map(p => {
+      const m = new THREE.Mesh(this.ptGeo, this.m.pt);
+      m.position.set(p.p[0] * 1.012, p.p[1] * 1.012, p.p[2] * 1.012);
+      this.staticGroup.add(m);
+      return m;
+    });
+  }
+
+  setQuery() {
+    clearGroup(this.queryGroup);
+    const res = this.res, pts = DATA.pts, searched = [], leafB = [], pruned = [];
+    for (const n of res.visited) if (n.leaf && n !== res.leafOfB) patchInto(n, 1.002, searched);
+    if (res.leafOfB) patchInto(res.leafOfB, 1.0025, leafB);
+    for (const n of res.pruned) patchInto(n, 1.002, pruned);
+    for (const [arr, mat] of [[searched, this.m.searched], [leafB, this.m.leafB], [pruned, this.m.pruned]]) {
+      if (!arr.length) continue;
+      const mesh = new THREE.Mesh(geo(arr), mat);
+      mesh.renderOrder = 2;
+      this.queryGroup.add(mesh);
+    }
+    const tied = res.ties.length > 0, winnerSet = new Set(res.best >= 0 ? [res.best, ...res.ties] : []);
+    this.pointMeshes.forEach((m, i) => {
+      let mat = this.m.pt, r = 0.016;
+      if (winnerSet.has(i)) { mat = tied ? this.m.tie : this.m.best; r = 0.034; }
+      else if (res.considered.has(i)) { mat = this.m.ptC; r = 0.021; }
+      m.material = mat; m.scale.setScalar(r);
+    });
+    const pb = unit(S.ub);
+    const bm = new THREE.Mesh(this.ptGeo, this.m.beacon);
+    bm.scale.setScalar(0.036);
+    bm.position.set(pb[0] * 1.014, pb[1] * 1.014, pb[2] * 1.014);
+    this.queryGroup.add(bm, rod([0, 0, 0], pb.map(x => x * 1.4), 0.0055, this.m.beacon));
+    for (const i of winnerSet) this.queryGroup.add(rod([0, 0, 0], pts[i].p, 0.0065, tied ? this.m.tie : this.m.best));
+    if (res.best >= 0 && res.angle > 1e-4) {
+      const ring = circlePoints(pb, res.angle, 160).map(p => new THREE.Vector3(p[0] * 1.007, p[1] * 1.007, p[2] * 1.007));
+      this.queryGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true), 160, 0.0042, 6, true), this.m.beacon));
+    }
+    this.updateCone();
+  }
+
+  updateCone() {
+    if (!this.ok) return;
+    clearGroup(this.coneGroup);
+    const cell = this.hover || (this.res && this.res.leafOfB);
+    if (!S.cone || !cell) return;
+    const R = 1.3, loop = edgeLoop(cell, R, 28), tri = [], rim = [], onSphere = [];
+    for (let i = 0; i < loop.length; i++) tri.push(0, 0, 0, ...loop[i], ...loop[(i + 1) % loop.length]);
+    const faces = new THREE.Mesh(geo(tri), this.m.coneFace);
+    faces.renderOrder = 1;
+    loopToSegments(loop, rim);
+    loopToSegments(edgeLoop(cell, 1.006, 28), onSphere);
+    this.coneGroup.add(faces, new THREE.LineSegments(geo(rim), this.m.coneLine), new THREE.LineSegments(geo(onSphere), this.m.coneLine));
+    for (const [a, c] of [[cell.a0, cell.c0], [cell.a1, cell.c0], [cell.a1, cell.c1], [cell.a0, cell.c1]]) {
+      this.coneGroup.add(rod([0, 0, 0], unit(faceDir(cell.f, a, c)).map(x => x * R), 0.0035, this.m.coneEdge));
+    }
+  }
+
+  render() {
+    if (!this.ok || !S.q) return;
+    this.world.quaternion.copy(S.q);
+    this.camera.position.set(0, 0, S.dist);
+    this.camera.lookAt(0, 0, 0);
+    this.sphere.material.opacity = S.opacity;
+    this.renderer.setClearColor(PAL.panel, 1);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  resize() {
+    const box = this.canvas.parentElement, w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    scheduleRender();
+  }
+
+  bindPointer() {
+    const c = this.canvas, ptrs = new Map();
+    let tap = null;
+    c.addEventListener('pointerdown', e => {
+      c.setPointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      tap = ptrs.size === 1 ? { moved: 0 } : null;
+      c.classList.add('dragging');
+    });
+    c.addEventListener('pointermove', e => {
+      if (!ptrs.has(e.pointerId)) return;
+      const [x0, y0] = ptrs.get(e.pointerId);
+      if (ptrs.size === 1) {
+        rotateBy(e.clientX - x0, e.clientY - y0);
+        if (tap) tap.moved += Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0);
+      } else if (ptrs.size === 2) {
+        const other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1];
+        const before = Math.hypot(x0 - other[0], y0 - other[1]), after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
+        if (before > 0 && after > 0) zoomBy(before / after);
+      }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    const end = e => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (e.type === 'pointerup' && tap && tap.moved < 5 && ptrs.size === 0) this.pick(e);
+      if (ptrs.size === 0) { tap = null; c.classList.remove('dragging'); }
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    c.addEventListener('keydown', e => {
+      const step = 14, keys = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (keys[e.key]) { e.preventDefault(); rotateBy(...keys[e.key]); }
+      else if (e.key === '+' || e.key === '=') zoomBy(0.9);
+      else if (e.key === '-') zoomBy(1.1);
+    });
+  }
+
+  pick(e) {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.world.quaternion.copy(S.q);
+    this.camera.position.set(0, 0, S.dist);
+    this.camera.lookAt(0, 0, 0);
+    this.scene.updateMatrixWorld(true);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.intersectObject(this.sphere, false)[0];
+    if (!hit) return;
+    const local = hit.point.clone().applyQuaternion(S.q.clone().invert());
+    setBeacon([local.x, local.y, local.z]);
+  }
+
+  faceCoords(e) {
+    const pt = this.svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const q = pt.matrixTransform(this.svg.getScreenCTM().inverse());
+    const a = q.x / 100, c = -q.y / 100;
+    return Math.abs(a) <= 1 && Math.abs(c) <= 1 ? { a, c } : null;
+  }
+
+  bindFace() {
+    this.svg.addEventListener('pointermove', e => {
+      if (!DATA) return;
+      const fc = this.faceCoords(e);
+      const leaf = fc ? findLeaf(DATA.trees[this.kind].root.children[currentFace()], fc.a, fc.c) : null;
+      if (leaf !== this.hover) { this.hover = leaf; this.updateCone(); drawFace(this); scheduleRender(); }
+    });
+    this.svg.addEventListener('pointerleave', () => {
+      if (!this.hover) return;
+      this.hover = null; this.updateCone(); drawFace(this); scheduleRender();
+    });
+    this.svg.addEventListener('click', e => {
+      const fc = this.faceCoords(e);
+      if (fc) setBeacon(faceDir(currentFace(), fc.a, fc.c));
+    });
+  }
+}
+
+// ---------- face view (SVG, 100 units per face coordinate) ----------
+function drawFace(v) {
+  const U = 100, f = currentFace(), tree = DATA.trees[v.kind], res = v.res, faceRoot = tree.root.children[f];
+  const ax = f >> 1, s = (f & 1) ? -1 : 1, { j, k } = AX[ax], den = s > 0 ? AXN[ax] : `|${AXN[ax]}|`;
+  const rect = (n, cls) => `<rect class="${cls}" x="${n.a0 * U}" y="${n.c0 * U}" width="${(n.a1 - n.a0) * U}" height="${(n.c1 - n.c0) * U}"/>`;
+  const line = (a0, c0, a1, c1, w) => `<line class="fv-cut" stroke-width="${w}" x1="${a0 * U}" y1="${c0 * U}" x2="${a1 * U}" y2="${c1 * U}"/>`;
+  let h = `<rect class="fv-bg" x="-100" y="-100" width="200" height="200"/><g transform="scale(1,-1)">`;
+  h += `<clipPath id="clip-${v.kind}"><rect x="-100" y="-100" width="200" height="200"/></clipPath>`;
+  walk(faceRoot, n => {
+    if (res.pruned.has(n)) { h += rect(n, 'fv-pruned'); return false; }
+    if (n.leaf && n === res.leafOfB) h += rect(n, 'fv-leaf');
+    else if (n.leaf && res.visited.has(n)) h += rect(n, 'fv-searched');
+    return true;
+  });
+  walk(faceRoot, n => {
+    if (n.leaf) return false;
+    const w = Math.max(0.7, 2.6 - 0.45 * n.depth).toFixed(2);
+    if (tree.kind === 'kd') {
+      h += n.axis === 'a' ? line(n.split, n.c0, n.split, n.c1, w) : line(n.a0, n.split, n.a1, n.split, w);
+    } else {
+      h += line(n.am, n.c0, n.am, n.c1, w) + line(n.a0, n.cm, n.a1, n.cm, w);
+    }
+    return true;
+  });
+  const coneCell = S.cone ? (v.hover || res.leafOfB) : null;
+  if (coneCell && coneCell.f === f) h += rect(coneCell, 'fv-cone');
+  if (res.best >= 0 && res.angle > 1e-4) {
+    let d = '', pen = false;
+    for (const p of circlePoints(unit(S.ub), res.angle, 360)) {
+      const wv = s * p[ax];
+      if (wv < 0.05) { pen = false; continue; }
+      const a = p[j] / wv, c = p[k] / wv;
+      if (Math.abs(a) > 4 || Math.abs(c) > 4) { pen = false; continue; }
+      d += `${pen ? 'L' : 'M'}${(a * U).toFixed(2)} ${(c * U).toFixed(2)}`;
+      pen = true;
+    }
+    if (d) h += `<path class="fv-circle" clip-path="url(#clip-${v.kind})" d="${d}Z"/>`;
+  }
+  const winnerSet = new Set(res.best >= 0 ? [res.best, ...res.ties] : []), tied = res.ties.length > 0;
+  for (const p of DATA.pts) {
+    if (p.f !== f) continue;
+    const cls = winnerSet.has(p.i) ? (tied ? 'tie' : 'best') : res.considered.has(p.i) ? 'c' : '';
+    const r = cls === 'best' || cls === 'tie' ? 4.6 : cls === 'c' ? 2.8 : 2.2;
+    h += `<circle class="fv-pt ${cls}" cx="${(p.a * U).toFixed(2)}" cy="${(p.c * U).toFixed(2)}" r="${r}"><title>v${p.i + 1} = (${p.uv.join(', ')})</title></circle>`;
+  }
+  const fb = faceOf(S.ub);
+  if (fb.f === f) {
+    const x = fb.a * U, y = fb.c * U;
+    h += `<path class="fv-b" d="M${x} ${y + 5.5}L${x + 5.5} ${y}L${x} ${y - 5.5}L${x - 5.5} ${y}Z"/>`;
+  }
+  h += `</g>`;
+  h += `<text class="fv-title" x="-100" y="-107">Face ${FACE_NAMES[f]}</text>`;
+  for (const t of [-1, 0, 1]) {
+    h += `<text class="fv-txt" x="${t * U}" y="111" text-anchor="middle">${t < 0 ? '−1' : t}</text>`;
+    h += `<text class="fv-txt" x="-105" y="${-t * U + 2.5}" text-anchor="end">${t < 0 ? '−1' : t}</text>`;
+  }
+  h += `<text class="fv-txt" x="0" y="124" text-anchor="middle">a = ${AXN[j]}/${den}</text>`;
+  h += `<text class="fv-txt" transform="translate(-122 0) rotate(-90)" text-anchor="middle">c = ${AXN[k]}/${den}</text>`;
+  v.svg.innerHTML = h;
+  v.caption.textContent = 'The face seen in its coordinates a and c. Earlier cuts are drawn thicker.';
+}
+
+function renderStats(v) {
+  const t = DATA.trees[v.kind].stats, r = v.res, d = DATA.pts.length, st = name => $(`[data-st="${name}"]`, v.el);
+  st('tree').textContent = `${t.cells} cells, ${t.leaves} leaves${t.empty ? ` (${t.empty} empty)` : ''}, depth ${t.depth} below the faces`;
+  st('search').textContent = `searched ${r.visited.size} cells, skipped ${r.pruned.size} by the prune test`;
+  const pct = d ? (100 * r.considered.size / d) : 0;
+  st('considered').innerHTML = `${r.considered.size} of ${d} neighbors <span class="meter" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>`;
+  const same = winners(r) === winners(v.lin);
+  const check = `<span class="${same ? 'good' : 'bad'}">${same ? 'same as the linear scan' : 'differs from the linear scan'}</span>`;
+  if (r.best < 0) st('steepest').innerHTML = `none: no neighbor descends · ${check}`;
+  else if (r.ties.length) st('steepest').innerHTML = `tie between ${[r.best, ...r.ties].sort((x, y) => x - y).map(vname).join(', ')} at ${(r.angle * 180 / Math.PI).toFixed(1)}° · ${check}`;
+  else st('steepest').innerHTML = `${vname(r.best)}, ${(r.angle * 180 / Math.PI).toFixed(1)}° from p<sub>b</sub> · ${check}`;
+}
+
+function renderBeacon() {
+  const isInt = S.ub.every(Number.isInteger);
+  const shown = isInt ? S.ub : unit(S.ub).map(x => x.toFixed(2));
+  $('#beaconOut').innerHTML = `ub ${isInt ? '=' : '≈'} (${shown.join(', ')}), face ${FACE_NAMES[faceOf(S.ub).f]}`;
+}
+
+function requery() {
+  const lin = linearScan(DATA.pts, S.ub);
+  for (const v of views) {
+    v.res = search(DATA.trees[v.kind], DATA.pts, S.ub);
+    v.lin = lin;
+    if (v.ok) v.setQuery();
+    renderStats(v);
+    drawFace(v);
+  }
+  renderBeacon();
+  scheduleRender();
+}
+
+function setBeacon(ub) {
+  if (!(dot(ub, ub) > 0)) return;
+  S.ub = ub;
+  requery();
+}
+
+function regenerate() {
+  const pts = makePoints(makeNeighbors(S.kind, S.n, S.seed));
+  DATA = { pts, trees: { kd: buildTree('kd', pts, S.K), quad: buildTree('quad', pts, S.K) } };
+  for (const v of views) { v.hover = null; if (v.ok) v.setData(); }
+  const fixed = S.kind === 'grid' || S.kind === 'example';
+  $('#count').disabled = fixed;
+  $('#countOut').textContent = pts.length;
+  requery();
+}
+
+function applyTheme() {
+  PAL = readPalette();
+  for (const v of views) if (v.ok) { v.makeMats(); v.setData(); if (v.res) v.setQuery(); }
+  scheduleRender();
+}
+
+// ---------- start ----------
+PAL = readPalette();
+views.push(new View('kd', $('#kd')), new View('quad', $('#quad')));
+if (typeof THREE !== 'undefined') {
+  S.q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...unit(S.ub)), new THREE.Vector3(0.32, 0.36, 1).normalize());
+}
+regenerate();
+
+$('#dataset').addEventListener('change', e => {
+  S.kind = e.target.value;
+  if (S.kind === 'example') S.ub = [4, 3, 2];
+  regenerate();
+});
+$('#count').addEventListener('input', e => { S.n = +e.target.value; $('#countOut').textContent = S.n; regenerate(); });
+$('#leaf').addEventListener('input', e => { S.K = +e.target.value; $('#leafOut').textContent = S.K; regenerate(); });
+$('#reseed').addEventListener('click', () => { S.seed++; regenerate(); });
+$('#resetB').addEventListener('click', () => setBeacon([4, 3, 2]));
+$('#opacity').addEventListener('input', e => { S.opacity = +e.target.value / 100; scheduleRender(); });
+$('#showCone').addEventListener('change', e => {
+  S.cone = e.target.checked;
+  for (const v of views) { v.updateCone(); drawFace(v); }
+  scheduleRender();
+});
+$('#faceSel').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S.face = b.dataset.face === 'auto' ? 'auto' : +b.dataset.face;
+  for (const x of $('#faceSel').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  for (const v of views) { v.hover = null; v.updateCone(); drawFace(v); }
+  scheduleRender();
+});
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>

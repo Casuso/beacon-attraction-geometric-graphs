@@ -5,7 +5,10 @@ using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.Tests.Conformance;
 
-/// <summary>conformance/predicates: P1, P2 and P3 on explicit integer vectors.</summary>
+/// <summary>
+/// conformance/predicates: P1, P2 and P3 on explicit integer vectors, and the decisions of the
+/// neighbor indexes (the angular order, the cube face, the half-space test).
+/// </summary>
 [Trait("Category", "Conformance")]
 public class PredicateConformanceTests
 {
@@ -16,6 +19,10 @@ public class PredicateConformanceTests
     public static TheoryData<string> P3Cases() => CaseNames("predicates/p3.json");
 
     public static TheoryData<string> AngularOrderCases() => CaseNames("predicates/angular-order.json");
+
+    public static TheoryData<string> CubeFaceCases() => CaseNames("predicates/cube-face.json");
+
+    public static TheoryData<string> HalfSpaceCases() => CaseNames("predicates/half-space.json");
 
     [Theory]
     [MemberData(nameof(P1Cases))]
@@ -90,6 +97,39 @@ public class PredicateConformanceTests
         if (FitsInt128(pq, pr))
         {
             Assert.Equal(expected, Math.Sign(Predicates.AngularOrder((Int128)pq[0], (Int128)pq[1], (Int128)pr[0], (Int128)pr[1])));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CubeFaceCases))]
+    public void CubeFace(string name)
+    {
+        var c = Case("predicates/cube-face.json", name);
+        var pq = Vector(c, "pq");
+        var expected = c.GetProperty("expected");
+        var face = new CubeFace(expected.GetProperty("axis").GetInt32(), expected.GetProperty("sign").GetInt32());
+
+        Assert.Equal(face, Predicates.Face<BigInteger>(pq));
+        if (FitsInt128(pq))
+        {
+            Assert.Equal(face, Predicates.Face<Int128>(ToInt128(pq)));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(HalfSpaceCases))]
+    public void HalfSpace(string name)
+    {
+        var c = Case("predicates/half-space.json", name);
+        var h = Vector(c, "h");
+        var pq = Vector(c, "pq");
+        var pb = Vector(c, "pb");
+        var expected = c.GetProperty("expected").GetBoolean();
+
+        Assert.Equal(expected, Predicates.HalfSpaceLessSteep<BigInteger>(h, pq, pb));
+        if (FitsInt128(h, pq, pb))
+        {
+            Assert.Equal(expected, Predicates.HalfSpaceLessSteep<Int128>(ToInt128(h), ToInt128(pq), ToInt128(pb)));
         }
     }
 

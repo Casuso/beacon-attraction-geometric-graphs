@@ -3,8 +3,9 @@ using System.Numerics;
 namespace BeaconAttraction.Numerics;
 
 /// <summary>
-/// The exact predicates P1–P3 (MODEL.md §5) and the 2D angular order (MODEL.md §7), written
-/// once for any integer type. The <see cref="Int128"/> instantiation is only used when
+/// The exact predicates P1–P3 (MODEL.md §5), and the decisions of the neighbor indexes
+/// (MODEL.md §7): the 2D angular order, and the cone k-d tree's faces, face coordinates and
+/// half-space test. Written once for any integer type. The <see cref="Int128"/> instantiation is only used when
 /// <see cref="ArithmeticBounds"/> says it is safe; every operation is checked anyway, so an
 /// overflow throws instead of wrapping. The arithmetic is in <see cref="VectorMath"/>.
 /// </summary>
@@ -118,6 +119,77 @@ internal static class Predicates
 
         // Same half: pq comes first when pr is counterclockwise from it, pq × pr > 0.
         return -T.Sign(VectorMath.Cross(pqX, pqY, prX, prY));
+    }
+
+    /// <summary>
+    /// The face of the cube that the nonzero direction <paramref name="pq"/> points through
+    /// (MODEL.md §7, cone k-d tree): the axis of its largest component in absolute value (the
+    /// lowest such axis on ties), and that component's sign.
+    /// </summary>
+    public static CubeFace Face<T>(ReadOnlySpan<T> pq)
+        where T : IBinaryInteger<T>
+    {
+        var axis = 0;
+        for (var i = 1; i < pq.Length; i++)
+        {
+            if (T.Abs(pq[i]) > T.Abs(pq[axis]))
+            {
+                axis = i;
+            }
+        }
+
+        return new CubeFace(axis, pq[axis] > T.Zero ? 1 : -1);
+    }
+
+    /// <summary>
+    /// The order of two directions of the same face by their face coordinate on
+    /// <paramref name="axis"/> (MODEL.md §7, cone k-d tree): <c>pqⱼ / (s·pqᵢ)</c> against
+    /// <c>prⱼ / (s·prᵢ)</c>. Like <see cref="IComparable{T}.CompareTo"/>: negative if
+    /// <paramref name="pq"/>'s is smaller, positive if <paramref name="pr"/>'s is, zero if they
+    /// are equal.
+    /// </summary>
+    public static int FaceCoordinateOrder<T>(ReadOnlySpan<T> pq, ReadOnlySpan<T> pr, CubeFace face, int axis)
+        where T : IBinaryInteger<T>
+    {
+        // Both denominators are positive (s·pqᵢ = |pqᵢ| on the face), so cross-multiplying keeps
+        // the order: pqⱼ·|prᵢ| against prⱼ·|pqᵢ|.
+        var left = checked(pq[axis] * T.Abs(pr[face.Axis]));
+        var right = checked(pr[axis] * T.Abs(pq[face.Axis]));
+        return left.CompareTo(right);
+    }
+
+    /// <summary>
+    /// The half-space test (MODEL.md §7, cone k-d tree): whether every direction <c>pr</c> with
+    /// <c>normal·pr ≥ 0</c> is strictly less steep than <paramref name="pq"/>, which must pass P1.
+    /// </summary>
+    public static bool HalfSpaceLessSteep<T>(ReadOnlySpan<T> normal, ReadOnlySpan<T> pq, ReadOnlySpan<T> pb)
+        where T : IBinaryInteger<T> =>
+        HalfSpaceLessSteep(
+            VectorMath.Dot(normal, pb), VectorMath.Dot(normal, normal), VectorMath.Dot(pq, pb), VectorMath.Dot(pq, pq), VectorMath.Dot(pb, pb));
+
+    /// <summary>
+    /// The half-space test from its numbers: <c>h·pb</c> and <c>|h|²</c> for the half-space's
+    /// normal <c>h</c>, then <c>pq·pb &gt; 0</c> and <c>|pq|²</c>, then <c>|pb|²</c>. Same answer
+    /// as <see cref="HalfSpaceLessSteep{T}(ReadOnlySpan{T}, ReadOnlySpan{T}, ReadOnlySpan{T})"/>.
+    /// </summary>
+    public static bool HalfSpaceLessSteep<T>(T normalDot, T normalSquaredLength, T dot, T squaredLength, T beaconSquaredLength)
+        where T : IBinaryInteger<T>
+    {
+        if (!P1(dot))
+        {
+            throw new ArgumentException("The half-space test compares with a direction that passes P1 (pq·pb > 0).", nameof(dot));
+        }
+
+        if (normalDot >= T.Zero)
+        {
+            return false;   // pb is in the half-space, or on its plane
+        }
+
+        // sin² of the angle from pb to the half-space against sin² of the angle from pb to pq,
+        // both multiplied by |h|²·|pq|²·|pb|²: (h·pb)²·|pq|² > |h|²·(|pq|²·|pb|² − (pq·pb)²).
+        var left = checked(checked(normalDot * normalDot) * squaredLength);
+        var right = checked(normalSquaredLength * checked(checked(squaredLength * beaconSquaredLength) - checked(dot * dot)));
+        return left > right;
     }
 
     /// <summary>Angles in [0°, 180°): <c>y &gt; 0</c>, or <c>y = 0</c> and <c>x &gt; 0</c>.</summary>

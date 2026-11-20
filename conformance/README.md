@@ -9,7 +9,7 @@ the expected values. The behavior being tested is specified in
 
 | Folder | What it tests |
 |---|---|
-| `predicates/` | P1, P2 and P3 on explicit vectors, and the 2D angular order |
+| `predicates/` | P1, P2 and P3 on explicit vectors, and the decisions of the neighbor indexes: the 2D angular order, the cube face and the half-space test |
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
@@ -73,6 +73,8 @@ beacon. P2 cases always satisfy the P1 precondition (`pq·pb > 0` and `pr·pb > 
 | `p2.json` | `pb`, `pq`, `pr` | `1` if `pq` is strictly steeper, `-1` if `pr` is, `0` on a tie |
 | `p3.json` | `u`, `v`, `b` (points) | `{"t": "n/d", "region": "reach_u" \| "interior" \| "reach_v"}` |
 | `angular-order.json` | `pq`, `pr` (2D, nonzero) | `-1` if `pq` comes first counterclockwise from the positive x axis, `1` if `pr` does, `0` if they point the same way (MODEL.md §7) |
+| `cube-face.json` | `pq` (nonzero) | `{"axis": i, "sign": 1 \| -1}`: the face of the cube `pq` points through, axes numbered from 0 (x) (MODEL.md §7, cone k-d tree) |
+| `half-space.json` | `h`, `pq`, `pb` (`pq·pb > 0`) | `true` if every direction `pr` with `h·pr ≥ 0` is strictly less steep than `pq` (MODEL.md §7, the half-space test) |
 
 `t` appears only in P3 predicate cases, where it is the quantity under test. No fate
 reports it (MODEL.md §5).

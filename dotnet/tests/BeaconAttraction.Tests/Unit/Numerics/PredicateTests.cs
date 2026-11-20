@@ -76,4 +76,51 @@ public class PredicateTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Predicates.P3<Int128>(1, 0));
     }
+
+    /// <summary>MODEL.md §7 examples: the largest component in absolute value, the lowest axis on ties.</summary>
+    [Theory]
+    [InlineData(4, 3, 2, 0, 1)]     // face (x, +)
+    [InlineData(1, -5, 2, 1, -1)]   // face (y, −)
+    [InlineData(-2, 1, 2, 0, -1)]   // x and z tie: face (x, −)
+    [InlineData(0, 3, -3, 1, 1)]    // y and z tie: face (y, +)
+    [InlineData(0, 0, -7, 2, -1)]   // face (z, −)
+    public void Face_IsTheLargestComponent_LowestAxisOnTies(int x, int y, int z, int axis, int sign)
+    {
+        Assert.Equal(new CubeFace(axis, sign), Predicates.Face<Int128>([x, y, z]));
+    }
+
+    /// <summary>
+    /// On face (x, −), the face coordinate on y of (−4, 2, 0) is 2/4 and that of (−10, 3, 1) is
+    /// 3/10: 2·10 = 20 > 3·4 = 12. (−2, 1, 1) has 1/2 too: a tie.
+    /// </summary>
+    [Fact]
+    public void FaceCoordinateOrder_CrossMultiplies()
+    {
+        var face = new CubeFace(Axis: 0, Sign: -1);
+
+        Assert.True(Predicates.FaceCoordinateOrder<Int128>([-4, 2, 0], [-10, 3, 1], face, axis: 1) > 0);
+        Assert.True(Predicates.FaceCoordinateOrder<Int128>([-10, 3, 1], [-4, 2, 0], face, axis: 1) < 0);
+        Assert.Equal(0, Predicates.FaceCoordinateOrder<Int128>([-4, 2, 0], [-2, 1, 1], face, axis: 1));
+    }
+
+    /// <summary>
+    /// MODEL.md §7 example: <c>ub = (4, 3, 2)</c> and the steepest neighbor so far
+    /// <c>uv = (1, 1, 1)</c>, so <c>|uv|² = 3</c> and <c>|uv|²·|ub|² − (uv·ub)² = 6</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(0, -1, 0, true)]    // y ≤ 0: 9·3 = 27 > 1·6
+    [InlineData(-1, 0, 0, true)]    // −x ≥ 0: 16·3 = 48 > 1·6
+    [InlineData(-1, 1, 0, false)]   // y − x ≥ 0: 1·3 = 3 < 2·6 = 12
+    [InlineData(-1, 0, 1, false)]   // z − x ≥ 0: 4·3 = 12 = 2·6, and (1, 1, 1) lies on the plane
+    [InlineData(1, 0, 0, false)]    // x ≥ 0 holds ub itself
+    public void HalfSpaceLessSteep_Example(int hx, int hy, int hz, bool expected)
+    {
+        Assert.Equal(expected, Predicates.HalfSpaceLessSteep<Int128>([hx, hy, hz], [1, 1, 1], [4, 3, 2]));
+    }
+
+    [Fact]
+    public void HalfSpaceLessSteep_WithoutP1_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => Predicates.HalfSpaceLessSteep<Int128>([0, -1, 0], [-1, 0, 0], [4, 3, 2]));
+    }
 }
