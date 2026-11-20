@@ -5,27 +5,39 @@ namespace BeaconAttraction.Tests.Unit;
 /// <summary>The cone k-d tree (MODEL.md §7) on small 3D examples.</summary>
 public class KDTreeIndexTests
 {
-    [Fact]
-    public void ToFrozen_UsesTheConeKDTree_InThreeDimensions()
+    /// <summary>
+    /// From 3D on, with the measured defaults (docs/API.md): a vertex with at most
+    /// <c>d·(d + 1)</c> neighbors is scanned, and leaves hold 4 neighbors in 3D, 8 above.
+    /// </summary>
+    [Theory]
+    [InlineData(3, 12, 4)]
+    [InlineData(4, 20, 8)]
+    [InlineData(5, 30, 8)]
+    [InlineData(6, 42, 8)]
+    public void ToFrozen_UsesTheConeKDTree_FromThreeDimensions(int dimension, int scanDegree, int leafSize)
     {
-        var g = new GeometricGraph(dimension: 3, decimals: 0);
-        g.AddVertex(0, 0, 0);
-        g.AddVertex(1, 2, 2);
+        var g = new GeometricGraph(dimension, decimals: 0);
+        g.AddVertex(new decimal[dimension]);
+        g.AddVertex([.. Enumerable.Range(1, dimension).Select(x => (decimal)x)]);
         g.AddEdge(0, 1);
 
-        Assert.IsType<KDTreeIndex>(((IGraphView)g.ToFrozen()).NeighborIndex);
+        var index = Index(g.ToFrozen());
+
+        Assert.Equal(scanDegree, index.ScanDegree);
+        Assert.Equal(leafSize, index.LeafSize);
     }
 
     /// <summary>
     /// The research note's example: <c>u = (0, 0, 0)</c> with neighbors (2, 0, 0), (0, 3, 0),
     /// (0, 0, 1), (1, 1, 1), (−1, 0, 0), and <c>b = (4, 3, 2)</c>. (1, 1, 1) is the steepest,
-    /// and P3 gives <c>n = 9 ≥ m = 3</c>, so the step reaches it. With leaf size 1 the search
-    /// goes through the tree; with 8 the vertex is a single leaf.
+    /// and P3 gives <c>n = 9 ≥ m = 3</c>, so the step reaches it. Searched with leaves of 1 and
+    /// of 8 (a single leaf per face), and scanned with the defaults.
     /// </summary>
     [Theory]
-    [InlineData(1)]
-    [InlineData(8)]
-    public void Search_FindsTheSteepestNeighborOfTheExample(int leafSize)
+    [InlineData(0, 1)]
+    [InlineData(0, 8)]
+    [InlineData(null, null)]
+    public void Search_FindsTheSteepestNeighborOfTheExample(int? scanDegree, int? leafSize)
     {
         var g = new GeometricGraph(dimension: 3, decimals: 0);
         g.AddVertex(0, 0, 0);
@@ -40,7 +52,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, leafSize)).CreateSearch<Int128>(6);
+        var search = Index(new FrozenGeometricGraph(g, scanDegree, leafSize)).CreateSearch<Int128>(6);
 
         Assert.Equal(new Step(StepKind.Moves, 4), search.Steepest(0));
     }
@@ -68,7 +80,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, leafSize: 1)).CreateSearch<Int128>(7);
+        var search = Index(new FrozenGeometricGraph(g, scanDegree: 0, leafSize: 1)).CreateSearch<Int128>(7);
 
         Assert.Equal(Step.Of(StepKind.Tie), search.Steepest(0));
     }
@@ -102,13 +114,32 @@ public class KDTreeIndexTests
         Assert.Equal([0, 9, 18, 21, 24, 25, 26], index.FaceStarts(0).ToArray());
     }
 
+    /// <summary>A vertex with at most the scan degree (12 in 3D) has no tree: its neighbors keep the source's order.</summary>
+    [Fact]
+    public void Build_LeavesScannedVerticesAsTheyAre()
+    {
+        var g = new GeometricGraph(dimension: 3, decimals: 0);
+        g.AddVertex(0, 0, 0);
+        g.AddVertex(0, 0, -1);
+        g.AddVertex(1, 0, 0);
+        g.AddVertex(0, 1, 0);
+        g.AddEdge(0, 2);
+        g.AddEdge(0, 1);
+        g.AddEdge(0, 3);
+
+        var f = g.ToFrozen();
+
+        Assert.Equal([2, 1, 3], f.Neighbors(0));
+        Assert.Equal(new int[7], Index(f).FaceStarts(0).ToArray());
+    }
+
     [Fact]
     public void Search_HandlesTheBeaconAndAVertexWithoutNeighbors()
     {
         var g = new GeometricGraph(dimension: 3, decimals: 0);
         g.AddVertex(0, 0, 0);
         g.AddVertex(5, 5, 5);
-        var search = Index(new FrozenGeometricGraph(g, leafSize: 1)).CreateSearch<Int128>(1);
+        var search = Index(new FrozenGeometricGraph(g, scanDegree: 0, leafSize: 1)).CreateSearch<Int128>(1);
 
         Assert.Equal(Step.Of(StepKind.NoDescent), search.Steepest(0));
         Assert.Equal(Step.Of(StepKind.AtBeacon), search.Steepest(1));

@@ -15,7 +15,7 @@ public class NeighborIndexTests
     [InlineData(4, -1, 1)]
     public void CircularSearch_FindsTheSteepestNeighborOfTheExample(int bx, int by, int steepest)
     {
-        var f = Example(bx, by).ToFrozen();
+        var f = new FrozenGeometricGraph(Example(bx, by), scanDegree: 0);   // searched, not scanned
         var search = ((IGraphView)f).NeighborIndex.CreateSearch<Int128>(5);
 
         Assert.Equal(new Step(StepKind.Moves, steepest), search.Steepest(0));
@@ -32,12 +32,21 @@ public class NeighborIndexTests
         Assert.IsType<CircularIndex>(((IGraphView)f).NeighborIndex);
     }
 
+    /// <summary>The measured scan degree (docs/API.md): up to 4 neighbors, the scan is faster.</summary>
     [Fact]
-    public void ToFrozen_UsesTheLinearScan_AboveThreeDimensions()
+    public void ToFrozen_ScansUpToFourNeighbors_In2D()
     {
-        var g = new GeometricGraph(dimension: 4, decimals: 0);
-        g.AddVertex(0, 0, 0, 0);
-        g.AddVertex(1, 2, 2, 1);
+        var index = Assert.IsType<CircularIndex>(((IGraphView)Example(4, 3).ToFrozen()).NeighborIndex);
+
+        Assert.Equal(4, index.ScanDegree);
+    }
+
+    [Fact]
+    public void ToFrozen_UsesTheLinearScan_In1D()
+    {
+        var g = new GeometricGraph(dimension: 1, decimals: 0);
+        g.AddVertex(0);
+        g.AddVertex(2);
         g.AddEdge(0, 1);
 
         Assert.IsType<LinearIndex>(((IGraphView)g.ToFrozen()).NeighborIndex);
@@ -55,7 +64,7 @@ public class NeighborIndexTests
         g.AddVertex(1, 0);
         g.AddVertex(5, 5);
         g.AddEdge(0, 1);
-        var search = ((IGraphView)g.ToFrozen()).NeighborIndex.CreateSearch<Int128>(1);
+        var search = ((IGraphView)new FrozenGeometricGraph(g, scanDegree: 0)).NeighborIndex.CreateSearch<Int128>(1);
 
         Assert.Equal(new Step(StepKind.Moves, 1), search.Steepest(0));
         Assert.Equal(Step.Of(StepKind.NoDescent), search.Steepest(2));

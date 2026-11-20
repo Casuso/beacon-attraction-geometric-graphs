@@ -330,7 +330,7 @@ A consequence used to compute the kernel (not stated in the thesis):
 
 | Works in any dimension | Planar only |
 |---|---|
-| The model, P1, P3, P2 (cosine form), the cone k-d tree (used in 3D) | P2 tangent form, angular order |
+| The model, P1, P3, P2 (cosine form), the cone k-d tree (from 3D) | P2 tangent form, angular order |
 | Paths, attraction forest, `F_b`, kernel by linear scan | Circular sorting of neighbors and binary-search algorithms |
 
 A **neighbor index** answers the one question a steepest step asks of the geometry: at
@@ -347,12 +347,14 @@ they differ only in cost.
   each and P2 between them. Every other neighbor is strictly less steep than one of the
   two, so the only possible tie is between them. Two neighbors cannot share a direction in
   a valid graph (one would lie on the other's edge, M2).
-- **Cone k-d tree**, 3D (below): each vertex's neighbors are grouped by the face of a
-  cube around `u` and arranged as a k-d tree within each face. A step goes down toward
-  `ub`, then back up, skipping every part proven strictly less steep than the steepest
-  neighbor so far. Usually `O(log deg u)`, and `O(deg u)` at worst. It is defined in any
-  dimension from 3; above 3D the linear scan is used until benchmarks show the tree pays
-  off.
+- **Cone k-d tree**, any dimension from 3 (below): each vertex's neighbors are grouped by
+  the face of a cube around `u` and arranged as a k-d tree within each face. A step goes
+  down toward `ub`, then back up, skipping every part proven strictly less steep than the
+  steepest neighbor so far. Usually `O(log deg u)`, and `O(deg u)` at worst.
+
+An index may **scan** a vertex with few neighbors instead of searching its structure: the
+answer is the same, and below some degree the scan is faster. The degree is a constant of
+each implementation, chosen by measurement (C#: `docs/API.md`, "Neighbor indexes").
 
 **Angular order.** Directions in the plane are ordered by their angle, counterclockwise
 from the positive x axis, in `[0°, 360°)`. Two exact integer tests decide whether `pq`
@@ -396,8 +398,8 @@ their face coordinate on the first axis `j ≠ i`, and the middle neighbor `w` (
 `⌊n/2⌋`, counting from 0) becomes the part's cut: the neighbors before it form the lower
 part and those after it the upper part. Each of the two is arranged the same way on the
 next axis (the axes `j ≠ i` in increasing order, cycling), while `w` stays in place, until
-a part holds at most `K` neighbors: a **leaf**. `K` is a constant of the implementation; a
-vertex with at most `K` neighbors is simply scanned. The **cut** through `w` is the plane
+a part holds at most `K` neighbors: a **leaf**. `K` is a constant of the implementation. A
+vertex that is scanned (above) needs no tree. The **cut** through `w` is the plane
 through `u` of the directions with `w`'s face coordinate: `h·up = 0`, with
 `h = |uwᵢ|·eⱼ − s·uwⱼ·eᵢ` (`eⱼ` is the unit vector of axis `j`). The lower part lies in
 `h·up ≤ 0` and the upper part in `h·up ≥ 0`. Neighbors with `w`'s face coordinate may be on
@@ -505,9 +507,11 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 | Vertex kernel | `O(VE)` | `O(V²(1 + log(E/V)))` |
 | Is `b` in the vertex kernel? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
 
-In 3D, the cone k-d tree (§7) costs `O(E log² Δ)` to build once (a sort at every level of
-every vertex's tree). A step then costs about `O(log deg u)` when the neighbors' directions
-are spread out, and `O(deg u)` at worst, like the linear scan.
+From 3D on, the cone k-d tree (§7) costs `O(E log² Δ)` to build once (a sort at every level
+of every vertex's tree). A step then costs about `O(log deg u)` when the neighbors'
+directions are spread out, and `O(deg u)` at worst, like the linear scan. The tree's
+constant factor grows with the dimension, so it pays off only at larger degrees: about
+`d·(d + 1)` neighbors in the C# measurements (`docs/API.md`).
 
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
 which is checked first in `O(V + E)`. Otherwise every candidate gets the early-exit test,

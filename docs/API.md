@@ -359,33 +359,74 @@ Rules:
 
 | Index | Search | Used by | Cost per step |
 |---|---|---|---|
-| `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy above 3D | `O(deg u)` |
+| `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy in 1D | `O(deg u)` |
 | `CircularIndex` | `CircularSearch<T>` | the frozen copy in 2D | `O(log deg u)` |
-| `KDTreeIndex` | `KDTreeSearch<T>` | the frozen copy in 3D | about `O(log deg u)`, `O(deg u)` at worst |
+| `KDTreeIndex` | `KDTreeSearch<T>` | the frozen copy from 3D on | about `O(log deg u)`, `O(deg u)` at worst |
 
-`ToFrozen()` picks the index. The 2D and 3D indexes search the frozen copy's own neighbor
-array, so their `Build(graph, neighbors, start)` reorders each vertex's run once, in the
-arithmetic of the queries (MODEL.md §8.2):
+`ToFrozen()` picks the index by dimension. Both indexes search the frozen copy's own
+neighbor array, so their `Build(graph, neighbors, start, ...)` reorders each vertex's run
+once, in the arithmetic of the queries (MODEL.md §8.2):
 
-- `CircularIndex.Build` sorts each run in angular order. The circular index has no other
-  data.
-- `KDTreeIndex.Build` arranges each run as the vertex's cone k-d tree (MODEL.md §7): grouped
-  by face, then each face sorted part by part, so every part of the tree is a range of the
-  run, with its cut's neighbor in the middle. The tree needs no nodes. The index holds only
-  where each face starts: `2d + 1` integers per vertex. Its leaf size is 8: a vertex with at
-  most 8 neighbors is simply scanned. The constant is a guess, to be tuned by benchmarks.
+- `CircularIndex.Build` sorts every run in angular order, so a frozen 2D graph's
+  `Neighbors(u)` is always in that order. The circular index has no other data.
+- `KDTreeIndex.Build` arranges the run of each vertex it searches as that vertex's cone k-d
+  tree (MODEL.md §7): grouped by face, then each face sorted part by part, so every part of
+  the tree is a range of the run, with its cut's neighbor in the middle. The tree needs no
+  nodes. The index holds only where each face starts: `2d + 1` integers per vertex. The
+  runs of scanned vertices keep the source's order.
 - `KDTreeSearch<T>.FindSteepest` searches `ub`'s face first, then each other face unless
   the half-space test rules out one of the face's bounding half-spaces. Within a face, at
   each cut it considers the cut's neighbor, goes first to the side that holds `ub`, and
   searches the other side unless the half-space test rules it out. The recursion is as deep
   as the tree, about `log₂(deg u)`.
 
-Property tests compare both, step by step, with the mutable graph's linear search; the 3D
-ones use leaves of 1 to 8 neighbors so the trees are deep.
+**Scanning small vertices.** The index is per graph, but each search first looks at the
+degree: a vertex with at most the index's `ScanDegree` neighbors is scanned like the linear
+scan, and only larger ones are searched. The answer is the same either way (MODEL.md §7).
 
-The k-d tree is defined in any dimension from 3, and `KDTreeIndex` accepts any such graph.
-Above 3D, `ToFrozen()` keeps the linear scan until benchmarks show the tree pays off: a k-d
-tree helps only when a vertex has many more neighbors than about `2^d`.
+| Index | `ScanDegree` | Leaf size |
+|---|---|---|
+| `CircularIndex` (2D) | 4 (`CircularIndex.DefaultScanDegree`) | — |
+| `KDTreeIndex` (dimension `d ≥ 3`) | `d·(d + 1)`: 12, 20, 30, 42 in 3D–6D (`KDTreeIndex.DefaultScanDegree(d)`) | 4 in 3D, 8 above (`KDTreeIndex.DefaultLeafSize(d)`) |
+
+The values come from `NeighborSearchBenchmarks` (`dotnet/benchmarks`): one step from a vertex
+of a given degree, toward 256 beacons in random directions, in `Int128`. The index and the
+linear scan see the same graph, and the index is forced to search (scan degree 0). Measured
+on an Apple M1 Pro (.NET 10, Arm64); the noise was about 0.3%. Time of the index divided by
+the linear scan's (below 1, the index is faster):
+
+| Degree | 2D circular | | Degree | 3D (leaves of 4) | 4D (8) | 5D (8) | 6D (8) |
+|---|---|---|---|---|---|---|---|
+| 4 | 1.14 | | 10 | 1.06 | | | |
+| 5 | 0.97 | | 12 | 1.02 | | | |
+| 6 | 0.80 | | 16 | 0.82 | 1.09 | | |
+| 8 | 0.69 | | 20 | 0.73 | 1.05 | | |
+| 16 | 0.43 | | 24 | 0.67 | 0.91 | | |
+| 32 | 0.28 | | 32 | 0.55 | 0.76 | 1.04 | |
+| | | | 40 | | 0.69 | 0.91 | 1.16 |
+| | | | 48 | | | 0.80 | 1.02 |
+| | | | 56 | | | 0.72 | 0.97 |
+| | | | 64 | 0.32 | 0.51 | 0.70 | 0.89 |
+| | | | 256 | 0.10 | 0.18 | 0.29 | 0.44 |
+
+The crossovers are about 5 neighbors in 2D, then about 12, 22, 35 and 52 from 3D to 6D.
+`d·(d + 1)` follows them within about 5% of the best choice at every degree measured; `2^d`
+(8, 16, 32, 64) would search too early in 3D and 4D and scan too long in 6D. Above 6D the
+formula is an extrapolation. Leaves of 4 beat leaves of 8 by 4–10% in 3D between 24 and 128
+neighbors; from 5D on, leaves of 8 are 2–5% faster. Leaves of 2 were slower everywhere.
+
+The thresholds lean safe. In `BigInteger` each scanned neighbor costs more, so the index
+wins at smaller degrees. In the benchmark the hub's neighbors lie next to each other in
+memory, which favors the scan; in real graphs they are scattered. To measure again (about
+10 minutes):
+
+```
+dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- --filter '*NeighborSearch*' --job Short --inProcess
+```
+
+Property tests compare both indexes, step by step, with the mutable graph's linear search.
+They use scan degrees of 0 to 3 and leaves of 1 to 8, so small graphs still exercise the
+binary search and deep trees.
 
 A new index (for example, a grid) is another pair: a `NeighborIndex` with the shared data
 and `CreateSearch`, and a `NeighborSearch<T>` with `FindSteepest` and any per-thread
@@ -418,10 +459,9 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
-`ToFrozen()` builds the 2D and 3D indexes sequentially for now. Each vertex writes only its
-own run (and, in 3D, its own face starts), and `Build` keeps no shared state, so its loop
-over the vertices can run in parallel later. A step stays sequential: one search per
-thread.
+`ToFrozen()` builds its index sequentially for now. Each vertex writes only its own run
+(and, from 3D on, its own face starts), and `Build` keeps no shared state, so its loop over
+the vertices can run in parallel later. A step stays sequential: one search per thread.
 
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):

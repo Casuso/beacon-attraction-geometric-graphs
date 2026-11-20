@@ -15,8 +15,8 @@ namespace BeaconAttraction;
 /// Storage: coordinates in one flat array of scaled integers (<c>value · 10^k</c>). Neighbors
 /// in compressed sparse row form: every vertex's neighbors back to back in one array, and
 /// the offset where each vertex's run starts in another. In 2D each run is in angular order,
-/// for the circular index; in 3D it is arranged as a cone k-d tree (MODEL.md §7). Other
-/// dimensions use the linear scan.
+/// for the circular index. From 3D on, the run of each vertex with many neighbors is arranged
+/// as its cone k-d tree (MODEL.md §7); the other runs keep the source's order.
 /// </remarks>
 public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 {
@@ -33,8 +33,11 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     private readonly NeighborIndex _neighborIndex;
 
     /// <param name="source">The graph to copy.</param>
-    /// <param name="leafSize">The cone k-d tree's leaf size (3D); tests make it small to get deep trees.</param>
-    internal FrozenGeometricGraph(IGraphView source, int leafSize = KDTreeIndex.DefaultLeafSize)
+    /// <param name="scanDegree">
+    /// The index's scan degree, or its default. Tests use 0, so every vertex is searched.
+    /// </param>
+    /// <param name="leafSize">The cone k-d tree's leaf size, or its default. Tests make it small to get deep trees.</param>
+    internal FrozenGeometricGraph(IGraphView source, int? scanDegree = null, int? leafSize = null)
     {
         Dimension = source.Dimension;
         _precision = source.Precision;
@@ -56,12 +59,12 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
         _arithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width()), Dimension, reference: false);
 
-        // The 2D and 3D indexes search the neighbor array itself: Build reorders each
-        // vertex's run once.
+        // The indexes search the neighbor array itself: Build reorders each vertex's run once.
+        // Each index scans the vertices with few neighbors.
         _neighborIndex = Dimension switch
         {
-            2 => CircularIndex.Build(this, _neighbors, _start),
-            3 => KDTreeIndex.Build(this, _neighbors, _start, leafSize),
+            2 => CircularIndex.Build(this, _neighbors, _start, scanDegree),
+            >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize),
             _ => new LinearIndex(this),
         };
     }

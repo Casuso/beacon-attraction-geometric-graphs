@@ -34,10 +34,12 @@ Possible variants for later:
       cascade or refuse, to decide then. See `docs/API.md`.
 
 ## Future (not v1)
-- [ ] Cone k-d tree (MODEL.md §7): tune the leaf size (8 for now) by benchmarks, and decide
-      whether 4D and up use it instead of the linear scan. If backing up turns out to
-      dominate a step, consider the direction map (candidate lists per cell, decided when
-      it is built); see `docs/research/neighbor-index-dimensions.md`.
+- [ ] Neighbor index thresholds (`docs/API.md`, "Scanning small vertices"): measured only
+      on Arm64 (Apple M1 Pro), in `Int128`, from 2D to 6D. Measure again on x64 and in
+      `BigInteger`, and above 6D, where `d·(d + 1)` is an extrapolation.
+- [ ] If backing up turns out to dominate a step of the cone k-d tree, consider the
+      direction map (candidate lists per cell, decided when it is built); see
+      `docs/research/neighbor-index-dimensions.md`.
 - [ ] The vertex-kernel bound `O(V²(1 + log(E/V)))` assumes a logarithmic step. The cone
       k-d tree is logarithmic when directions are spread out, `O(deg u)` at worst: decide
       whether MODEL.md §9 states a 3D bound.

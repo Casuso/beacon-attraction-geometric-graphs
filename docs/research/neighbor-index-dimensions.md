@@ -15,7 +15,9 @@ discussion that followed:
   (MODEL.md §8.2), so no graph moves to `BigInteger` because of it.
 - **Cuts go through the middle neighbor's own direction,** not through dyadic values: the
   tree stays exactly balanced and needs no stored nodes, at no cost in bit length.
-- **Above 3D,** the frozen copy keeps the linear scan until benchmarks decide.
+- **Above 3D too:** benchmarks (2026-11-20) showed the tree pays off from about `d·(d + 1)`
+  neighbors (12, 22, 35 and 52 from 3D to 6D), so the frozen copy uses it in every
+  dimension from 3 and scans the vertices below that degree (`docs/API.md`).
 - **The direction map** stays an option if benchmarks show that backing up dominates a step.
 - An interactive comparison of the k-d tree and the quadtree on the sphere is in
   [`cone-trees.html`](cone-trees.html).
