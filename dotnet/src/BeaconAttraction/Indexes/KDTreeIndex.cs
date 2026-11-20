@@ -1,5 +1,6 @@
 using System.Numerics;
 using BeaconAttraction.Numerics;
+using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction.Indexes;
 
@@ -68,8 +69,14 @@ internal sealed class KDTreeIndex : NeighborIndex
     /// <param name="start">Where each vertex's neighbors start, then their total.</param>
     /// <param name="scanDegree">Defaults to <see cref="DefaultScanDegree"/>; tests use 0 to search every vertex.</param>
     /// <param name="leafSize">The most neighbors a leaf holds, at least 1. Defaults to <see cref="DefaultLeafSize"/>.</param>
+    /// <param name="parallel">If given, the vertices are arranged in parallel (<see cref="ParallelLoop"/>).</param>
     public static KDTreeIndex Build(
-        IGraphView graph, Span<int> neighbors, ReadOnlySpan<int> start, int? scanDegree = null, int? leafSize = null)
+        IGraphView graph,
+        int[] neighbors,
+        int[] start,
+        int? scanDegree = null,
+        int? leafSize = null,
+        ParallelOptions? parallel = null)
     {
         if (graph.Dimension < 3)
         {
@@ -85,18 +92,19 @@ internal sealed class KDTreeIndex : NeighborIndex
         var stride = (2 * graph.Dimension) + 1;
         var faceStarts = new int[vertexCount * stride];
 
-        // Each vertex writes only its own run and its own face starts, so this loop can run in
-        // parallel.
-        for (var v = 0; v < vertexCount; v++)
+        // Each vertex writes only its own run and its own face starts, so the vertices can run
+        // in parallel.
+        var bigInteger = graph.QueryArithmetic == ArithmeticPath.BigInteger;
+        ParallelLoop.For(vertexCount, parallel, v =>
         {
-            var run = neighbors[start[v]..start[v + 1]];
+            var run = neighbors.AsSpan(start[v]..start[v + 1]);
             if (run.Length <= scan)
             {
-                continue;   // scanned: no tree
+                return;   // scanned: no tree
             }
 
             var starts = faceStarts.AsSpan(v * stride, stride);
-            if (graph.QueryArithmetic == ArithmeticPath.BigInteger)
+            if (bigInteger)
             {
                 Arrange<BigInteger>(graph, v, run, starts, leaf);
             }
@@ -104,7 +112,7 @@ internal sealed class KDTreeIndex : NeighborIndex
             {
                 Arrange<Int128>(graph, v, run, starts, leaf);
             }
-        }
+        });
 
         return new KDTreeIndex(graph, faceStarts, scan, leaf);
     }

@@ -45,7 +45,8 @@ and discussion.
   `GraphViewExtensions`).
 - Library layout: public types are in namespace `BeaconAttraction`, grouped in folders by
   topic (`Graph/`, `AttractionResults/`). Internal subsystems have a folder and a matching
-  sub-namespace (`AttractionCompute/`, `Indexes/`, `KernelCompute/`, `Numerics/`, `Validation/`).
+  sub-namespace (`AttractionCompute/`, `Indexes/`, `KernelCompute/`, `Numerics/`, `Parallelism/`,
+  `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.
 - Benchmarks: BenchmarkDotNet.

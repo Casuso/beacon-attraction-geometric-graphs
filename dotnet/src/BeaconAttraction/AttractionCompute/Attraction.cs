@@ -1,6 +1,7 @@
 using System.Numerics;
 using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
+using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction.AttractionCompute;
 
@@ -22,10 +23,10 @@ internal static class Attraction
             ? BeaconTree<Int128>(graph, beacon)
             : BeaconTree<BigInteger>(graph, beacon);
 
-    public static AttractionForest Forest(IGraphView graph, int beacon) =>
+    public static AttractionForest Forest(IGraphView graph, int beacon, ParallelOptions? parallel) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Forest<Int128>(graph, beacon)
-            : Forest<BigInteger>(graph, beacon);
+            ? Forest<Int128>(graph, beacon, parallel)
+            : Forest<BigInteger>(graph, beacon, parallel);
 
     private static AttractionPath Path<T>(IGraphView graph, int beacon, int vertex)
         where T : IBinaryInteger<T>
@@ -154,18 +155,20 @@ internal static class Attraction
         return new AttractionTree(beacon, root);
     }
 
-    private static AttractionForest Forest<T>(IGraphView graph, int beacon)
+    private static AttractionForest Forest<T>(IGraphView graph, int beacon, ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
-        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         var n = graph.VertexCount;
         var steps = new Step[n];
         var nodes = new VertexNode[n];
-        for (var v = 0; v < n; v++)
+
+        // Every vertex's step and node. Each vertex writes only its own entries, so the vertices
+        // can run in parallel, with one search per thread.
+        ParallelLoop.For(n, parallel, () => graph.NeighborIndex.CreateSearch<T>(beacon), (v, search) =>
         {
             steps[v] = search.Steepest(v);
             nodes[v] = VertexNodeFor(v, steps[v].Kind);
-        }
+        });
 
         // Link every vertex under the vertex it moves to, or under the dead edge it slides into
         // (the two endpoints of one edge share that root). Ascending v keeps children ascending.

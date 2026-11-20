@@ -130,6 +130,8 @@ beacon-attraction-geometric-graphs/
         per-thread initializer.
       - The attracted tree's shared step cache: pack each `Step` into one 64-bit value, so
         a write is atomic and no thread reads a new `Kind` with an old `Next`.
+      - Done: `ToFrozen` (both index builds) and `AttractionForest`, through
+        `Parallelism/ParallelLoop`, with property tests.
 - [ ] Property tests: parallel results equal sequential results.
 - [ ] Benchmarks, including the parallel thresholds.
 

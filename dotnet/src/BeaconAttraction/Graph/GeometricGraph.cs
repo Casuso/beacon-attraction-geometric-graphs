@@ -179,7 +179,12 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// An immutable copy of the graph, with the same vertex ids. It is not checked again: it
     /// is exactly as valid as this graph. Later changes to this graph do not affect it.
     /// </summary>
-    public FrozenGeometricGraph ToFrozen() => new(this);
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) builds the copy sequentially. Options build its
+    /// neighbor index in parallel, when the graph is large enough to gain from it. The copy is
+    /// the same either way.
+    /// </param>
+    public FrozenGeometricGraph ToFrozen(ParallelOptions? parallel = null) => new(this, parallel: parallel);
 
     /// <inheritdoc/>
     public IReadOnlyList<decimal> Coordinates(int vertex) => this.DecimalCoordinates(vertex);
@@ -215,10 +220,10 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionForest AttractionForest(int beacon)
+    public AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Unchanged(Version, Attraction.Forest(this, beacon));
+        return Unchanged(Version, Attraction.Forest(this, beacon, parallel));
     }
 
     /// <inheritdoc/>

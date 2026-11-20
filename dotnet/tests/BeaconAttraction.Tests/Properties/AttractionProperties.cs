@@ -1,6 +1,6 @@
 using System.Numerics;
-using System.Text;
 using CsCheck;
+using static BeaconAttraction.Tests.Properties.TreeText;
 
 namespace BeaconAttraction.Tests.Properties;
 
@@ -185,24 +185,6 @@ public class AttractionProperties
         {
             g.ReferenceMode = false;
         }
-    }
-
-    /// <summary>The tree as text: its root, then each child with its subtree.</summary>
-    private static string Describe(AttractionTree tree)
-    {
-        var text = new StringBuilder(tree.Root.ToString());
-        void Walk(AttractionNode node)
-        {
-            foreach (var child in node.Children)
-            {
-                text.Append(" (").Append(child.Vertex);
-                Walk(child);
-                text.Append(')');
-            }
-        }
-
-        Walk(tree.Root);
-        return text.ToString();
     }
 
     private static BigInteger Distance2(GeometricGraph g, int u, int v) =>

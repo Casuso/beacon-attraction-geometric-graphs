@@ -37,7 +37,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     /// The index's scan degree, or its default. Tests use 0, so every vertex is searched.
     /// </param>
     /// <param name="leafSize">The cone k-d tree's leaf size, or its default. Tests make it small to get deep trees.</param>
-    internal FrozenGeometricGraph(IGraphView source, int? scanDegree = null, int? leafSize = null)
+    /// <param name="parallel">If given, the index is built in parallel.</param>
+    internal FrozenGeometricGraph(IGraphView source, int? scanDegree = null, int? leafSize = null, ParallelOptions? parallel = null)
     {
         Dimension = source.Dimension;
         _precision = source.Precision;
@@ -63,8 +64,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
         // Each index scans the vertices with few neighbors.
         _neighborIndex = Dimension switch
         {
-            2 => CircularIndex.Build(this, _neighbors, _start, scanDegree),
-            >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize),
+            2 => CircularIndex.Build(this, _neighbors, _start, scanDegree, parallel),
+            >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize, parallel),
             _ => new LinearIndex(this),
         };
     }
@@ -128,10 +129,10 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionForest AttractionForest(int beacon)
+    public AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Attraction.Forest(this, beacon);
+        return Attraction.Forest(this, beacon, parallel);
     }
 
     /// <inheritdoc/>

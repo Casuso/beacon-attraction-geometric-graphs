@@ -1,5 +1,6 @@
 using System.Numerics;
 using BeaconAttraction.Numerics;
+using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction.Indexes;
 
@@ -35,7 +36,9 @@ internal sealed class CircularIndex : NeighborIndex
     /// <param name="neighbors">The neighbors of <c>v</c> are <c>neighbors[start[v] .. start[v + 1]]</c>.</param>
     /// <param name="start">Where each vertex's neighbors start, then their total.</param>
     /// <param name="scanDegree">Defaults to <see cref="DefaultScanDegree"/>; tests use 0 to search every vertex.</param>
-    public static CircularIndex Build(IGraphView graph, Span<int> neighbors, ReadOnlySpan<int> start, int? scanDegree = null)
+    /// <param name="parallel">If given, the vertices are sorted in parallel (<see cref="ParallelLoop"/>).</param>
+    public static CircularIndex Build(
+        IGraphView graph, int[] neighbors, int[] start, int? scanDegree = null, ParallelOptions? parallel = null)
     {
         if (graph.Dimension != 2)
         {
@@ -45,11 +48,12 @@ internal sealed class CircularIndex : NeighborIndex
         var scan = scanDegree ?? DefaultScanDegree;
         ArgumentOutOfRangeException.ThrowIfNegative(scan, nameof(scanDegree));
 
-        // Each vertex writes only its own run, so this loop can run in parallel.
-        for (var v = 0; v < start.Length - 1; v++)
+        // Each vertex writes only its own run, so the vertices can run in parallel.
+        var bigInteger = graph.QueryArithmetic == ArithmeticPath.BigInteger;
+        ParallelLoop.For(start.Length - 1, parallel, v =>
         {
-            var run = neighbors[start[v]..start[v + 1]];
-            if (graph.QueryArithmetic == ArithmeticPath.BigInteger)
+            var run = neighbors.AsSpan(start[v]..start[v + 1]);
+            if (bigInteger)
             {
                 SortNeighbors<BigInteger>(graph, v, run);
             }
@@ -57,7 +61,7 @@ internal sealed class CircularIndex : NeighborIndex
             {
                 SortNeighbors<Int128>(graph, v, run);
             }
-        }
+        });
 
         return new CircularIndex(graph, scan);
     }

@@ -437,14 +437,17 @@ scratch of its own. `Steepest`, `Consider` and the algorithms do not change.
 ```csharp
 var forest = graph.AttractionForest(0);                                       // sequential (default)
 var forest = graph.AttractionForest(0, new ParallelOptions());                // parallel, all cores
-var kernel = graph.Kernel(new ParallelOptions { MaxDegreeOfParallelism = 4 });
+var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 ```
 
-- `AttractionBeaconTree`, `AttractionForest`, `Kernel`, `IsInKernel`, `ComponentKernel` and
-  `IsInComponentKernel` take an
-  optional `ParallelOptions` (standard .NET: thread limit and `CancellationToken`).
-  `AttractionPath` has no parallel form: each step needs the previous one.
-- **Sequential by default.** Parallel runs only when asked.
+- `ToFrozen`, `AttractionBeaconTree`, `AttractionForest`, `Kernel`, `IsInKernel`,
+  `ComponentKernel` and `IsInComponentKernel` take an optional last parameter
+  `ParallelOptions? parallel = null`, the standard .NET options; `MaxDegreeOfParallelism`
+  limits the threads. `AttractionPath` has no parallel form: each step needs the previous
+  one. Done so far: `ToFrozen` and `AttractionForest`.
+- **Sequential by default.** Parallel runs only when asked, and only when the work is large
+  enough to gain from it: a loop over fewer than 1,024 items stays sequential
+  (`ParallelLoop.MinParallelCount`, provisional until the benchmarks).
 - **Same results as sequential**, always (same trees, same order). Property tests check it.
 - **Mutable graph:** a parallel call (like any call) must not run while the graph is
   modified. A version counter detects it and the call throws `InvalidOperationException`.
@@ -459,9 +462,14 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
 
-`ToFrozen()` builds its index sequentially for now. Each vertex writes only its own run
-(and, from 3D on, its own face starts), and `Build` keeps no shared state, so its loop over
-the vertices can run in parallel later. A step stays sequential: one search per thread.
+`ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
+its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step
+stays sequential: one search per thread.
+
+Internally, every parallel loop goes through `ParallelLoop.For` (namespace
+`BeaconAttraction.Parallelism`): a plain loop when `parallel` is `null` or the loop is short,
+otherwise `Parallel.For`. Its second form makes one state per thread, such as a neighbor
+search, which is not thread-safe; sequentially, one state serves the whole loop.
 
 Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):

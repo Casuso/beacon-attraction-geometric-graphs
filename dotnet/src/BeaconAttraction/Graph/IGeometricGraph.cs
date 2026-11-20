@@ -50,7 +50,12 @@ public interface IGeometricGraph
     AttractionTree AttractionBeaconTree(int beacon);
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One steepest step per vertex.</summary>
-    AttractionForest AttractionForest(int beacon);
+    /// <param name="beacon">The beacon.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options compute the steps in
+    /// parallel, when the graph is large enough to gain from it. The forest is the same either way.
+    /// </param>
+    AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>
     /// The vertex kernel of the graph (MODEL.md §6): the vertices that attract every vertex, ascending.
