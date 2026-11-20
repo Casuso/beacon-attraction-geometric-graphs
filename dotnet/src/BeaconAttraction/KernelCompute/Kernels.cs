@@ -48,8 +48,8 @@ internal static class Kernels
 
     private static bool IsInKernel(IGraphView graph, int beacon, int[] vertices) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? IsInKernel(graph.NeighborIndex.CreateSearch<Int128>(beacon), beacon, SortedByDegree(graph, vertices))
-            : IsInKernel(graph.NeighborIndex.CreateSearch<BigInteger>(beacon), beacon, SortedByDegree(graph, vertices));
+            ? IsInKernel<Int128>(graph, beacon, SortedByDegree(graph, vertices))
+            : IsInKernel<BigInteger>(graph, beacon, SortedByDegree(graph, vertices));
 
     /// <summary>
     /// Each of <paramref name="vertices"/> is a candidate and gets the early-exit test, with the
@@ -87,9 +87,10 @@ internal static class Kernels
     }
 
     /// <summary>The early-exit test for one candidate, witnesses in the given order.</summary>
-    private static bool IsInKernel<T>(NeighborSearch<T> search, int beacon, int[] witnesses)
+    private static bool IsInKernel<T>(IGraphView graph, int beacon, int[] witnesses)
         where T : IBinaryInteger<T>
     {
+        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         foreach (var v in witnesses)
         {
             if (v != beacon && search.Steepest(v).Kind != StepKind.Moves)

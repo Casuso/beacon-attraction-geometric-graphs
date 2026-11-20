@@ -9,30 +9,28 @@ internal static class Attraction
 {
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Path(graph, Search<Int128>(graph, beacon), beacon, vertex)
-            : Path(graph, Search<BigInteger>(graph, beacon), beacon, vertex);
+            ? Path<Int128>(graph, beacon, vertex)
+            : Path<BigInteger>(graph, beacon, vertex);
 
     public static AttractionTree Tree(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Tree(graph, Search<Int128>(graph, beacon), beacon, vertex)
-            : Tree(graph, Search<BigInteger>(graph, beacon), beacon, vertex);
+            ? Tree<Int128>(graph, beacon, vertex)
+            : Tree<BigInteger>(graph, beacon, vertex);
 
     public static AttractionTree BeaconTree(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? BeaconTree(graph, Search<Int128>(graph, beacon), beacon)
-            : BeaconTree(graph, Search<BigInteger>(graph, beacon), beacon);
+            ? BeaconTree<Int128>(graph, beacon)
+            : BeaconTree<BigInteger>(graph, beacon);
 
     public static AttractionForest Forest(IGraphView graph, int beacon) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Forest(graph, Search<Int128>(graph, beacon), beacon)
-            : Forest(graph, Search<BigInteger>(graph, beacon), beacon);
+            ? Forest<Int128>(graph, beacon)
+            : Forest<BigInteger>(graph, beacon);
 
-    private static NeighborSearch<T> Search<T>(IGraphView graph, int beacon)
-        where T : IBinaryInteger<T> => graph.NeighborIndex.CreateSearch<T>(beacon);
-
-    private static AttractionPath Path<T>(IGraphView graph, NeighborSearch<T> search, int beacon, int vertex)
+    private static AttractionPath Path<T>(IGraphView graph, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
+        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         var (motion, step) = Follow(search, vertex, cache: null);
 
         // Link it from the root: the end, then the vertices back to the start, one child each.
@@ -49,9 +47,11 @@ internal static class Attraction
         return new AttractionPath(beacon, root);
     }
 
-    private static AttractionTree Tree<T>(IGraphView graph, NeighborSearch<T> search, int beacon, int vertex)
+    private static AttractionTree Tree<T>(IGraphView graph, int beacon, int vertex)
         where T : IBinaryInteger<T>
     {
+        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
+
         // Up to the vertex's end, then down from it. The steps along the path are cached, so the
         // search reuses them.
         var steps = new Dictionary<int, Step>();
@@ -59,9 +59,12 @@ internal static class Attraction
         return ReverseSearch(graph, search, beacon, RootFor(graph, beacon, motion[^1], step), steps);
     }
 
-    private static AttractionTree BeaconTree<T>(IGraphView graph, NeighborSearch<T> search, int beacon)
-        where T : IBinaryInteger<T> =>
-        ReverseSearch(graph, search, beacon, new BeaconNode(beacon), []);
+    private static AttractionTree BeaconTree<T>(IGraphView graph, int beacon)
+        where T : IBinaryInteger<T>
+    {
+        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
+        return ReverseSearch(graph, search, beacon, new BeaconNode(beacon), []);
+    }
 
     /// <summary>
     /// Follows the steps from <paramref name="vertex"/> while it moves. Returns the vertices in
@@ -151,9 +154,10 @@ internal static class Attraction
         return new AttractionTree(beacon, root);
     }
 
-    private static AttractionForest Forest<T>(IGraphView graph, NeighborSearch<T> search, int beacon)
+    private static AttractionForest Forest<T>(IGraphView graph, int beacon)
         where T : IBinaryInteger<T>
     {
+        var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         var n = graph.VertexCount;
         var steps = new Step[n];
         var nodes = new VertexNode[n];
