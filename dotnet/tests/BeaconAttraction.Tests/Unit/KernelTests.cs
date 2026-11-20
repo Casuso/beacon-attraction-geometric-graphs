@@ -50,7 +50,7 @@ public class KernelTests
         g.AddEdge(1, 2);
 
         Assert.Equal([1], g.Kernel());
-        Assert.Equal([false, true, false], Enumerable.Range(0, 3).Select(g.IsInKernel));
+        Assert.Equal([false, true, false], Enumerable.Range(0, 3).Select(b => g.IsInKernel(b)));
     }
 
     [Fact]

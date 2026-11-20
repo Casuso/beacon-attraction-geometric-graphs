@@ -444,10 +444,11 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
   `ComponentKernel` and `IsInComponentKernel` take an optional last parameter
   `ParallelOptions? parallel = null`, the standard .NET options; `MaxDegreeOfParallelism`
   limits the threads. `AttractionPath` has no parallel form: each step needs the previous
-  one. Done so far: `ToFrozen` and `AttractionForest`.
+  one. Done so far: `ToFrozen`, `AttractionForest` and the four kernel methods.
 - **Sequential by default.** Parallel runs only when asked, and only when the work is large
   enough to gain from it: a loop over fewer than 1,024 items stays sequential
-  (`ParallelLoop.MinParallelCount`, provisional until the benchmarks).
+  (`ParallelLoop.MinParallelCount`, provisional until the benchmarks). Loops whose items are
+  heavier pass a smaller minimum: the kernel loops go parallel from 64 candidates.
 - **Same results as sequential**, always (same trees, same order). Property tests check it.
 - **Mutable graph:** a parallel call (like any call) must not run while the graph is
   modified. A version counter detects it and the call throws `InvalidOperationException`.
@@ -459,8 +460,8 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
 | `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` steepest steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Steepest steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
-| `Kernel`, `ComponentKernel` | Candidates in parallel, handed out in small chunks. Each worker thread has its own move-to-front list (no sharing). |
-| `IsInKernel(b)`, `IsInComponentKernel(b)` | A first chunk of vertices sequentially, fewest edges first; if `b` survives, the rest in parallel chunks, all stopped at the first failure. |
+| `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
+| `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (most candidates fail there); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step

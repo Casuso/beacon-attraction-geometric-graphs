@@ -227,27 +227,27 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> Kernel() => Unchanged(Version, Kernels.Kernel(this));
+    public IReadOnlyList<int> Kernel(ParallelOptions? parallel = null) => Unchanged(Version, Kernels.Kernel(this, parallel));
 
     /// <inheritdoc/>
-    public bool IsInKernel(int beacon)
+    public bool IsInKernel(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Unchanged(Version, Kernels.IsInKernel(this, beacon));
+        return Unchanged(Version, Kernels.IsInKernel(this, beacon, parallel));
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> ComponentKernel(int vertex)
+    public IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null)
     {
         this.CheckVertex(vertex);
-        return Unchanged(Version, Kernels.ComponentKernel(this, vertex));
+        return Unchanged(Version, Kernels.ComponentKernel(this, vertex, parallel));
     }
 
     /// <inheritdoc/>
-    public bool IsInComponentKernel(int beacon)
+    public bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Unchanged(Version, Kernels.IsInComponentKernel(this, beacon));
+        return Unchanged(Version, Kernels.IsInComponentKernel(this, beacon, parallel));
     }
 
     /// <inheritdoc/>

@@ -9,8 +9,9 @@ namespace BeaconAttraction.Parallelism;
 internal static class ParallelLoop
 {
     /// <summary>
-    /// Below this many iterations a loop runs sequentially, even when parallel is asked for.
-    /// Provisional, to be set by benchmarks.
+    /// Below this many iterations a loop runs sequentially, even when parallel is asked for. It
+    /// suits iterations of about one steepest step; a loop with heavier iterations passes its
+    /// own minimum. Provisional, to be set by benchmarks.
     /// </summary>
     public const int MinParallelCount = 1024;
 
@@ -35,9 +36,14 @@ internal static class ParallelLoop
     /// <paramref name="createLocal"/> (for example, a neighbor search, which is not
     /// thread-safe). Sequentially, a single state serves every index.
     /// </summary>
-    public static void For<TLocal>(int count, ParallelOptions? parallel, Func<TLocal> createLocal, Action<int, TLocal> body)
+    public static void For<TLocal>(
+        int count,
+        ParallelOptions? parallel,
+        Func<TLocal> createLocal,
+        Action<int, TLocal> body,
+        int minParallelCount = MinParallelCount)
     {
-        if (parallel is null || count < MinParallelCount)
+        if (parallel is null || count < minParallelCount)
         {
             var local = createLocal();
             for (var i = 0; i < count; i++)
@@ -59,5 +65,51 @@ internal static class ParallelLoop
                 return local;
             },
             _ => { });
+    }
+
+    /// <summary>
+    /// Whether <paramref name="predicate"/> holds for some index, with one state per thread as
+    /// in <see cref="For{TLocal}"/>. It stops at the first index found; in parallel, the other
+    /// threads stop soon after.
+    /// </summary>
+    public static bool Any<TLocal>(
+        int count,
+        ParallelOptions? parallel,
+        Func<TLocal> createLocal,
+        Func<int, TLocal, bool> predicate,
+        int minParallelCount = MinParallelCount)
+    {
+        if (parallel is null || count < minParallelCount)
+        {
+            var local = createLocal();
+            for (var i = 0; i < count; i++)
+            {
+                if (predicate(i, local))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        var found = false;
+        Parallel.For(
+            0,
+            count,
+            parallel,
+            createLocal,
+            (i, state, local) =>
+            {
+                if (predicate(i, local))
+                {
+                    found = true;   // read only after the loop ends, which publishes it
+                    state.Stop();
+                }
+
+                return local;
+            },
+            _ => { });
+        return found;
     }
 }

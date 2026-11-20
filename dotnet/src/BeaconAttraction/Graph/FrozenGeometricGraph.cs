@@ -136,27 +136,27 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> Kernel() => Kernels.Kernel(this);
+    public IReadOnlyList<int> Kernel(ParallelOptions? parallel = null) => Kernels.Kernel(this, parallel);
 
     /// <inheritdoc/>
-    public bool IsInKernel(int beacon)
+    public bool IsInKernel(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Kernels.IsInKernel(this, beacon);
+        return Kernels.IsInKernel(this, beacon, parallel);
     }
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> ComponentKernel(int vertex)
+    public IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null)
     {
         this.CheckVertex(vertex);
-        return Kernels.ComponentKernel(this, vertex);
+        return Kernels.ComponentKernel(this, vertex, parallel);
     }
 
     /// <inheritdoc/>
-    public bool IsInComponentKernel(int beacon)
+    public bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Kernels.IsInComponentKernel(this, beacon);
+        return Kernels.IsInComponentKernel(this, beacon, parallel);
     }
 
     NeighborIndex IGraphView.NeighborIndex => _neighborIndex;

@@ -61,17 +61,36 @@ public interface IGeometricGraph
     /// The vertex kernel of the graph (MODEL.md §6): the vertices that attract every vertex, ascending.
     /// Empty when the graph is disconnected.
     /// </summary>
-    IReadOnlyList<int> Kernel();
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options test the candidates in
+    /// parallel, when there are enough of them to gain from it. The result is the same either way.
+    /// </param>
+    IReadOnlyList<int> Kernel(ParallelOptions? parallel = null);
 
     /// <summary>Whether <paramref name="beacon"/> attracts every vertex of the graph.</summary>
-    bool IsInKernel(int beacon);
+    /// <param name="beacon">The candidate.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options test the witnesses in
+    /// parallel once the candidate has passed the first ones. The answer is the same either way.
+    /// </param>
+    bool IsInKernel(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>
     /// The vertex kernel of the connected component containing <paramref name="vertex"/>
     /// (MODEL.md §6): the vertices of that component that attract all of it, ascending.
     /// </summary>
-    IReadOnlyList<int> ComponentKernel(int vertex);
+    /// <param name="vertex">Any vertex of the component.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options test the candidates in
+    /// parallel, when there are enough of them to gain from it. The result is the same either way.
+    /// </param>
+    IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null);
 
     /// <summary>Whether <paramref name="beacon"/> attracts every vertex of its own component.</summary>
-    bool IsInComponentKernel(int beacon);
+    /// <param name="beacon">The candidate.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options test the witnesses in
+    /// parallel once the candidate has passed the first ones. The answer is the same either way.
+    /// </param>
+    bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null);
 }
