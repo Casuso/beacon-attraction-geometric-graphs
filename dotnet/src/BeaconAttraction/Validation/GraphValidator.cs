@@ -4,27 +4,44 @@ using BeaconAttraction.Numerics;
 namespace BeaconAttraction.Validation;
 
 /// <summary>
-/// v1 validator: scans every vertex or every edge of its graph. A bounding-box test (integer
-/// comparisons only) skips most candidates before the exact collinearity test. It holds no data
-/// of its own beyond the graph.
+/// The validator of a graph (MODEL.md §2, "Validation"). A hash set of the vertices by
+/// position finds a coincident vertex in expected <c>O(1)</c>. The other checks scan every
+/// vertex or every edge, where a bounding-box test (integer comparisons only) skips most
+/// candidates before the exact collinearity test.
 /// </summary>
-internal sealed class LinearScanValidator(GeometricGraph graph) : IGraphValidator
+internal sealed class GraphValidator : IGraphValidator
 {
+    private readonly GeometricGraph _graph;
+
+    // Vertex ids, hashed and compared by position, and the same set searched by a position.
+    private readonly HashSet<int> _positions;
+    private readonly HashSet<int>.AlternateLookup<ReadOnlySpan<Int128>> _vertexAt;
+
+    public GraphValidator(GeometricGraph graph)
+    {
+        _graph = graph;
+        _positions = new HashSet<int>(new PositionComparer(graph));
+        _vertexAt = _positions.GetAlternateLookup<ReadOnlySpan<Int128>>();
+    }
+
+    public void VertexAdded(int vertex) => _positions.Add(vertex);
+
+    public void VertexMoving(int vertex) => _positions.Remove(vertex);
+
+    public void VertexMoved(int vertex) => _positions.Add(vertex);
+
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
     {
         var violations = new List<Violation>();
-        var path = graph.ValidationArithmetic(position);
-        for (var i = 0; i < graph.VertexCount; i++)
+        var path = _graph.ValidationArithmetic(position);
+        if (_vertexAt.TryGetValue(position, out var other))
         {
-            if (graph.ScaledCoordinates(i).SequenceEqual(position))
-            {
-                violations.Add(new CoincidentVertices(i, newVertex));
-            }
+            violations.Add(new CoincidentVertices(other, newVertex));
         }
 
-        foreach (var edge in graph.Edges)
+        foreach (var edge in _graph.Edges)
         {
-            if (Inside(position, graph.ScaledCoordinates(edge.U), graph.ScaledCoordinates(edge.V), path))
+            if (Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))
             {
                 violations.Add(new VertexInsideEdge(newVertex, edge));
             }
@@ -36,12 +53,12 @@ internal sealed class LinearScanValidator(GeometricGraph graph) : IGraphValidato
     public IReadOnlyList<Violation> CheckAddEdge(int u, int v)
     {
         var violations = new List<Violation>();
-        var path = graph.ValidationArithmetic([]);
-        var pu = graph.ScaledCoordinates(u);
-        var pv = graph.ScaledCoordinates(v);
-        for (var w = 0; w < graph.VertexCount; w++)
+        var path = _graph.ValidationArithmetic([]);
+        var pu = _graph.ScaledCoordinates(u);
+        var pv = _graph.ScaledCoordinates(v);
+        for (var w = 0; w < _graph.VertexCount; w++)
         {
-            if (w != u && w != v && Inside(graph.ScaledCoordinates(w), pu, pv, path))
+            if (w != u && w != v && Inside(_graph.ScaledCoordinates(w), pu, pv, path))
             {
                 violations.Add(new VertexInsideEdge(w, new Edge(u, v)));
             }
@@ -53,34 +70,31 @@ internal sealed class LinearScanValidator(GeometricGraph graph) : IGraphValidato
     public IReadOnlyList<Violation> CheckMoveVertex(int vertex, ReadOnlySpan<Int128> position)
     {
         var violations = new List<Violation>();
-        var path = graph.ValidationArithmetic(position);
-        for (var i = 0; i < graph.VertexCount; i++)
+        var path = _graph.ValidationArithmetic(position);
+        if (_vertexAt.TryGetValue(position, out var other) && other != vertex)
         {
-            if (i != vertex && graph.ScaledCoordinates(i).SequenceEqual(position))
-            {
-                violations.Add(new CoincidentVertices(Math.Min(i, vertex), Math.Max(i, vertex)));
-            }
+            violations.Add(new CoincidentVertices(Math.Min(other, vertex), Math.Max(other, vertex)));
         }
 
         // The moved vertex against the edges it is not an endpoint of.
-        foreach (var edge in graph.Edges)
+        foreach (var edge in _graph.Edges)
         {
             if (edge.U != vertex && edge.V != vertex
-                && Inside(position, graph.ScaledCoordinates(edge.U), graph.ScaledCoordinates(edge.V), path))
+                && Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))
             {
                 violations.Add(new VertexInsideEdge(vertex, edge));
             }
         }
 
         // Its own edges, in their new place, against the other vertices.
-        foreach (var x in graph.Neighbors(vertex))
+        foreach (var u in _graph.Neighbors(vertex))
         {
-            var px = graph.ScaledCoordinates(x);
-            for (var y = 0; y < graph.VertexCount; y++)
+            var pu = _graph.ScaledCoordinates(u);
+            for (var w = 0; w < _graph.VertexCount; w++)
             {
-                if (y != vertex && y != x && Inside(graph.ScaledCoordinates(y), position, px, path))
+                if (w != vertex && w != u && Inside(_graph.ScaledCoordinates(w), position, pu, path))
                 {
-                    violations.Add(new VertexInsideEdge(y, new Edge(vertex, x).Normalized()));
+                    violations.Add(new VertexInsideEdge(w, new Edge(vertex, u).Normalized()));
                 }
             }
         }

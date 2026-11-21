@@ -140,6 +140,18 @@ public class GeometricGraphTests
     }
 
     [Fact]
+    public void MoveVertex_FreesItsOldPosition_AndTakesTheNewOne()
+    {
+        var g = Triangle();
+
+        g.MoveVertex(2, 2, 5);
+
+        Assert.Equal(3, g.AddVertex(2, 3));    // the old position is free
+        var e = Assert.Throws<GraphValidationException>(() => g.AddVertex(2, 5));
+        Assert.Equal([new CoincidentVertices(2, 4)], e.Violations);
+    }
+
+    [Fact]
     public void MoveVertex_ToItsOwnPosition_IsAccepted()
     {
         var g = Triangle();

@@ -3,8 +3,9 @@ namespace BeaconAttraction.Validation;
 /// <summary>
 /// The geometric checks of MODEL.md §2 M2: coincident positions and vertices inside edges.
 /// One per graph, created with it; it checks each operation against that graph's current
-/// state. Behind an interface so that a spatial index can replace the linear scan later.
-/// Every decision is made by exact integer tests.
+/// state. It keeps structures of its own over the vertices' positions, so the graph tells it
+/// when a vertex is added or moves. Behind an interface so that the way candidates are found
+/// can change. Every decision is made by exact integer tests.
 /// </summary>
 internal interface IGraphValidator
 {
@@ -16,4 +17,13 @@ internal interface IGraphValidator
 
     /// <summary>Violations of moving <paramref name="vertex"/> to <paramref name="position"/>.</summary>
     IReadOnlyList<Violation> CheckMoveVertex(int vertex, ReadOnlySpan<Int128> position);
+
+    /// <summary>The graph has stored a new vertex, at its position.</summary>
+    void VertexAdded(int vertex);
+
+    /// <summary>A vertex is about to move: the graph still holds its old position.</summary>
+    void VertexMoving(int vertex);
+
+    /// <summary>A vertex has moved: the graph holds its new position.</summary>
+    void VertexMoved(int vertex);
 }

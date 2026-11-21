@@ -17,8 +17,7 @@ namespace BeaconAttraction;
 public sealed class GeometricGraph : IGeometricGraph, IGraphView
 {
     private readonly Precision _precision;
-    private readonly bool _validate;
-    private readonly LinearScanValidator _validator;
+    private readonly GraphValidator? _validator;   // null: the geometric checks are off
     private readonly List<Int128> _coords = [];
     private readonly List<List<int>> _neighbors = [];
     private readonly LinearIndex _neighborIndex;
@@ -39,10 +38,9 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         ArgumentOutOfRangeException.ThrowIfLessThan(dimension, 1);
         Dimension = dimension;
         _precision = Precision.Create(decimals);
-        _validate = validate;
         _min = new Int128[dimension];
         _max = new Int128[dimension];
-        _validator = new LinearScanValidator(this);
+        _validator = validate ? new GraphValidator(this) : null;
         _neighborIndex = new LinearIndex(this);
     }
 
@@ -82,7 +80,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     {
         var id = VertexCount;
         var position = Scale(coordinates, id);
-        if (_validate)
+        if (_validator is not null)
         {
             var violations = _validator.CheckAddVertex(position, id);
             if (violations.Count > 0)
@@ -94,6 +92,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         _coords.AddRange(position);
         _neighbors.Add([]);
         Extend(position, first: id == 0);
+        _validator?.VertexAdded(id);
         Version++;
         return id;
     }
@@ -104,7 +103,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     {
         this.CheckVertex(vertex);
         var position = Scale(to, vertex);
-        if (_validate)
+        if (_validator is not null)
         {
             var violations = _validator.CheckMoveVertex(vertex, position);
             if (violations.Count > 0)
@@ -113,11 +112,14 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
             }
         }
 
+        // The validator finds vertices by position, so it is told before and after the move.
+        _validator?.VertexMoving(vertex);
         for (var i = 0; i < Dimension; i++)
         {
             _coords[(vertex * Dimension) + i] = position[i];
         }
 
+        _validator?.VertexMoved(vertex);
         Extend(position, first: false);
         Version++;
     }
@@ -141,7 +143,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
             return false;
         }
 
-        if (_validate)
+        if (_validator is not null)
         {
             var violations = _validator.CheckAddEdge(u, v);
             if (violations.Count > 0)

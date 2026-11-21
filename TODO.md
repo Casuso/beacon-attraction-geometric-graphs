@@ -13,12 +13,12 @@ definitions; ties and right angles follow R2, R3 and R9.
 Possible variants for later:
 - [ ] Crossings treated as junctions (instead of pass-through).
 - [ ] Automatic edge splitting when a vertex lies inside an edge (instead of rejection).
-- [ ] Faster validation than `O(V·E)`. v1 uses one linear scan (coincidence and vertex
-      inside an edge) with an integer bounding-box filter before the exact collinearity
-      test, behind an internal validator interface. No extra structures: they would
-      duplicate the coordinates. Decide after the Phase 2
-      benchmarks whether to add a spatial index for "which edges contain this point?" and
-      "which vertices lie on this segment?": preferably an R-tree (any graph shape, any
+- [ ] Faster validation than `O(V·E)`. A coincident vertex is found by a hash set of the
+      vertex ids by position (MODEL.md §2, "Validation"), which holds no copy of the
+      coordinates. The two vertex-inside-edge checks still scan, with an integer
+      bounding-box filter before the exact collinearity test, behind an internal
+      validator interface: "which vertices lie on this segment?" and "which edges contain
+      this point?". For them, a spatial index: preferably an R-tree (any graph shape, any
       dimension, supports moves and edge removal); a uniform grid is the simpler
       alternative. A k-d tree is a poor fit (segments, updates). Spatial indexes do not
       help the steepest step, which is a query on neighbor directions, not positions.
@@ -28,7 +28,8 @@ Possible variants for later:
       Lets users merge repeated points on purpose
       (`g.FindVertex(x, y) ?? g.AddVertex(x, y)`), while `AddVertex` keeps rejecting
       coincident vertices (a new vertex at an occupied position is a different, invalid
-      vertex, unlike an existing edge). Linear scan in v1. Add only if needed.
+      vertex, unlike an existing edge). On a validated graph, the validator's position set
+      answers it in expected `O(1)`; without validation, a linear scan. Add only if needed.
 - [ ] Vertex removal. If added: ids stay stable and are never reused (tombstones);
       `ToFrozen()` packs vertices and translates ids. Removing a vertex with edges:
       cascade or refuse, to decide then. See `docs/API.md`.

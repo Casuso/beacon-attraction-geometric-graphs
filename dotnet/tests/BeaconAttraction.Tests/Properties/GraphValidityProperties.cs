@@ -6,7 +6,9 @@ namespace BeaconAttraction.Tests.Properties;
 /// <summary>
 /// Random sequences of operations on small grids, where collinear triples and coincidences
 /// are frequent. A brute-force check of MODEL.md §2 M2, written independently with
-/// BigInteger and the |r|²|s|² = (r·s)² form, decides what the graph should accept.
+/// BigInteger and the |r|²|s|² = (r·s)² form, decides which violations each operation must
+/// report: those of the graph it would make (the graph before it is valid). None means the
+/// operation is accepted.
 /// </summary>
 public class GraphValidityProperties
 {
@@ -33,7 +35,7 @@ public class GraphValidityProperties
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
-    public void EveryOperation_IsAcceptedExactlyWhenTheResultIsValid(int dimension)
+    public void EveryOperation_ReportsExactlyTheViolationsOfTheGraphItWouldMake(int dimension)
     {
         OpGen(3).Array[1, 30].Sample(ops =>
         {
@@ -47,14 +49,13 @@ public class GraphValidityProperties
                     case AddVertexOp a:
                         {
                             var p = Point(a.X, a.Y, a.Z, dimension);
-                            var valid = Valid([.. pts, p], edges);
-                            var accepted = Try(() => g.AddVertex(AsDecimal(p)));
-                            if (accepted != valid)
+                            var expected = Violations([.. pts, p], edges);
+                            if (!Reports(() => g.AddVertex(AsDecimal(p)), expected))
                             {
                                 return false;
                             }
 
-                            if (accepted)
+                            if (expected.Count == 0)
                             {
                                 pts.Add(p);
                             }
@@ -66,10 +67,23 @@ public class GraphValidityProperties
                         {
                             var key = (Math.Min(e.U, e.V), Math.Max(e.U, e.V));
                             var exists = edges.Contains(key);
-                            var valid = e.U != e.V && (exists || Valid(pts, [.. edges, key]));
+                            HashSet<string> expected = [];
+                            if (e.U == e.V)
+                            {
+                                expected = [$"self-loop {e.U}"];
+                            }
+                            else if (!exists)
+                            {
+                                expected = Violations(pts, [.. edges, key]);
+                            }
+
                             var added = false;
-                            var accepted = Try(() => added = g.AddEdge(e.U, e.V));
-                            if (accepted != valid || (accepted && added == exists))
+                            if (!Reports(() => added = g.AddEdge(e.U, e.V), expected))
+                            {
+                                return false;
+                            }
+
+                            if (added != (expected.Count == 0 && !exists))
                             {
                                 return false;
                             }
@@ -87,14 +101,13 @@ public class GraphValidityProperties
                             var p = Point(m.X, m.Y, m.Z, dimension);
                             var moved = pts.ToList();
                             moved[m.Vertex] = p;
-                            var valid = Valid(moved, edges);
-                            var accepted = Try(() => g.MoveVertex(m.Vertex, AsDecimal(p)));
-                            if (accepted != valid)
+                            var expected = Violations(moved, edges);
+                            if (!Reports(() => g.MoveVertex(m.Vertex, AsDecimal(p)), expected))
                             {
                                 return false;
                             }
 
-                            if (accepted)
+                            if (expected.Count == 0)
                             {
                                 pts = moved;
                             }
@@ -124,29 +137,46 @@ public class GraphValidityProperties
 
     private static decimal[] AsDecimal(long[] p) => [.. p.Select(x => (decimal)x)];
 
-    private static bool Try(Action action)
+    /// <summary>
+    /// Runs the operation: whether it reports exactly <paramref name="expected"/>, each
+    /// violation once (and is accepted when nothing is expected).
+    /// </summary>
+    private static bool Reports(Action operation, HashSet<string> expected)
     {
+        IReadOnlyList<Violation> reported = [];
         try
         {
-            action();
-            return true;
+            operation();
         }
-        catch (GraphValidationException)
+        catch (GraphValidationException e)
         {
-            return false;
+            reported = e.Violations;
         }
+
+        var texts = reported.Select(Text).ToHashSet();
+        return texts.Count == reported.Count && texts.SetEquals(expected);
     }
 
-    /// <summary>MODEL.md §2 M2 by brute force.</summary>
-    private static bool Valid(List<long[]> pts, ICollection<(int, int)> edges)
+    // Coincident vertices are reported in ascending order; an edge in either order.
+    private static string Text(Violation violation) => violation switch
     {
+        CoincidentVertices c => $"coincident {c.First} {c.Second}",
+        VertexInsideEdge i => $"inside {i.Vertex} {i.Edge.Normalized().U} {i.Edge.Normalized().V}",
+        SelfLoop s => $"self-loop {s.Vertex}",
+        _ => violation.ToString(),
+    };
+
+    /// <summary>MODEL.md §2 M2 by brute force: every violation of the graph, as text.</summary>
+    private static HashSet<string> Violations(List<long[]> pts, ICollection<(int, int)> edges)
+    {
+        var violations = new HashSet<string>();
         for (var i = 0; i < pts.Count; i++)
         {
             for (var j = i + 1; j < pts.Count; j++)
             {
                 if (pts[i].SequenceEqual(pts[j]))
                 {
-                    return false;
+                    violations.Add($"coincident {i} {j}");
                 }
             }
         }
@@ -166,12 +196,12 @@ public class GraphValidityProperties
                 var rs = Dot(r, s);
                 if (rr * Dot(s, s) == rs * rs && rs > 0 && rs < rr)
                 {
-                    return false;
+                    violations.Add($"inside {w} {a} {b}");
                 }
             }
         }
 
-        return true;
+        return violations;
     }
 
     private static BigInteger[] Diff(long[] p, long[] q) => [.. p.Zip(q, (x, y) => (BigInteger)x - y)];
