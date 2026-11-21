@@ -152,6 +152,22 @@ public class GeometricGraphTests
     }
 
     [Fact]
+    public void AddEdge_FindsAVertexThatMovedOffTheLattice()
+    {
+        // Every coordinate is even, until vertex 2 moves to (1,1): then (0,0)–(2,2) passes
+        // through it (MODEL.md §2, "A coarser lattice").
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(2, 2);
+        g.AddVertex(4, 0);
+
+        g.MoveVertex(2, 1, 1);
+
+        var e = Assert.Throws<GraphValidationException>(() => g.AddEdge(0, 1));
+        Assert.Equal([new VertexInsideEdge(2, new Edge(0, 1))], e.Violations);
+    }
+
+    [Fact]
     public void MoveVertex_ToItsOwnPosition_IsAccepted()
     {
         var g = Triangle();

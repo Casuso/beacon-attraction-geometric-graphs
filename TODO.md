@@ -13,15 +13,20 @@ definitions; ties and right angles follow R2, R3 and R9.
 Possible variants for later:
 - [ ] Crossings treated as junctions (instead of pass-through).
 - [ ] Automatic edge splitting when a vertex lies inside an edge (instead of rejection).
-- [ ] Faster validation than `O(V·E)`. A coincident vertex is found by a hash set of the
-      vertex ids by position (MODEL.md §2, "Validation"), which holds no copy of the
-      coordinates. The two vertex-inside-edge checks still scan, with an integer
-      bounding-box filter before the exact collinearity test, behind an internal
-      validator interface: "which vertices lie on this segment?" and "which edges contain
-      this point?". For them, a spatial index: preferably an R-tree (any graph shape, any
-      dimension, supports moves and edge removal); a uniform grid is the simpler
-      alternative. A k-d tree is a poor fit (segments, updates). Spatial indexes do not
-      help the steepest step, which is a query on neighbor directions, not positions.
+- [ ] Faster validation of a vertex against every edge. A coincident vertex is found by a
+      hash set of the vertex ids by position, and the vertices that can lie inside a new
+      or moved edge by looking up its lattice points (MODEL.md §2, "Validation"). The
+      check of an added or moved vertex against every edge still scans, `O(E)`, with an
+      integer bounding-box filter before the exact test. It costs when vertices are added
+      after edges (a graph grown vertex by vertex) and when vertices move. Add an index
+      only if a real need appears; then a multilevel grid with power-of-two cells: an edge
+      goes on the smallest level whose cell size covers its longest extent, in at most
+      `2^d` cells, and a point is looked up in one cell per level (exact shifts on
+      `Int128`, a dictionary per level). It suits 2D and 3D; in higher dimensions the
+      scan is better. Not chosen: an R-tree (much more code, and its split heuristics
+      compare box areas, products of `d` extents, which need `BigInteger`) and a k-d tree
+      (segments, updates). Spatial indexes do not help the steepest step, which is a
+      query on neighbor directions, not positions.
 
 ## API (deferred)
 - [ ] `int? FindVertex(params coordinates)`: which vertex is at this position, if any.

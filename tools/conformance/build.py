@@ -209,6 +209,20 @@ for name, desc, spec, op in [
      gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(2, 3)]), {"add_edge": [0, 1]}),
     ("self-loop", "An edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 1]}),
     ("existing-edge", "Edge 0–1 again, named in the opposite order: accepted, nothing changes.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 0]}),
+    # add_edge: lattice points (MODEL.md section 2, "Validation")
+    ("edge-lattice-point", "Edge 0–1 is (6,4), gcd 2: its only point with integer coordinates inside it is (3,2), vertex 2.",
+     gspec(0, [(0, 0), (6, 4), (3, 2)], []), {"add_edge": [0, 1]}),
+    ("edge-lattice-point-free", "The same edge with vertex 2 at (3,3), next to the edge's only integer point (3,2): allowed.",
+     gspec(0, [(0, 0), (6, 4), (3, 3)], []), {"add_edge": [0, 1]}),
+    ("edge-midpoint-decimals", "With one decimal, (3.5,2) is the midpoint of the edge from (0,0) to (7,4), which is (70,40) scaled.",
+     gspec(1, [("0", "0"), ("7", "4"), ("3.5", "2")], []), {"add_edge": [0, 1]}),
+    ("edge-round-coordinates", "Six decimals and whole coordinates: vertices 2 and 3 lie inside the edge from (0,0) to (3,0).",
+     gspec(6, [(0, 0), (3, 0), (1, 0), (2, 0)], []), {"add_edge": [0, 1]}),
+    ("edge-many-lattice-points", "The edge from (0,0) to (1000,0) has 999 integer points inside, more than the graph has "
+     "vertices; vertex 3 is at one of them.",
+     gspec(0, [(0, 0), (1000, 0), (1, 1), (600, 0)], []), {"add_edge": [0, 1]}),
+    ("3d-edge-lattice-point", "3D: (1,2,3) lies inside the edge from (0,0,0) to (2,4,6); (1,2,4), next to it, does not.",
+     gspec(0, [(0, 0, 0), (2, 4, 6), (1, 2, 3), (1, 2, 4)], []), {"add_edge": [0, 1]}),
     # move_vertex
     ("move-ok", "Moving a vertex to a free position.", gspec(0, TRI, [(0, 1), (1, 2), (2, 0)]), {"move_vertex": {"vertex": 2, "to": ["2", "5"]}}),
     ("move-same-position", "Moving a vertex to where it already is: allowed.",
@@ -219,6 +233,10 @@ for name, desc, spec, op in [
     ("move-into-edge", "Moving vertex 2 inside edge 0–1.", gspec(0, TRI, [(0, 1)]), {"move_vertex": {"vertex": 2, "to": ["2", "0"]}}),
     ("move-edge-over-vertex", "Moving vertex 1 makes its edge 0–1 pass through vertex 2.",
      gspec(0, [(0, 0), (4, 4), (2, 0)], [(0, 1)]), {"move_vertex": {"vertex": 1, "to": ["4", "0"]}}),
+    ("move-off-lattice", "Every coordinate is even until vertex 0 moves to (1,3): its edge to (4,0) then passes through vertex 2 at (2,2).",
+     gspec(0, [(0, 0), (4, 0), (2, 2)], [(0, 1)]), {"move_vertex": {"vertex": 0, "to": ["1", "3"]}}),
+    ("move-off-lattice-free", "Vertex 0 moves to (1,4) instead: its edge to (4,0), (3,-4), has no integer point inside: allowed.",
+     gspec(0, [(0, 0), (4, 0), (2, 2)], [(0, 1)]), {"move_vertex": {"vertex": 0, "to": ["1", "4"]}}),
     # remove_edge
     ("remove-edge", "Removing an edge never creates a violation.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [2, 1]}),
     ("remove-missing-edge", "Removing an edge that does not exist: accepted, nothing changes.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [0, 2]}),

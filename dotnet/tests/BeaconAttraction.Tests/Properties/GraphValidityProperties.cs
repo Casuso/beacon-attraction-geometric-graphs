@@ -24,22 +24,37 @@ public class GraphValidityProperties
 
     private sealed record RemoveOp(int U, int V) : Op;
 
-    private static Gen<Op> OpGen(int range) => Gen.Frequency(
-        (4, Gen.Select(Gen.Long[-range, range], Gen.Long[-range, range], Gen.Long[-range, range])
-            .Select(t => (Op)new AddVertexOp(t.Item1, t.Item2, t.Item3))),
-        (5, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new AddEdgeOp(t.Item1, t.Item2))),
-        (2, Gen.Select(Gen.Int[0, 9], Gen.Long[-range, range], Gen.Long[-range, range], Gen.Long[-range, range])
-            .Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
-        (1, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
+    // Scaled coordinates: mostly on a grid of the given spacing, sometimes anywhere between,
+    // which makes the graph's lattice finer (MODEL.md §2, "A coarser lattice").
+    private static Gen<long> CoordinateGen(long spacing) => Gen.Frequency(
+        (6, Gen.Long[-3, 3].Select(n => n * spacing)),
+        (1, Gen.Long[-3 * spacing, 3 * spacing]));
 
-    [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void EveryOperation_ReportsExactlyTheViolationsOfTheGraphItWouldMake(int dimension)
+    private static Gen<Op> OpGen(long spacing)
     {
-        OpGen(3).Array[1, 30].Sample(ops =>
+        var c = CoordinateGen(spacing);
+        return Gen.Frequency(
+            (4, Gen.Select(c, c, c).Select(t => (Op)new AddVertexOp(t.Item1, t.Item2, t.Item3))),
+            (5, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new AddEdgeOp(t.Item1, t.Item2))),
+            (2, Gen.Select(Gen.Int[0, 9], c, c, c).Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
+            (1, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
+    }
+
+    /// <param name="dimension">2 or 3.</param>
+    /// <param name="decimals">The graph's decimals; coordinates are given scaled.</param>
+    /// <param name="spacing">The grid the coordinates are mostly on. 10⁶ with six decimals is round data.</param>
+    [Theory]
+    [InlineData(2, 0, 1)]
+    [InlineData(3, 0, 1)]
+    [InlineData(2, 0, 6)]
+    [InlineData(3, 0, 6)]
+    [InlineData(2, 6, 1_000_000)]
+    [InlineData(3, 6, 1_000_000)]
+    public void EveryOperation_ReportsExactlyTheViolationsOfTheGraphItWouldMake(int dimension, int decimals, long spacing)
+    {
+        OpGen(spacing).Array[1, 30].Sample(ops =>
         {
-            var g = new GeometricGraph(dimension, decimals: 0);
+            var g = new GeometricGraph(dimension, decimals);
             var pts = new List<long[]>();
             var edges = new HashSet<(int, int)>();
             foreach (var op in ops)
@@ -50,7 +65,7 @@ public class GraphValidityProperties
                         {
                             var p = Point(a.X, a.Y, a.Z, dimension);
                             var expected = Violations([.. pts, p], edges);
-                            if (!Reports(() => g.AddVertex(AsDecimal(p)), expected))
+                            if (!Reports(() => g.AddVertex(AsDecimal(p, decimals)), expected))
                             {
                                 return false;
                             }
@@ -102,7 +117,7 @@ public class GraphValidityProperties
                             var moved = pts.ToList();
                             moved[m.Vertex] = p;
                             var expected = Violations(moved, edges);
-                            if (!Reports(() => g.MoveVertex(m.Vertex, AsDecimal(p)), expected))
+                            if (!Reports(() => g.MoveVertex(m.Vertex, AsDecimal(p, decimals)), expected))
                             {
                                 return false;
                             }
@@ -135,7 +150,17 @@ public class GraphValidityProperties
 
     private static long[] Point(long x, long y, long z, int dimension) => dimension == 2 ? [x, y] : [x, y, z];
 
-    private static decimal[] AsDecimal(long[] p) => [.. p.Select(x => (decimal)x)];
+    // A scaled point in the graph's units: x / 10^decimals, exactly.
+    private static decimal[] AsDecimal(long[] p, int decimals)
+    {
+        var unit = 1m;
+        for (var i = 0; i < decimals; i++)
+        {
+            unit *= 10;
+        }
+
+        return [.. p.Select(x => x / unit)];
+    }
 
     /// <summary>
     /// Runs the operation: whether it reports exactly <paramref name="expected"/>, each

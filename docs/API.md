@@ -42,6 +42,11 @@ Every operation (add vertex, move vertex, add edge, remove edge) is checked indi
 when it is called and throws immediately. A rejected operation leaves the graph
 unchanged, so invalid data never enters it.
 
+Build a graph by adding the vertices first, then the edges. A new edge is checked with a
+few hash lookups, but a new vertex is checked against every edge so far, `O(E)`, so a
+graph grown vertex by vertex costs up to `O(V·E)` to build (MODEL.md §2, "Validation").
+Moving a vertex also costs `O(E)`.
+
 Validation can be turned off when the graph is created (MODEL.md §2, E4):
 `new GeometricGraph(2, 1, validate: false)`. That skips the geometric checks (coincident
 positions, vertex inside an edge); results on a graph that breaks them are unspecified.

@@ -70,21 +70,42 @@ automatically.
 | Operation | Checks | Cost |
 |---|---|---|
 | Add vertex `w` | precision; `w` against every position; `w` against every edge | `O(E)` |
-| Add edge `uv` | self-loop; every vertex against `uv` | `O(V)` |
-| Move vertex `w` | as adding `w`, plus every vertex against each edge at `w` | `O(E + deg(w)·V)` |
+| Add edge `uv` | self-loop; every vertex against `uv` | `O(min(m, V))` |
+| Move vertex `w` | as adding `w`, plus every vertex against each edge at `w` | `O(E + deg(w)·min(m, V))` |
 | Remove edge | none: removing an edge cannot create a violation | `O(deg)` |
 
 The costs are those of finding the candidates as follows (expected costs, since positions
-are hashed):
+are hashed; `m` is defined below, one per edge):
 
 - **Positions.** The vertices are kept in a hash table keyed by their scaled coordinates
   (§8.1). Two positions coincide exactly when their scaled coordinates are equal, so the
   vertex at a position, if any, is found in `O(1)`.
-- **Vertices inside an edge.** Every vertex is tested against the edge, `O(V)`.
+- **Vertices inside an edge.** Scaled coordinates are integers, so a vertex inside the
+  segment from `p` to `q` sits on one of the segment's points with integer coordinates.
+  With `m = gcd(|pq₁|, …, |pq_d|)`, those are `p + t·pq/m` for `t = 0, …, m`, so only the
+  `m − 1` inside the segment are looked up in the hash table. Example: from `(0,0)` to
+  `(6,4)`, `m = 2` and the only candidate is `(3,2)`; from `(0,0)` to `(7,4)`, `m = 1` and
+  there is none. When `m − 1 ≥ V`, every vertex is tested instead.
 - **Edges through a vertex.** Every edge is tested against the vertex, `O(E)`.
 
 The tests against an edge are cheap to reject: a vertex outside the edge's bounding box
 is not inside it, which takes only comparisons.
+
+**A coarser lattice.** Fewer points need looking up when the vertices lie on a coarser
+lattice. On each axis `i`, let `gᵢ` be the gcd of the differences between the vertices'
+coordinates on that axis (`0` if they are all equal). Every vertex is a vertex's position
+plus multiples of `gᵢ` on each axis, so the points of the segment worth looking up are
+those on that lattice. One end of the segment is always a vertex; the other may be the
+new position of a moving vertex, off the lattice. Both lie on the finer lattice of
+spacing `hᵢ = gcd(gᵢ, |pqᵢ|)` through either end, which still holds every vertex, so `m`
+is the gcd of the `pqᵢ / hᵢ` (leaving out the axes with `hᵢ = 0`). Example: with six
+decimals and whole coordinates, every scaled coordinate is a multiple of `10⁶`. The edge
+from `(0,0)` to `(3,0)` is `(3000000, 0)` scaled, with 2999999 integer points inside it,
+but with `h = (10⁶, 10⁶)` it becomes `(3, 0)`, so `m = 3`: only `(1,0)` and `(2,0)` are
+looked up (scaled). The `gᵢ` are kept up to date as vertices are added and moved. They
+only shrink, even when a vertex moves away; a smaller `gᵢ` is a finer lattice and still
+correct. For coordinates in general position, `m` is small (in 2D it is 1 for about 61%
+of random edges, `6/π²`).
 
 Adding an edge that already exists (in either order) and removing an edge that does not
 exist are not errors: they change nothing, and the operation reports that nothing changed,
@@ -92,9 +113,11 @@ like adding to or removing from a set.
 
 A vertex whose coordinates exceed the precision is rejected for that reason alone (its
 position cannot be represented), and a self-loop is rejected without further checks.
-Building a graph of `V` vertices and `E` edges this way costs `O(V·E)` in total.
-Implementations may find the candidate vertices and edges in other ways, as long as
-every decision is made by the exact tests above.
+Building a graph of `V` vertices and `E` edges this way costs `O(V + Σ min(m, V))` when
+the vertices are added first, the sum over the edges, and up to `O(V·E)` when vertices
+are added after edges (each tested against every edge). Implementations may find the
+candidate vertices and edges in other ways, as long as every decision is made by the
+exact tests above.
 
 Validation can be disabled for trusted input. That skips the geometric checks (distinct
 positions, no vertex inside an edge), and results on a graph that breaks them are

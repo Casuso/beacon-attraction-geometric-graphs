@@ -5,9 +5,11 @@ namespace BeaconAttraction.Validation;
 
 /// <summary>
 /// The validator of a graph (MODEL.md §2, "Validation"). A hash set of the vertices by
-/// position finds a coincident vertex in expected <c>O(1)</c>. The other checks scan every
-/// vertex or every edge, where a bounding-box test (integer comparisons only) skips most
-/// candidates before the exact collinearity test.
+/// position finds a coincident vertex in expected <c>O(1)</c>, and with the lattice of the
+/// positions, the few vertices that can lie inside an edge: those at its lattice points.
+/// A vertex is checked against every edge, where a bounding-box test (integer comparisons
+/// only) rejects most before the exact collinearity test. Every candidate gets the exact
+/// test.
 /// </summary>
 internal sealed class GraphValidator : IGraphValidator
 {
@@ -17,18 +19,29 @@ internal sealed class GraphValidator : IGraphValidator
     private readonly HashSet<int> _positions;
     private readonly HashSet<int>.AlternateLookup<ReadOnlySpan<Int128>> _vertexAt;
 
+    private readonly PositionLattice _lattice;
+
     public GraphValidator(GeometricGraph graph)
     {
         _graph = graph;
         _positions = new HashSet<int>(new PositionComparer(graph));
         _vertexAt = _positions.GetAlternateLookup<ReadOnlySpan<Int128>>();
+        _lattice = new PositionLattice(graph.Dimension);
     }
 
-    public void VertexAdded(int vertex) => _positions.Add(vertex);
+    public void VertexAdded(int vertex)
+    {
+        _positions.Add(vertex);
+        _lattice.Extend(_graph.ScaledCoordinates(vertex));
+    }
 
     public void VertexMoving(int vertex) => _positions.Remove(vertex);
 
-    public void VertexMoved(int vertex) => _positions.Add(vertex);
+    public void VertexMoved(int vertex)
+    {
+        _positions.Add(vertex);
+        _lattice.Extend(_graph.ScaledCoordinates(vertex));
+    }
 
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
     {
@@ -56,7 +69,7 @@ internal sealed class GraphValidator : IGraphValidator
         var path = _graph.ValidationArithmetic([]);
         var pu = _graph.ScaledCoordinates(u);
         var pv = _graph.ScaledCoordinates(v);
-        for (var w = 0; w < _graph.VertexCount; w++)
+        foreach (var w in Candidates(pu, pv))
         {
             if (w != u && w != v && Inside(_graph.ScaledCoordinates(w), pu, pv, path))
             {
@@ -86,11 +99,12 @@ internal sealed class GraphValidator : IGraphValidator
             }
         }
 
-        // Its own edges, in their new place, against the other vertices.
+        // Its own edges, in their new place, against the other vertices. The candidates may
+        // include the vertex itself, still at its old position.
         foreach (var u in _graph.Neighbors(vertex))
         {
             var pu = _graph.ScaledCoordinates(u);
-            for (var w = 0; w < _graph.VertexCount; w++)
+            foreach (var w in Candidates(position, pu))
             {
                 if (w != vertex && w != u && Inside(_graph.ScaledCoordinates(w), position, pu, path))
                 {
@@ -100,6 +114,43 @@ internal sealed class GraphValidator : IGraphValidator
         }
 
         return violations;
+    }
+
+    /// <summary>
+    /// The vertices that can lie strictly inside the segment from <paramref name="p"/> to the
+    /// vertex position <paramref name="q"/>, in ascending order: those at the segment's
+    /// lattice points, or every vertex when the segment has at least as many lattice points
+    /// as the graph has vertices (MODEL.md §2, "Validation").
+    /// </summary>
+    private IEnumerable<int> Candidates(ReadOnlySpan<Int128> p, ReadOnlySpan<Int128> q)
+    {
+        var d = p.Length;
+        Span<Int128> step = d <= 16 ? stackalloc Int128[d] : new Int128[d];
+        var points = _lattice.PointsInside(p, q, step);
+        if (points >= _graph.VertexCount)
+        {
+            return Enumerable.Range(0, _graph.VertexCount);
+        }
+
+        var count = (int)points;
+        var candidates = new List<int>();
+        Span<Int128> point = d <= 16 ? stackalloc Int128[d] : new Int128[d];
+        p.CopyTo(point);
+        for (var t = 1; t <= count; t++)
+        {
+            for (var i = 0; i < d; i++)
+            {
+                point[i] += step[i];
+            }
+
+            if (_vertexAt.TryGetValue(point, out var w))
+            {
+                candidates.Add(w);
+            }
+        }
+
+        candidates.Sort();
+        return candidates;
     }
 
     /// <summary>
