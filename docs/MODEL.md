@@ -86,7 +86,10 @@ are hashed; `m` is defined below, one per edge):
   `m − 1` inside the segment are looked up in the hash table. Example: from `(0,0)` to
   `(6,4)`, `m = 2` and the only candidate is `(3,2)`; from `(0,0)` to `(7,4)`, `m = 1` and
   there is none. When `m − 1 ≥ V`, every vertex is tested instead.
-- **Edges through a vertex.** Every edge is tested against the vertex, `O(E)`.
+- **Edges through a vertex.** Every edge is tested against the vertex, `O(E)`. The edges
+  are kept in a list of their own, so the scan does not pass through every vertex's
+  neighbors, which would cost `O(V + E)`. A hash table gives each edge's place in the
+  list, so a removed edge leaves it in `O(1)`: the last edge takes its place.
 
 The tests against an edge are cheap to reject: a vertex outside the edge's bounding box
 is not inside it, which takes only comparisons.

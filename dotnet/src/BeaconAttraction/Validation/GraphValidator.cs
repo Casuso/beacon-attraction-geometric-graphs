@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction.Validation;
@@ -7,9 +8,9 @@ namespace BeaconAttraction.Validation;
 /// The validator of a graph (MODEL.md §2, "Validation"). A hash set of the vertices by
 /// position finds a coincident vertex in expected <c>O(1)</c>, and with the lattice of the
 /// positions, the few vertices that can lie inside an edge: those at its lattice points.
-/// A vertex is checked against every edge, where a bounding-box test (integer comparisons
-/// only) rejects most before the exact collinearity test. Every candidate gets the exact
-/// test.
+/// A vertex is checked against every edge, kept in a list of their own so that the scan
+/// visits only the edges; a bounding-box test (integer comparisons only) rejects most before
+/// the exact collinearity test. Every candidate gets the exact test.
 /// </summary>
 internal sealed class GraphValidator : IGraphValidator
 {
@@ -20,6 +21,11 @@ internal sealed class GraphValidator : IGraphValidator
     private readonly HashSet<int>.AlternateLookup<ReadOnlySpan<Int128>> _vertexAt;
 
     private readonly PositionLattice _lattice;
+
+    // Every edge, in no particular order, and the place of each one in that list, so that an
+    // edge is removed in O(1): the last edge takes its place.
+    private readonly List<Edge> _edges = [];
+    private readonly Dictionary<Edge, int> _edgePlaces = [];
 
     public GraphValidator(GeometricGraph graph)
     {
@@ -43,6 +49,22 @@ internal sealed class GraphValidator : IGraphValidator
         _lattice.Extend(_graph.ScaledCoordinates(vertex));
     }
 
+    public void EdgeAdded(Edge edge)
+    {
+        _edgePlaces.Add(edge, _edges.Count);
+        _edges.Add(edge);
+    }
+
+    public void EdgeRemoved(Edge edge)
+    {
+        var place = _edgePlaces[edge];
+        var last = _edges[^1];
+        _edges[place] = last;
+        _edgePlaces[last] = place;
+        _edges.RemoveAt(_edges.Count - 1);
+        _edgePlaces.Remove(edge);
+    }
+
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
     {
         var violations = new List<Violation>();
@@ -52,7 +74,7 @@ internal sealed class GraphValidator : IGraphValidator
             violations.Add(new CoincidentVertices(other, newVertex));
         }
 
-        foreach (var edge in _graph.Edges)
+        foreach (var edge in CollectionsMarshal.AsSpan(_edges))
         {
             if (Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))
             {
@@ -90,7 +112,7 @@ internal sealed class GraphValidator : IGraphValidator
         }
 
         // The moved vertex against the edges it is not an endpoint of.
-        foreach (var edge in _graph.Edges)
+        foreach (var edge in CollectionsMarshal.AsSpan(_edges))
         {
             if (edge.U != vertex && edge.V != vertex
                 && Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))

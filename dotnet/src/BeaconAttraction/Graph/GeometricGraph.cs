@@ -154,6 +154,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
 
         _neighbors[u].Add(v);
         _neighbors[v].Add(u);
+        _validator?.EdgeAdded(new Edge(u, v).Normalized());
         EdgeCount++;
         Version++;
         return true;
@@ -170,6 +171,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
         }
 
         RemoveFrom(_neighbors[v], u);
+        _validator?.EdgeRemoved(new Edge(u, v).Normalized());
         EdgeCount--;
         Version++;
         return true;

@@ -168,6 +168,32 @@ public class GeometricGraphTests
     }
 
     [Fact]
+    public void RemoveEdge_TheEdgesLeftAreStillChecked()
+    {
+        // The corners of a square, with its bottom, top and left sides.
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(4, 0);
+        g.AddVertex(0, 4);
+        g.AddVertex(4, 4);
+        g.AddEdge(0, 1);
+        g.AddEdge(2, 3);
+        g.AddEdge(0, 2);
+
+        g.RemoveEdge(0, 1);    // the bottom side: the left side takes its place in the validator's list
+
+        Assert.Equal(4, g.AddVertex(2, 0));    // inside the removed side
+        var left = Assert.Throws<GraphValidationException>(() => g.AddVertex(0, 2));
+        Assert.Equal([new VertexInsideEdge(5, new Edge(0, 2))], left.Violations);
+
+        g.RemoveEdge(2, 0);    // the left side, from its new place; the top side takes it
+
+        Assert.Equal(5, g.AddVertex(0, 2));
+        var top = Assert.Throws<GraphValidationException>(() => g.AddVertex(2, 4));
+        Assert.Equal([new VertexInsideEdge(6, new Edge(2, 3))], top.Violations);
+    }
+
+    [Fact]
     public void MoveVertex_ToItsOwnPosition_IsAccepted()
     {
         var g = Triangle();
