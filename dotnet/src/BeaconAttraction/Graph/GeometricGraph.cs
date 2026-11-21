@@ -186,6 +186,7 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// neighbor index in parallel, when the graph is large enough to gain from it. The copy is
     /// the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     public FrozenGeometricGraph ToFrozen(ParallelOptions? parallel = null) => new(this, parallel: parallel);
 
     /// <inheritdoc/>

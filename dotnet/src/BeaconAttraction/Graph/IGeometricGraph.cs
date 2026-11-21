@@ -48,6 +48,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options expand the tree's wide
     /// levels in parallel. The tree is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null);
 
     /// <summary>
@@ -60,6 +61,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options expand the tree's wide
     /// levels in parallel. The tree is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One steepest step per vertex.</summary>
@@ -68,6 +70,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options compute the steps in
     /// parallel, when the graph is large enough to gain from it. The forest is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>
@@ -78,6 +81,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options test the candidates in
     /// parallel, when there are enough of them to gain from it. The result is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     IReadOnlyList<int> Kernel(ParallelOptions? parallel = null);
 
     /// <summary>Whether <paramref name="beacon"/> attracts every vertex of the graph.</summary>
@@ -86,6 +90,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options test the witnesses in
     /// parallel once the candidate has passed the first ones. The answer is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     bool IsInKernel(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>
@@ -97,6 +102,7 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options test the candidates in
     /// parallel, when there are enough of them to gain from it. The result is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null);
 
     /// <summary>Whether <paramref name="beacon"/> attracts every vertex of its own component.</summary>
@@ -105,5 +111,6 @@ public interface IGeometricGraph
     /// <see langword="null"/> (the default) runs sequentially. Options test the witnesses in
     /// parallel once the candidate has passed the first ones. The answer is the same either way.
     /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null);
 }

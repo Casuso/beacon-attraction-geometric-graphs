@@ -127,9 +127,11 @@ internal static class Kernels
         where T : IBinaryInteger<T>
     {
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
+        var token = parallel?.CancellationToken ?? CancellationToken.None;
         var first = Math.Min(SequentialWitnesses, witnesses.Length);
         for (var i = 0; i < first; i++)
         {
+            token.ThrowIfCancellationRequested();
             if (Fails(search, beacon, witnesses[i]))
             {
                 return false;

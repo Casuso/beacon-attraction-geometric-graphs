@@ -479,12 +479,39 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
   kernel loops go parallel from 64 candidates. The values are measured
   (`docs/research/parallel-benchmarks.md`): a parallel loop costs about 5–8 µs to start.
 - **Same results as sequential**, always (same trees, same order). Property tests check it.
+- **Cancellation** goes through the options' `CancellationToken`. Every loop of the work
+  (the steepest steps, or `ToFrozen`'s index build) checks it at each item, whether the
+  loop runs in parallel or, being short, sequentially, so a cancelled call throws
+  `OperationCanceledException` soon after. Only the short sequential parts between those
+  loops (finding a component, sorting: at most `O(V + E)`) do not check it. For a run that
+  can be cancelled but uses one thread at a time, pass `MaxDegreeOfParallelism = 1`.
+  `null` runs sequentially and cannot be cancelled.
 - **Mutable graph:** a parallel call (like any call) must not run while the graph is
   modified. A version counter detects it and the call throws `InvalidOperationException`.
   The frozen copy has no such restriction.
 - **The garbage collector does not matter.** Results are arrays (no object per vertex), so a
   forest or a tree causes no collections, and the server collector changes nothing
   (`docs/research/parallel-benchmarks.md`, section 8).
+
+### In the background
+
+The library has no async methods. Every method computes and none does I/O, so an async
+form could only wrap the same work in `Task.Run`: no faster, no thread freed, and every
+method twice. For compute-bound methods, .NET's guidance is to expose them synchronously
+and let the caller choose. To keep a UI responsive, a caller runs a long query on the
+thread pool, on a frozen copy (the mutable graph must not change during a query), and
+cancels it through the options:
+
+```csharp
+var frozen = graph.ToFrozen();   // immutable: safe to query from any thread
+var options = new ParallelOptions { CancellationToken = token };
+var kernel = await Task.Run(() => frozen.Kernel(options), token);
+```
+
+The kernel queries are the ones worth this: they are quadratic in the number of vertices
+(MODEL.md §9). The others are near-linear in the size of the graph.
+
+### Strategies
 
 How each method runs in parallel (internal; thresholds tuned by benchmarks):
 
@@ -502,7 +529,10 @@ stays sequential: one search per thread.
 Internally, every parallel loop goes through `ParallelLoop.For` (namespace
 `BeaconAttraction.Parallelism`): a plain loop when `parallel` is `null` or the loop is short,
 otherwise `Parallel.For`. Its second form makes one state per thread, such as a neighbor
-search, which is not thread-safe; sequentially, one state serves the whole loop.
+search, which is not thread-safe; sequentially, one state serves the whole loop. The plain
+loop checks the options' cancellation token at each index, as `Parallel.For` does. Two
+loops of steps run outside it and check the token too: the attracted tree's sequential
+levels (once per level) and `IsInKernel`'s first witnesses (at each witness).
 
 The measurements of the implementation, and the speedups of each method, are in
 [`docs/research/parallel-benchmarks.md`](research/parallel-benchmarks.md). Earlier, the cost
