@@ -135,8 +135,10 @@ internal static class Attraction
         var vertices = new List<int>(level);
         var nexts = new List<int>(Enumerable.Repeat(-1, level.Count));
 
+        var token = parallel?.CancellationToken ?? CancellationToken.None;
         while (level.Count > 0 && (parallel is null || level.Count < MinParallelLevel))
         {
+            token.ThrowIfCancellationRequested();
             var children = new List<int>();
             foreach (var u in level)
             {

@@ -4,7 +4,8 @@ namespace BeaconAttraction.Parallelism;
 /// A loop over <c>0 .. count − 1</c> that runs in parallel when the caller asks for it (a
 /// <see cref="ParallelOptions"/>) and the loop is long enough to pay off; otherwise a plain
 /// sequential loop. Either way each index runs exactly once, so a body that writes only its
-/// own entries gives the same result.
+/// own entries gives the same result, and the options' cancellation token is checked at each
+/// index: <c>Parallel.For</c> checks it, and so does the plain loop.
 /// </summary>
 internal static class ParallelLoop
 {
@@ -21,8 +22,10 @@ internal static class ParallelLoop
     {
         if (parallel is null || count < minParallelCount)
         {
+            var token = parallel?.CancellationToken ?? CancellationToken.None;
             for (var i = 0; i < count; i++)
             {
+                token.ThrowIfCancellationRequested();
                 body(i);
             }
 
@@ -46,9 +49,11 @@ internal static class ParallelLoop
     {
         if (parallel is null || count < minParallelCount)
         {
+            var token = parallel?.CancellationToken ?? CancellationToken.None;
             var local = createLocal();
             for (var i = 0; i < count; i++)
             {
+                token.ThrowIfCancellationRequested();
                 body(i, local);
             }
 
@@ -82,9 +87,11 @@ internal static class ParallelLoop
     {
         if (parallel is null || count < minParallelCount)
         {
+            var token = parallel?.CancellationToken ?? CancellationToken.None;
             var local = createLocal();
             for (var i = 0; i < count; i++)
             {
+                token.ThrowIfCancellationRequested();
                 if (predicate(i, local))
                 {
                     return true;
