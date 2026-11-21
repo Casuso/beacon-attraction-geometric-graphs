@@ -14,14 +14,17 @@ internal static class Kernels
 {
     /// <summary>
     /// A kernel loop goes parallel from this many candidates (or remaining witnesses): each one
-    /// costs many steps, so far fewer than <see cref="ParallelLoop.MinParallelCount"/> already
-    /// pay off. Provisional, to be set by benchmarks.
+    /// can cost many steps, so far fewer than <see cref="ParallelLoop.MinParallelCount"/> already
+    /// pay off. Measured (docs/research/parallel-benchmarks.md): where candidates fail at once,
+    /// it loses about 1.5 µs; where they test many witnesses, parallel wins from 8.
     /// </summary>
     private const int MinParallelCount = 64;
 
     /// <summary>
-    /// <see cref="IsInKernel{T}"/> tries this many witnesses sequentially before going parallel:
-    /// most candidates fail on one of the first witnesses (fewest edges first). Provisional.
+    /// <see cref="IsInKernel{T}"/> tries this many witnesses sequentially before going parallel.
+    /// Measured (docs/research/parallel-benchmarks.md): failing candidates fail at the first
+    /// witnesses (fewest edges first) or test hundreds, and 128 steps cost about two to three
+    /// times a parallel loop's start.
     /// </summary>
     private const int SequentialWitnesses = 128;
 

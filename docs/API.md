@@ -446,22 +446,31 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
   limits the threads. `AttractionPath` has no parallel form: each step needs the previous
   one.
 - **Sequential by default.** Parallel runs only when asked, and only when the work is large
-  enough to gain from it: a loop over fewer than 1,024 items stays sequential
-  (`ParallelLoop.MinParallelCount`, provisional until the benchmarks). Loops whose items are
-  heavier pass a smaller minimum: the kernel loops go parallel from 64 candidates.
+  enough to gain from it: a loop over fewer than 256 items stays sequential
+  (`ParallelLoop.MinParallelCount`). Loops whose items are heavier pass a smaller minimum: the
+  kernel loops go parallel from 64 candidates. The values are measured
+  (`docs/research/parallel-benchmarks.md`): a parallel loop costs about 5–8 µs to start.
 - **Same results as sequential**, always (same trees, same order). Property tests check it.
 - **Mutable graph:** a parallel call (like any call) must not run while the graph is
   modified. A version counter detects it and the call throws `InvalidOperationException`.
   The frozen copy has no such restriction.
+- **Server garbage collection for large graphs.** The forest and the attracted trees build one
+  node object per vertex, and with .NET's default (workstation) collector that building, and
+  the collections it causes, limit their speedup. An application that runs them on large
+  graphs gains from the server collector: `<ServerGarbageCollector>true</ServerGarbageCollector>`
+  in its project file (or `DOTNET_gcServer=1`). On a 90,000-vertex grid it roughly halved the
+  forest's time, sequential and parallel (8 threads: 22.4 ms instead of 36.2 sequentially with
+  the default collector, against 8.7 ms with the server one). The library cannot choose the
+  collector; it is a setting of the application.
 
 How each method runs in parallel (internal; thresholds tuned by benchmarks):
 
 | Method | Strategy |
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the steps in a `Dictionary`, so small trees never go parallel and cost only their own size. At the first level of at least 64 vertices it hands off, once: the steps found so far are copied into a `ConcurrentDictionary`, and from then on each level is one parallel pass. Each vertex links its own children (no two threads change the same node), getting missing steps with `GetOrAdd` and its thread's own search. If two threads miss the same step at once, both compute it and one is kept; the values are equal. If the benchmarks show the shared dictionary's lookups dominate, the alternative is arrays of the graph's size with one atomic claim per step (cheaper lookups, `O(V)` memory). |
+| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the steps in a `Dictionary`, so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps found so far are copied in). Each level then takes two passes, the first finished before the second: (1) each vertex computes the steps of its neighbors that no thread has claimed yet, one search per thread; a claim is an atomic `Interlocked.Exchange`, so each step has one writer; (2) each vertex links its own children, reading only. Nothing needs a lock. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees) and a shared work pool (slower still); `docs/research/parallel-benchmarks.md`. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
-| `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (most candidates fail there); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
+| `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step
@@ -472,7 +481,9 @@ Internally, every parallel loop goes through `ParallelLoop.For` (namespace
 otherwise `Parallel.For`. Its second form makes one state per thread, such as a neighbor
 search, which is not thread-safe; sequentially, one state serves the whole loop.
 
-Measurements behind the `AttractionBeaconTree` strategy (cost model, 8 cores, 200 beacons per
+The measurements of the implementation, and the speedups of each method, are in
+[`docs/research/parallel-benchmarks.md`](research/parallel-benchmarks.md). Earlier, the cost
+model behind the choice of strategy (8 cores, 200 beacons per
 family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`):
 
 | Family | All steepest steps in parallel | Split at queue `S` + step trigger |

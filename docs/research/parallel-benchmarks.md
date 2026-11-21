@@ -4,7 +4,7 @@ Research note, November 2026. It is not part of the specification. It measures t
 versions (`docs/API.md`, "Parallel execution") to set their provisional thresholds, choose
 between three designs of the parallel attracted tree, and report speedups.
 
-**Status: measured; decisions pending** (section 6).
+**Status: decided (2026-11-21): all four decisions of section 6 are applied** (section 7).
 
 ## 1. Setup
 
@@ -188,3 +188,19 @@ stopwatch):
 Caveats: one machine (Arm64), `Int128` only, graphs of up to 100,000 vertices, and the
 benchmark's default garbage collector. The numbers set thresholds and choose designs; they
 are not a performance promise.
+
+## 7. Applied
+
+All four decisions were applied. The combined tree design (`main`'s sequential start, a
+hand-off at the first level of 256 vertices, the arrays' parallel phase) checked with
+`analyze` (stopwatch, 8 threads):
+
+| Collector | `grid2d` | `grid3d` | `rgg-dense` | `rgg-sparse` | `cycle` |
+|---|---|---|---|---|---|
+| Workstation | 41.3 → 34.1 ms (1.21×) | 66.6 → 26.2 ms (2.54×) | 2.71 → 2.71 ms (1.00×) | 1.00× | 1.09× |
+| Server | 31.6 → 16.5 ms (1.91×) | 59.7 → 19.4 ms (3.07×) | 1.0× | 1.0× | 1.04× |
+
+The 2D trees now gain instead of losing, and medium trees no longer lose. `grid3d` gains a
+little less than Sol1 alone, because its first levels (fewer than 256 vertices) run
+sequentially. The experiment branches were deleted.
+

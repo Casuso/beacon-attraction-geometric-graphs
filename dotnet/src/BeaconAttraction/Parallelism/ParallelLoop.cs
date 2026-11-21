@@ -11,9 +11,10 @@ internal static class ParallelLoop
     /// <summary>
     /// Below this many iterations a loop runs sequentially, even when parallel is asked for. It
     /// suits iterations of about one steepest step; a loop with heavier iterations passes its
-    /// own minimum. Provisional, to be set by benchmarks.
+    /// own minimum. Measured (docs/research/parallel-benchmarks.md): a parallel loop costs about
+    /// 5–8 µs to start, and at 256 single steps it is already about twice as fast.
     /// </summary>
-    public const int MinParallelCount = 1024;
+    public const int MinParallelCount = 256;
 
     /// <summary>Runs <paramref name="body"/> for every index.</summary>
     public static void For(int count, ParallelOptions? parallel, Action<int> body, int minParallelCount = MinParallelCount)

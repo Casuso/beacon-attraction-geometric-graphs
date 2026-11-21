@@ -128,15 +128,18 @@ beacon-attraction-geometric-graphs/
       `IsInKernel`, then the attracted tree (level by level). See `docs/API.md`.
       - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
         per-thread initializer.
-      - The attracted tree: a sequential phase with a `Dictionary`, then, from the first wide
-        level, one parallel pass per level over a shared `ConcurrentDictionary` of steps.
+      - The attracted tree: a sequential phase with a `Dictionary`, then, from the first level
+        of 256 vertices, arrays of the graph's size and two passes per level (claim and
+        compute the new steps, then link).
       - Done: `ToFrozen` (both index builds), `AttractionForest`, the four kernel methods,
         `AttractionBeaconTree` and `AttractionTree`, through `Parallelism/ParallelLoop`, with
         property tests.
 - [x] Property tests: parallel results equal sequential results (`ParallelProperties`).
-- [ ] Benchmarks, including the parallel thresholds, all provisional for now:
-      `ParallelLoop.MinParallelCount` (1,024), in `Kernels`, `MinParallelCount` (64) and
-      `SequentialWitnesses` (128), and `Attraction.MinParallelLevel` (64).
+- [x] Benchmarks, including the parallel thresholds
+      ([`docs/research/parallel-benchmarks.md`](docs/research/parallel-benchmarks.md)):
+      `ParallelLoop.MinParallelCount` 256, the kernels' 64 and `SequentialWitnesses` 128,
+      `Attraction.MinParallelLevel` 256; three designs of the parallel tree compared (a shared
+      `ConcurrentDictionary`, arrays, a work pool), and the arrays kept for the parallel phase.
 
 ### Phase 3: Publishing
 - [ ] README with examples, NuGet package.

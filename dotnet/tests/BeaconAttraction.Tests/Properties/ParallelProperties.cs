@@ -110,8 +110,8 @@ public class ParallelProperties
     /// <summary>
     /// Attracted trees on grids, where trees are large and their levels wide. In an exact 2D
     /// king's grid there are no ties, and the center beacon attracts the whole grid, with levels
-    /// well past 64 vertices, so the parallel path runs. Jittered grids add dead points and
-    /// uneven trees. Each graph is compared with itself: sequential against parallel.
+    /// past 256 vertices, so the parallel phase runs. Jittered grids add dead points and uneven
+    /// trees. Each graph is compared with itself: sequential against parallel.
     /// </summary>
     [Theory]
     [InlineData(2)]
@@ -127,7 +127,7 @@ public class ParallelProperties
             {
                 var centerTree = g.AttractionBeaconTree(center);
                 Assert.Equal(g.VertexCount, centerTree.VertexCount);
-                Assert.True(WidestLevel(centerTree) >= 64);   // the parallel path runs, as intended
+                Assert.True(WidestLevel(centerTree) >= 256);   // the parallel phase runs, as intended
             }
 
             foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen() })
@@ -154,7 +154,7 @@ public class ParallelProperties
     }
 
     /// <summary>
-    /// A grid with every point joined to all its neighbors (8 in 2D, 26 in 3D): 30 to 40 points
+    /// A grid with every point joined to all its neighbors (8 in 2D, 26 in 3D): 70 to 80 points
     /// a side in 2D, 10 to 12 in 3D, spaced 10 apart, each moved by up to 3 per axis when
     /// <paramref name="jitter"/>. Jitter can put a point exactly inside an edge, which a valid
     /// graph forbids (MODEL.md §2, M2), so such edges are left out. Returns the graph and its
@@ -163,7 +163,7 @@ public class ParallelProperties
     private static (GeometricGraph Graph, int Center) Grid(int dimension, bool jitter, uint seed)
     {
         var random = new Random((int)seed);
-        var side = dimension == 2 ? random.Next(30, 41) : random.Next(10, 13);
+        var side = dimension == 2 ? random.Next(70, 81) : random.Next(10, 13);
         var count = (int)Math.Pow(side, dimension);
         var g = new GeometricGraph(dimension, decimals: 0, validate: false);
         var points = new long[count][];

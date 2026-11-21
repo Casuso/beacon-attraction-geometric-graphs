@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Numerics;
 using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
@@ -10,11 +9,12 @@ namespace BeaconAttraction.AttractionCompute;
 internal static class Attraction
 {
     /// <summary>
-    /// A reverse search goes parallel at its first level with at least this many vertices, and
-    /// from then on each of its passes goes parallel from this many items (each item costs about
-    /// a step). Provisional, to be set by benchmarks.
+    /// A reverse search hands off to its parallel phase at its first level with at least this
+    /// many vertices, and from then on each pass goes parallel from this many items. Measured
+    /// (docs/research/parallel-benchmarks.md): smaller hand-offs lose on medium trees, whose
+    /// levels stay narrow.
     /// </summary>
-    private const int MinParallelLevel = 64;
+    private const int MinParallelLevel = 256;
 
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
@@ -104,8 +104,7 @@ internal static class Attraction
     /// by level (a level is the tree vertices at one depth). A neighbor v of a tree vertex u
     /// joins under u when its step moves to u. A vertex's step never changes, so it has one
     /// parent and joins at most once. <paramref name="known"/> holds the steps already computed,
-    /// and the search adds the ones it computes, so each step is computed once (in the parallel
-    /// phase, rarely twice, with the same result).
+    /// and the search adds the ones it computes, so each step is computed once.
     /// </summary>
     /// <remarks>
     /// While the levels are narrow, and always when <paramref name="parallel"/> is
@@ -173,35 +172,55 @@ internal static class Attraction
     }
 
     /// <summary>
-    /// The rest of a reverse search, from <paramref name="level"/> on, each level in parallel.
-    /// The steps of the sequential phase (<paramref name="known"/>) are copied into a
-    /// <see cref="ConcurrentDictionary{TKey, TValue}"/>, which the threads share.
+    /// The rest of a reverse search, from <paramref name="level"/> on, with the steps in arrays
+    /// of the graph's size; the steps of the sequential phase (<paramref name="known"/>) are
+    /// copied into them first. Each level takes two passes, and the first ends before the second
+    /// starts. Each step has one writer, the thread that claimed it, and is read only in the
+    /// second pass, so nothing needs a lock.
     /// </summary>
+    /// <remarks>
+    /// Arrays beat a shared <c>ConcurrentDictionary</c> here, which made 2D trees slower than
+    /// sequential (docs/research/parallel-benchmarks.md). They cost <c>O(V)</c> memory, paid
+    /// only once a tree has a wide level.
+    /// </remarks>
     private static void ReverseSearchInParallel<T>(
         IGraphView graph, int beacon, List<VertexNode> level, Dictionary<int, Step> known, ParallelOptions parallel)
         where T : IBinaryInteger<T>
     {
-        var steps = new ConcurrentDictionary<int, Step>(known);
-
-        // Each thread's way to get a step: from the shared steps, or computed with its own search.
-        // If two threads miss the same step at once, both compute it and one is kept; they are
-        // equal.
-        Func<Func<int, Step>> createStepOf = () =>
+        var steps = new Step[graph.VertexCount];
+        var claimed = new int[graph.VertexCount];   // 1 once a thread has taken the vertex's step
+        foreach (var (v, step) in known)
         {
-            var search = graph.NeighborIndex.CreateSearch<T>(beacon);
-            return v => steps.GetOrAdd(v, static (key, s) => s.Steepest(key), search);
-        };
+            steps[v] = step;
+            claimed[v] = 1;
+        }
 
+        Func<int, Step> stepOf = v => steps[v];
         while (level.Count > 0)
         {
-            // Each vertex links its own children, so no two threads change the same node.
             var current = level;
+
+            // 1. Each vertex computes the steps of its neighbors that no thread has claimed yet.
+            //    Claiming is atomic: of the threads that reach the same neighbor, exactly one sees
+            //    0, and only it writes the step.
             ParallelLoop.For(
                 current.Count,
                 parallel,
-                createStepOf,
-                (i, stepOf) => LinkChildren(graph, current[i], stepOf),
+                () => graph.NeighborIndex.CreateSearch<T>(beacon),
+                (i, search) =>
+                {
+                    foreach (var v in graph.NeighborSpan(current[i].Vertex))
+                    {
+                        if (Interlocked.Exchange(ref claimed[v], 1) == 0)
+                        {
+                            steps[v] = search.Steepest(v);
+                        }
+                    }
+                },
                 MinParallelLevel);
+
+            // 2. Each vertex links its own children, reading the steps only.
+            ParallelLoop.For(current.Count, parallel, i => LinkChildren(graph, current[i], stepOf), MinParallelLevel);
 
             level = [.. current.SelectMany(node => node.Children)];
         }
