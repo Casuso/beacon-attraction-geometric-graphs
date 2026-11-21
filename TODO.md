@@ -46,10 +46,6 @@ Possible variants for later:
 - [ ] If backing up turns out to dominate a step of the cone k-d tree, consider the
       direction map (candidate lists per cell, decided when it is built); see
       `docs/research/neighbor-index-dimensions.md`.
-- [ ] The parallel attracted tree on 2D graphs gains only about 1.3× on 8 threads
-      (`docs/research/parallel-benchmarks.md`, section 8): its sequential start, the hand-off,
-      the per-level merge and the final sort remain sequential. Measure which dominates before
-      changing anything; 3D trees, whose steps cost more, gain about 3.9×.
 - [ ] The vertex-kernel bound `O(V²(1 + log(E/V)))` assumes a logarithmic step. The cone
       k-d tree is logarithmic when directions are spread out, `O(deg u)` at worst: decide
       whether MODEL.md §9 states a 3D bound.

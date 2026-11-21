@@ -5,6 +5,7 @@ versions (`docs/API.md`, "Parallel execution") to set their provisional threshol
 between three designs of the parallel attracted tree, and report speedups.
 
 **Status: decided (2026-11-21): all four decisions of section 6 are applied** (section 7).
+Section 9 (2026-11-21) measures the parallel 2D tree; its three decisions are applied.
 
 ## 1. Setup
 
@@ -224,5 +225,113 @@ end; `docs/API.md`, "Attraction"). Measured again with `analyze` (stopwatch, cen
   `DOTNET_gcServer=1` gives the same times within noise (`grid2d` forest: 16.6 and 3.6 ms).
   So the recommendation of decision 3 was withdrawn from `docs/API.md`.
 - **The 2D tree still gains little in parallel** (1.27×): its sequential start (levels below
-  256), the hand-off, the per-level merge and the final sort remain. That is in `TODO.md`.
+  256), the hand-off, the per-level merge and the final sort remain. Section 9 measures them.
 
+
+## 9. Where the 2D tree's parallel time goes
+
+Section 8 left open which part keeps the parallel 2D tree slow. Measured with the `tree`
+mode of the benchmarks program (`TreeBreakdown`; `dotnet run -c Release --project
+benchmarks/BeaconAttraction.Benchmarks -- tree`). It runs a copy of `ReverseSearch` and
+`ReverseSearchInParallel` (beacon tree, `Int128`) with a stopwatch around each phase, and
+variants of the parallel phase. Every run of every variant is checked against the library's
+tree. Times are stopwatch medians of 9 runs after 2 warm-ups. The copy takes the library's
+time within about 5%, and times move by about 5% between runs.
+
+In this run the library's `grid2d` tree takes 25.4 ms sequentially and 13.6 ms on 8 threads
+(1.87×; section 8 measured 1.27×, also with stopwatch medians).
+
+**Where the time goes** (`grid2d`, the library's design, ms):
+
+| Threads | Sequential start | Hand-off | Pass 1: claims and steps | Pass 2: children | Merge | Sort | Total |
+|---|---|---|---|---|---|---|---|
+| 1 | 1.12 | 0.27 | 17.24 | 3.56 | 2.26 | 3.20 | 27.66 |
+| 2 | 1.03 | 0.03 | 9.33 | 2.23 | 2.44 | 3.22 | 18.29 |
+| 4 | 1.06 | 0.02 | 5.74 | 1.81 | 2.36 | 3.13 | 14.12 |
+| 8 | 1.07 | 0.03 | 4.75 | 2.82 | 2.44 | 3.20 | 14.31 |
+
+- **The merge and the sort dominate the sequential parts:** 5.6 ms, 40% of the time on 8
+  threads, the same at every thread count. The sort orders all 89,975 vertices of the tree
+  with their next vertices; the merge appends each level's children to the result lists.
+- **Pass 2 allocates a list for each vertex with children,** about 90,000 lists, and those
+  cause the generation-0 collections a tree run triggers (1 or 2 per run).
+- **Pass 1 does an atomic exchange for each neighbor visit,** and 87% of the visits find a
+  vertex already claimed (about 90,000 claims in 716,000 visits).
+- **The sequential start** (32 levels below 256 vertices, 4% of the tree) costs 1.1 ms.
+
+**Variants of the parallel phase**, each adding to the previous one:
+
+1. **Read before claiming:** a claim is read first, and the atomic exchange is tried only
+   when it reads 0.
+2. **An array of next vertices:** each vertex's next vertex goes into an array of the
+   graph's size, the next level is collected in per-thread buffers, and the result is read
+   off the array in vertex order (an `O(V)` scan, already ascending). No merge into result
+   lists, no sort, no list per vertex.
+3. **One pass per level:** the thread that claims a vertex computes its step and, if the
+   step moves to a vertex of the current level, adds the vertex to the next level. A vertex
+   claimed in an earlier level already has its step, and is added by the thread of the
+   vertex it moves to. Claims and joins record their level, so each thread knows which case
+   it is in. Each vertex is added exactly once, with no lock.
+4. **Every step at once** (a bound, not a design): after the sequential start, the steps
+   of every vertex not yet known in one parallel loop, as the forest does, then a
+   sequential reverse search that only reads them. It also computes steps outside the tree,
+   so it suits only trees that cover the graph, which is its best case here.
+
+On 8 threads (ms):
+
+| Variant | `grid2d` | `grid3d` |
+|---|---|---|
+| The library's design | 13.28 | 15.68 |
+| 1 | 13.35 | 14.59 |
+| 1 + 2 | 8.33 | 9.44 |
+| 1 + 2 + 3 | 6.49 | 8.65 |
+| 4 (bound) | 5.40 | 9.56 |
+
+Speedup over the library's sequential tree (`grid2d` 25.44 ms, `grid3d` 61.81 ms):
+
+| Threads | `grid2d`, library | `grid2d`, 1 + 2 + 3 | `grid3d`, library | `grid3d`, 1 + 2 + 3 |
+|---|---|---|---|---|
+| 2 | 18.86 ms (1.35×) | 11.14 ms (2.28×) | 34.40 ms (1.80×) | 27.92 ms (2.21×) |
+| 4 | 14.86 ms (1.71×) | 7.76 ms (3.28×) | 21.87 ms (2.83×) | 14.78 ms (4.18×) |
+| 8 | 13.58 ms (1.87×) | 6.72 ms (3.79×) | 15.61 ms (3.96×) | 8.45 ms (7.31×) |
+
+- **Variant 2 is the main gain** (`grid2d`: 13.35 → 8.33 ms): it removes the merge and the
+  sort, and with the lists per vertex, the collections.
+- **Variant 3 halves the parallel loops** (238 → 126 on `grid2d`) and drops the second
+  reading of every neighbor's step.
+- **Variant 1** helps most on one thread (pass 1: 19.9 → 16.9 ms); on 8 threads it is
+  within noise.
+- **What remains** (`grid2d`, 8 threads, 1 + 2 + 3): pass 1 takes 78%, over 126 levels,
+  each a parallel loop with a start of 5–8 µs (section 2) and a wait for its slowest
+  thread; the sequential start takes 15%. The level-free bound gains only 1.1 ms more on
+  `grid2d`, its best case, and loses on `grid3d`, whose sequential finish costs more than
+  its levels save. Choosing between the two by a heuristic is not worth it.
+- **The other families are unchanged:** `cycle` and `rgg-dense` never hand off (their
+  levels stay below 256 vertices), and the variants change only the parallel phase.
+
+**Decisions for the author:**
+
+1. **Apply variants 1, 2 and 3 to `ReverseSearchInParallel`.** The trees are unchanged
+   (the result is read off the array in vertex order, so the order levels are collected in
+   does not matter), and the parallel property tests cover the phase. Memory: four arrays
+   of the graph's size (20 bytes per vertex) instead of two (12 bytes), paid only after a
+   hand-off.
+2. **Keep the sort in the sequential path.** A tree that never hands off may be tiny (9
+   vertices in `rgg-sparse`), and an array of the graph's size would make it slow
+   (section 3). Reading large sequential trees off an array (`cycle`: the sort is 2.2 of
+   11.5 ms) would need a size rule; not proposed now.
+3. **Keep `MinParallelLevel` at 256.** The sequential start costs 1.1 ms on `grid2d`, and a
+   lower threshold would hand off medium trees, which lose (section 3).
+
+**Applied (2026-11-21):** all three decisions. The library's beacon tree, measured again with
+the same tool (sequential, then 2, 4 and 8 threads):
+
+| Family | Sequential | 2 threads | 4 threads | 8 threads |
+|---|---|---|---|---|
+| `grid2d` | 26.67 ms | 11.92 ms (2.24×) | 7.62 ms (3.50×) | 6.86 ms (3.89×) |
+| `grid3d` | 63.48 ms | 28.62 ms (2.22×) | 15.13 ms (4.20×) | 8.57 ms (7.41×) |
+
+`cycle` and `rgg-dense` are unchanged: they never hand off. The parallel property tests
+pass, and each of three planted bugs in the joining rules (a vertex claimed in an earlier
+level never joining, a vertex claimed in its level never joining, a joining vertex left
+without its level) makes them fail.

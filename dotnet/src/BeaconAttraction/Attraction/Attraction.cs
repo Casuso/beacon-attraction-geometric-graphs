@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
@@ -15,6 +16,9 @@ internal static class Attraction
     /// levels stay narrow.
     /// </summary>
     private const int MinParallelLevel = 256;
+
+    /// <summary>A vertex not in the tree, in the parallel phase's array of next vertices.</summary>
+    private const int NotInTree = -2;
 
     public static AttractionPath Path(IGraphView graph, int beacon, int vertex) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
@@ -106,8 +110,8 @@ internal static class Attraction
     /// <see langword="null"/>, the search runs sequentially, with the steps in a dictionary, so a
     /// small tree costs only its own size. At the first level of at least
     /// <see cref="MinParallelLevel"/> vertices it hands off to <see cref="ReverseSearchInParallel"/>.
-    /// The tree is the same either way: next vertices are unique, and the vertices are sorted at
-    /// the end.
+    /// The tree is the same either way: next vertices are unique, and the vertices come out in
+    /// ascending order.
     /// </remarks>
     private static AttractionTree ReverseSearch<T>(
         IGraphView graph,
@@ -158,7 +162,7 @@ internal static class Attraction
 
         if (level.Count > 0 && parallel is not null)
         {
-            ReverseSearchInParallel<T>(graph, beacon, level, known, vertices, nexts, parallel);
+            return ReverseSearchInParallel<T>(graph, beacon, end, level, known, vertices, nexts, parallel);
         }
 
         // Ascending vertices, each next vertex kept beside its vertex.
@@ -193,21 +197,35 @@ internal static class Attraction
     }
 
     /// <summary>
-    /// The rest of a reverse search, from <paramref name="level"/> on, with the steps in arrays
-    /// of the graph's size; the steps of the sequential phase (<paramref name="known"/>) are
-    /// copied into them first. Each level takes two parallel passes, then records the new
-    /// vertices in <paramref name="vertices"/> and <paramref name="nexts"/>. Each step has one
-    /// writer, the thread that claimed it, and is read only in the second pass, so nothing
-    /// needs a lock.
+    /// The rest of a reverse search, from <paramref name="level"/> on, with the steps and the
+    /// next vertices in arrays of the graph's size; those of the sequential phase
+    /// (<paramref name="known"/>, <paramref name="vertices"/> and <paramref name="nexts"/>) are
+    /// copied in first. Each level takes one parallel pass, and the tree is read off the array
+    /// of next vertices in vertex order, so it comes out ascending without a sort.
     /// </summary>
     /// <remarks>
-    /// Arrays beat a shared <c>ConcurrentDictionary</c> here, which made 2D trees slower than
-    /// sequential (docs/research/parallel-benchmarks.md). They cost <c>O(V)</c> memory, paid
-    /// only once a tree has a wide level.
+    /// <para>
+    /// In the pass, each vertex of the level claims the steps of its neighbors that no thread
+    /// has claimed yet, and computes them. A claimed vertex whose step moves into the current
+    /// level joins the next one, added by the thread that claimed it. A vertex claimed in an
+    /// earlier level already has its step, written before that level's pass ended; it joins
+    /// when the vertex it moves to is in the current level, added by that vertex's thread. A
+    /// vertex claimed in this level by another thread is left to that thread. Claims record
+    /// their level, so each thread knows which case it is in, and each vertex joins exactly
+    /// once: its next vertex is unique, and its claim is taken once. Nothing needs a lock.
+    /// </para>
+    /// <para>
+    /// The order in which the threads collect a level does not change the tree, which is read
+    /// off the array at the end. Arrays beat a shared <c>ConcurrentDictionary</c>, and one pass
+    /// with no sort beats two passes per level with a final sort
+    /// (docs/research/parallel-benchmarks.md, sections 3 and 9). They cost <c>O(V)</c> memory,
+    /// paid only once a tree has a wide level.
+    /// </para>
     /// </remarks>
-    private static void ReverseSearchInParallel<T>(
+    private static AttractionTree ReverseSearchInParallel<T>(
         IGraphView graph,
         int beacon,
+        AttractionEnd end,
         List<int> level,
         Dictionary<int, Step> known,
         List<int> vertices,
@@ -215,68 +233,119 @@ internal static class Attraction
         ParallelOptions parallel)
         where T : IBinaryInteger<T>
     {
+        // claimedAt[v]: 0 while no thread has taken v's step; 1 if the sequential phase computed
+        // it; the level's number + 1 if it was claimed while expanding that level.
         var steps = new Step[graph.VertexCount];
-        var claimed = new int[graph.VertexCount];   // 1 once a thread has taken the vertex's step
+        var claimedAt = new int[graph.VertexCount];
         foreach (var (v, step) in known)
         {
             steps[v] = step;
-            claimed[v] = 1;
+            claimedAt[v] = 1;
+        }
+
+        var nextOf = new int[graph.VertexCount];
+        Array.Fill(nextOf, NotInTree);
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            nextOf[vertices[i]] = nexts[i];
+        }
+
+        // levelOf[v]: the number of v's level, counted from 1 at the hand-off; 0 for the vertices
+        // of the sequential phase's levels and those not in the tree (yet).
+        var levelOf = new int[graph.VertexCount];
+        var number = 1;
+        foreach (var v in level)
+        {
+            levelOf[v] = number;
         }
 
         while (level.Count > 0)
         {
             var current = level;
-
-            // 1. Each vertex computes the steps of its neighbors that no thread has claimed yet.
-            //    Claiming is atomic: of the threads that reach the same neighbor, exactly one sees
-            //    0, and only it writes the step.
+            var currentNumber = number;
+            var claim = number + 1;
+            var buffers = new ConcurrentQueue<List<int>>();
             ParallelLoop.For(
                 current.Count,
                 parallel,
-                () => graph.NeighborIndex.CreateSearch<T>(beacon),
-                (i, search) =>
+                () => (Search: graph.NeighborIndex.CreateSearch<T>(beacon), Children: NewBuffer(buffers)),
+                (i, local) =>
                 {
-                    foreach (var v in graph.NeighborSpan(current[i]))
+                    var u = current[i];
+                    foreach (var v in graph.NeighborSpan(u))
                     {
-                        if (Interlocked.Exchange(ref claimed[v], 1) == 0)
+                        var claimed = Volatile.Read(ref claimedAt[v]);
+                        if (claimed == 0)
                         {
-                            steps[v] = search.Steepest(v);
+                            if (Interlocked.CompareExchange(ref claimedAt[v], claim, 0) != 0)
+                            {
+                                continue;   // another thread took it in this level, and adds it if it joins
+                            }
+
+                            var step = local.Search.Steepest(v);
+                            steps[v] = step;
+                            if (step.Kind == StepKind.Moves && levelOf[step.Next] == currentNumber)
+                            {
+                                nextOf[v] = step.Next;
+                                levelOf[v] = currentNumber + 1;
+                                local.Children.Add(v);
+                            }
+                        }
+                        else if (claimed != claim && MovesTo(steps[v], u))
+                        {
+                            nextOf[v] = u;
+                            levelOf[v] = currentNumber + 1;
+                            local.Children.Add(v);
                         }
                     }
                 },
                 MinParallelLevel);
 
-            // 2. Each vertex finds its own children, reading the steps only.
-            var children = new List<int>?[current.Count];
-            ParallelLoop.For(current.Count, parallel, i => children[i] = ChildrenOf(graph, current[i], steps), MinParallelLevel);
-
-            // Then, sequentially: record them, and they form the next level.
-            level = [];
-            for (var i = 0; i < current.Count; i++)
-            {
-                if (children[i] is { } found)
-                {
-                    level.AddRange(found);
-                    vertices.AddRange(found);
-                    nexts.AddRange(Enumerable.Repeat(current[i], found.Count));
-                }
-            }
+            level = Concatenate(buffers);
+            number++;
         }
+
+        return TreeFromNexts(beacon, end, nextOf);
     }
 
-    /// <summary>The neighbors of <paramref name="u"/> whose steps move to it, or <see langword="null"/> if none.</summary>
-    private static List<int>? ChildrenOf(IGraphView graph, int u, Step[] steps)
+    /// <summary>A buffer for one thread's share of the next level, registered in <paramref name="buffers"/>.</summary>
+    private static List<int> NewBuffer(ConcurrentQueue<List<int>> buffers)
     {
-        List<int>? children = null;
-        foreach (var v in graph.NeighborSpan(u))
+        var buffer = new List<int>();
+        buffers.Enqueue(buffer);
+        return buffer;
+    }
+
+    /// <summary>The vertices of every buffer, in one list.</summary>
+    private static List<int> Concatenate(ConcurrentQueue<List<int>> buffers)
+    {
+        var all = new List<int>(buffers.Sum(buffer => buffer.Count));
+        foreach (var buffer in buffers)
         {
-            if (MovesTo(steps[v], u))
+            all.AddRange(buffer);
+        }
+
+        return all;
+    }
+
+    /// <summary>The tree whose next vertices are <paramref name="nextOf"/>, read in ascending vertex order.</summary>
+    private static AttractionTree TreeFromNexts(int beacon, AttractionEnd end, int[] nextOf)
+    {
+        var count = nextOf.Count(next => next != NotInTree);
+        var vertices = new int[count];
+        var nexts = new int[count];
+        var i = 0;
+        for (var v = 0; v < nextOf.Length; v++)
+        {
+            if (nextOf[v] != NotInTree)
             {
-                (children ??= []).Add(v);
+                vertices[i] = v;
+                nexts[i] = nextOf[v];
+                i++;
             }
         }
 
-        return children;
+        return new AttractionTree(beacon, end, vertices, nexts);
     }
 
     /// <summary>Whether <paramref name="step"/> moves to <paramref name="u"/>.</summary>
