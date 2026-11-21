@@ -41,13 +41,24 @@ public interface IGeometricGraph
     /// (MODEL.md §6): up to the vertex's end, then every vertex with that end. Computes the
     /// steps of that tree and its neighbors only.
     /// </summary>
-    AttractionTree AttractionTree(int beacon, int vertex);
+    /// <param name="beacon">The beacon.</param>
+    /// <param name="vertex">Any vertex of the tree.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options expand the tree's wide
+    /// levels in parallel. The tree is the same either way.
+    /// </param>
+    AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null);
 
     /// <summary>
     /// The vertices attracted by <paramref name="beacon"/>, as a tree rooted at the beacon
     /// (MODEL.md §6). Computes the steps of that tree and its neighbors only.
     /// </summary>
-    AttractionTree AttractionBeaconTree(int beacon);
+    /// <param name="beacon">The beacon.</param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options expand the tree's wide
+    /// levels in parallel. The tree is the same either way.
+    /// </param>
+    AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>Every vertex in one attraction tree per end (MODEL.md §6). One steepest step per vertex.</summary>
     /// <param name="beacon">The beacon.</param>

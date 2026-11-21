@@ -440,11 +440,11 @@ var forest = graph.AttractionForest(0, new ParallelOptions());                //
 var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 ```
 
-- `ToFrozen`, `AttractionBeaconTree`, `AttractionForest`, `Kernel`, `IsInKernel`,
-  `ComponentKernel` and `IsInComponentKernel` take an optional last parameter
+- `ToFrozen`, `AttractionTree`, `AttractionBeaconTree`, `AttractionForest`, `Kernel`,
+  `IsInKernel`, `ComponentKernel` and `IsInComponentKernel` take an optional last parameter
   `ParallelOptions? parallel = null`, the standard .NET options; `MaxDegreeOfParallelism`
   limits the threads. `AttractionPath` has no parallel form: each step needs the previous
-  one. Done so far: `ToFrozen`, `AttractionForest` and the four kernel methods.
+  one.
 - **Sequential by default.** Parallel runs only when asked, and only when the work is large
   enough to gain from it: a loop over fewer than 1,024 items stays sequential
   (`ParallelLoop.MinParallelCount`, provisional until the benchmarks). Loops whose items are
@@ -459,7 +459,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | Method | Strategy |
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `AttractionBeaconTree` | Reverse search from `b`, sequential while the queue is short. It goes parallel when the queue reaches `S` vertices, or when `V / cores` steepest steps have been spent (whichever comes first). The queued vertices are roots of disjoint subtrees, explored in parallel in bounded chunks. Steepest steps are cached in a shared array, written without locks (two threads may compute the same step; the value is the same). Small trees never go parallel. |
+| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the steps in a `Dictionary`, so small trees never go parallel and cost only their own size. At the first level of at least 64 vertices it hands off, once: the steps found so far are copied into a `ConcurrentDictionary`, and from then on each level is one parallel pass. Each vertex links its own children (no two threads change the same node), getting missing steps with `GetOrAdd` and its thread's own search. If two threads miss the same step at once, both compute it and one is kept; the values are equal. If the benchmarks show the shared dictionary's lookups dominate, the alternative is arrays of the graph's size with one atomic claim per step (cheaper lookups, `O(V)` memory). |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (most candidates fail there); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 
@@ -483,7 +483,12 @@ family, about 16,000 vertices; `python3 tools/research/measure.py --trees 16000`
 | Cycle on a circle (large, narrow tree) | 8.0× | 1.6× |
 
 Computing every steepest step in parallel wastes work on small trees, so it is used only by
-`AttractionForest`. Starting the search sequentially and splitting into subtrees never
-loses. A further option, for large narrow trees, is to switch to all steepest steps in
-parallel once `V / cores` steps are spent (4.3× on the cycle); it is not in v1.
+`AttractionForest`. These measurements predate the level-by-level search, which replaced the
+split strategy: it is simpler (no shared work pool, no completion detection) and keeps the
+result deterministic. It parallelizes wide levels as the split did, but a long, narrow tree,
+such as the cycle, stays sequential (about 1×). The option for such trees is the published
+direction-optimizing search (Beamer, Asanović and Patterson, SC 2012): once about
+`V / cores` steps are spent, switch from expanding the frontier ("top-down") to computing
+every remaining vertex's step in parallel and keeping those whose steps lead into the tree
+("bottom-up"; 4.3× on the cycle in the cost model). It is not in v1.
 

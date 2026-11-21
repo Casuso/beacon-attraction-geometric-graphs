@@ -16,9 +16,9 @@ internal static class ParallelLoop
     public const int MinParallelCount = 1024;
 
     /// <summary>Runs <paramref name="body"/> for every index.</summary>
-    public static void For(int count, ParallelOptions? parallel, Action<int> body)
+    public static void For(int count, ParallelOptions? parallel, Action<int> body, int minParallelCount = MinParallelCount)
     {
-        if (parallel is null || count < MinParallelCount)
+        if (parallel is null || count < minParallelCount)
         {
             for (var i = 0; i < count; i++)
             {

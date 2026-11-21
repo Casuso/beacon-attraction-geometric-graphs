@@ -205,18 +205,18 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionTree AttractionTree(int beacon, int vertex)
+    public AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
         this.CheckVertex(vertex);
-        return Unchanged(Version, Attraction.Tree(this, beacon, vertex));
+        return Unchanged(Version, Attraction.Tree(this, beacon, vertex, parallel));
     }
 
     /// <inheritdoc/>
-    public AttractionTree AttractionBeaconTree(int beacon)
+    public AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Unchanged(Version, Attraction.BeaconTree(this, beacon));
+        return Unchanged(Version, Attraction.BeaconTree(this, beacon, parallel));
     }
 
     /// <inheritdoc/>

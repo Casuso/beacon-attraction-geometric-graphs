@@ -114,18 +114,18 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     }
 
     /// <inheritdoc/>
-    public AttractionTree AttractionTree(int beacon, int vertex)
+    public AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
         this.CheckVertex(vertex);
-        return Attraction.Tree(this, beacon, vertex);
+        return Attraction.Tree(this, beacon, vertex, parallel);
     }
 
     /// <inheritdoc/>
-    public AttractionTree AttractionBeaconTree(int beacon)
+    public AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null)
     {
         this.CheckVertex(beacon);
-        return Attraction.BeaconTree(this, beacon);
+        return Attraction.BeaconTree(this, beacon, parallel);
     }
 
     /// <inheritdoc/>

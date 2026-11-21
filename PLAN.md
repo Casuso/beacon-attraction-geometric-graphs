@@ -124,18 +124,19 @@ beacon-attraction-geometric-graphs/
 - [x] Index choice per vertex: each index scans the vertices with few neighbors (2D: at most
       4; from 3D: at most `d·(d + 1)`), and the frozen copy uses the cone k-d tree in every
       dimension from 3. Values from `NeighborSearchBenchmarks` (`docs/API.md`).
-- [ ] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
-      `IsInKernel`, then the attracted tree (split strategy). See `docs/API.md`.
+- [x] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
+      `IsInKernel`, then the attracted tree (level by level). See `docs/API.md`.
       - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
         per-thread initializer.
-      - The attracted tree's shared step cache: pack each `Step` into one 64-bit value, so
-        a write is atomic and no thread reads a new `Kind` with an old `Next`.
-      - Done: `ToFrozen` (both index builds), `AttractionForest` and the four kernel
-        methods, through `Parallelism/ParallelLoop`, with property tests.
-- [ ] Property tests: parallel results equal sequential results.
+      - The attracted tree: a sequential phase with a `Dictionary`, then, from the first wide
+        level, one parallel pass per level over a shared `ConcurrentDictionary` of steps.
+      - Done: `ToFrozen` (both index builds), `AttractionForest`, the four kernel methods,
+        `AttractionBeaconTree` and `AttractionTree`, through `Parallelism/ParallelLoop`, with
+        property tests.
+- [x] Property tests: parallel results equal sequential results (`ParallelProperties`).
 - [ ] Benchmarks, including the parallel thresholds, all provisional for now:
-      `ParallelLoop.MinParallelCount` (1,024), and in `Kernels`, `MinParallelCount` (64) and
-      `SequentialWitnesses` (128).
+      `ParallelLoop.MinParallelCount` (1,024), in `Kernels`, `MinParallelCount` (64) and
+      `SequentialWitnesses` (128), and `Attraction.MinParallelLevel` (64).
 
 ### Phase 3: Publishing
 - [ ] README with examples, NuGet package.
@@ -157,7 +158,10 @@ beacon-attraction-geometric-graphs/
 - [ ] Pure Python implementation passing the conformance suite.
 
 ### Later options
-- Attracted tree in parallel: switch to all steepest steps for large narrow trees.
+- Attracted tree in parallel, for large narrow trees: direction-optimizing search (switch to
+  computing all remaining steps in parallel once about `V / cores` steps are spent).
+- Forest in parallel: compute dead points in the parallel phase, if the benchmarks show they
+  take a real share.
 - Floating-point filter in front of the exact predicates.
 - 3D direction map, if benchmarks show the k-d tree's backing up dominates.
 - Rust implementation or Rust core for Python.

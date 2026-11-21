@@ -50,12 +50,13 @@ public class ParallelProperties
     {
         Gen.Select(GraphGen(dimension), Gen.Int[0, 1_099].Array[3]).Sample((g, beacons) =>
         {
-            var f = g.ToFrozen(_parallel);
-            foreach (var b in beacons)
+            foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen(_parallel) })
             {
-                var expected = g.AttractionForest(b).Trees.Select(Describe).ToList();
-                Assert.Equal(expected, g.AttractionForest(b, _parallel).Trees.Select(Describe));
-                Assert.Equal(expected, f.AttractionForest(b, _parallel).Trees.Select(Describe));
+                foreach (var b in beacons)
+                {
+                    var expected = graph.AttractionForest(b).Trees.Select(Describe);
+                    Assert.Equal(expected, graph.AttractionForest(b, _parallel).Trees.Select(Describe));
+                }
             }
         }, iter: Iterations);
     }
@@ -104,6 +105,145 @@ public class ParallelProperties
 
             AssertSameKernels(g, beacons);
         }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// Attracted trees on grids, where trees are large and their levels wide. In an exact 2D
+    /// king's grid there are no ties, and the center beacon attracts the whole grid, with levels
+    /// well past 64 vertices, so the parallel path runs. Jittered grids add dead points and
+    /// uneven trees. Each graph is compared with itself: sequential against parallel.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AttractionTrees_InParallel_AreTheSame(int dimension)
+    {
+        Gen.Select(Gen.Bool, Gen.UInt, Gen.Int[0, 1_000_000].Array[2]).Sample((jitter, seed, picks) =>
+        {
+            var (g, center) = Grid(dimension, jitter, seed);
+            var beacon = picks[0] % g.VertexCount;
+            var vertex = picks[1] % g.VertexCount;
+            if (dimension == 2 && !jitter)
+            {
+                var centerTree = g.AttractionBeaconTree(center);
+                Assert.Equal(g.VertexCount, centerTree.VertexCount);
+                Assert.True(WidestLevel(centerTree) >= 64);   // the parallel path runs, as intended
+            }
+
+            foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen() })
+            {
+                Assert.Equal(Describe(graph.AttractionBeaconTree(center)), Describe(graph.AttractionBeaconTree(center, _parallel)));
+                Assert.Equal(Describe(graph.AttractionBeaconTree(beacon)), Describe(graph.AttractionBeaconTree(beacon, _parallel)));
+                Assert.Equal(Describe(graph.AttractionTree(beacon, vertex)), Describe(graph.AttractionTree(beacon, vertex, _parallel)));
+            }
+        }, iter: Iterations);
+    }
+
+    /// <summary>The most vertices at one depth of the tree.</summary>
+    private static int WidestLevel(AttractionTree tree)
+    {
+        var widest = 0;
+        var level = tree.Root.Children.ToList();
+        while (level.Count > 0)
+        {
+            widest = Math.Max(widest, level.Count);
+            level = [.. level.SelectMany(node => node.Children)];
+        }
+
+        return widest;
+    }
+
+    /// <summary>
+    /// A grid with every point joined to all its neighbors (8 in 2D, 26 in 3D): 30 to 40 points
+    /// a side in 2D, 10 to 12 in 3D, spaced 10 apart, each moved by up to 3 per axis when
+    /// <paramref name="jitter"/>. Jitter can put a point exactly inside an edge, which a valid
+    /// graph forbids (MODEL.md §2, M2), so such edges are left out. Returns the graph and its
+    /// center vertex.
+    /// </summary>
+    private static (GeometricGraph Graph, int Center) Grid(int dimension, bool jitter, uint seed)
+    {
+        var random = new Random((int)seed);
+        var side = dimension == 2 ? random.Next(30, 41) : random.Next(10, 13);
+        var count = (int)Math.Pow(side, dimension);
+        var g = new GeometricGraph(dimension, decimals: 0, validate: false);
+        var points = new long[count][];
+        for (var id = 0; id < count; id++)
+        {
+            points[id] = [.. Cell(id, side, dimension).Select(i => (i * 10L) + (jitter ? random.Next(-3, 4) : 0))];
+            g.AddVertex([.. points[id].Select(x => (decimal)x)]);
+        }
+
+        // Each neighbor offset in {−1, 0, 1}^d except 0; an edge is added from its smaller end.
+        var offsets = Enumerable.Range(0, (int)Math.Pow(3, dimension))
+            .Select(code => Cell(code, 3, dimension).Select(x => x - 1).ToArray())
+            .Where(offset => offset.Any(x => x != 0))
+            .ToList();
+        for (var id = 0; id < count; id++)
+        {
+            var cell = Cell(id, side, dimension);
+            foreach (var offset in offsets)
+            {
+                var neighbor = cell.Zip(offset, (x, d) => x + d).ToArray();
+                if (neighbor.All(x => x >= 0 && x < side))
+                {
+                    var other = Enumerable.Range(0, dimension).Sum(i => neighbor[i] * (int)Math.Pow(side, i));
+                    if (other > id && !NearbyPointInside(points, id, other, cell, offsets, side))
+                    {
+                        g.AddEdge(id, other);
+                    }
+                }
+            }
+        }
+
+        var middle = side / 2;
+        return (g, Enumerable.Range(0, dimension).Sum(i => middle * (int)Math.Pow(side, i)));
+    }
+
+    /// <summary>
+    /// Whether a point of a cell next to <paramref name="cell"/> lies inside the edge from
+    /// <paramref name="u"/> to <paramref name="v"/>; points farther away cannot.
+    /// </summary>
+    private static bool NearbyPointInside(long[][] points, int u, int v, int[] cell, List<int[]> offsets, int side)
+    {
+        foreach (var offset in offsets)
+        {
+            var near = cell.Zip(offset, (x, d) => x + d).ToArray();
+            if (near.Any(x => x < 0 || x >= side))
+            {
+                continue;
+            }
+
+            var w = Enumerable.Range(0, cell.Length).Sum(i => near[i] * (int)Math.Pow(side, i));
+            if (w == v)
+            {
+                continue;
+            }
+
+            // Inside: uw is a multiple of uv strictly between 0 and 1 (MODEL.md §2, M2).
+            long[] uv = [.. points[v].Zip(points[u], (a, b) => a - b)];
+            long[] uw = [.. points[w].Zip(points[u], (a, b) => a - b)];
+            var dot = uv.Zip(uw, (a, b) => a * b).Sum();
+            var squared = uv.Sum(a => a * a);
+            if (squared * uw.Sum(a => a * a) == dot * dot && dot > 0 && dot < squared)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The grid cell of vertex <paramref name="id"/>: its index on each axis.</summary>
+    private static int[] Cell(int id, int side, int dimension)
+    {
+        var cell = new int[dimension];
+        for (var i = 0; i < dimension; i++)
+        {
+            cell[i] = id % side;
+            id /= side;
+        }
+
+        return cell;
     }
 
     /// <summary>Every kernel method, sequential against parallel, on the graph and its frozen copy.</summary>
