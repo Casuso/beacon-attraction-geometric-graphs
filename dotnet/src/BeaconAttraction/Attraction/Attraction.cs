@@ -3,7 +3,7 @@ using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Parallelism;
 
-namespace BeaconAttraction.AttractionCompute;
+namespace BeaconAttraction;
 
 /// <summary>Builds the attraction results (MODEL.md §6) from steepest steps.</summary>
 internal static class Attraction

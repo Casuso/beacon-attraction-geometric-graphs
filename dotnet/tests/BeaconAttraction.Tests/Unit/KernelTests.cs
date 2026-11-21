@@ -1,4 +1,3 @@
-using BeaconAttraction.KernelCompute;
 
 namespace BeaconAttraction.Tests.Unit;
 

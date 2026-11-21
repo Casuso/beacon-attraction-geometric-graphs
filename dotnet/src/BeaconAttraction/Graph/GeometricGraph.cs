@@ -1,7 +1,5 @@
 using System.Runtime.InteropServices;
-using BeaconAttraction.AttractionCompute;
 using BeaconAttraction.Indexes;
-using BeaconAttraction.KernelCompute;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Validation;
 

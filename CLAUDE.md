@@ -43,9 +43,10 @@ and discussion.
 - One type per file, named after the type (nested private types in tests are fine). An
   interface's extension class goes in the interface's file (`IGraphView.cs` holds
   `GraphViewExtensions`).
-- Library layout: public types are in namespace `BeaconAttraction`, grouped in folders by
-  topic (`Graph/`, `AttractionResults/`). Internal subsystems have a folder and a matching
-  sub-namespace (`AttractionCompute/`, `Indexes/`, `KernelCompute/`, `Numerics/`, `Parallelism/`,
+- Library layout: one folder per API topic (`Graph/`, `Attraction/`, `Kernel/`) holds that
+  topic's public and internal types, all in namespace `BeaconAttraction` (`IGraphView` is in
+  `Graph/`, the attraction builders in `Attraction/`). Shared internal machinery has a
+  folder and a matching sub-namespace (`Indexes/`, `Numerics/`, `Parallelism/`,
   `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.

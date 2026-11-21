@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using BeaconAttraction.AttractionCompute;
 using BeaconAttraction.Indexes;
-using BeaconAttraction.KernelCompute;
 using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction;

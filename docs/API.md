@@ -311,7 +311,7 @@ neighbor, and the test stops at the first vertex that does not. No tree is built
   connectivity check (a disconnected graph fails the test on its own).
 - The attracted set is `graph.AttractionBeaconTree(b).Vertices`, and its size `.Vertices.Count`.
 
-Internals (namespace `BeaconAttraction.KernelCompute`): `Kernels`, with one algorithm over a
+Internals (folder `Kernel/`, namespace `BeaconAttraction`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
 linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree.
 A search is created for one beacon, so `Kernel()` creates one per candidate (a few small

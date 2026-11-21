@@ -3,7 +3,7 @@ using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
 using BeaconAttraction.Parallelism;
 
-namespace BeaconAttraction.KernelCompute;
+namespace BeaconAttraction;
 
 /// <summary>
 /// The vertex kernel of the graph and of a component (MODEL.md §6, §9), by the early-exit

@@ -1,4 +1,4 @@
-namespace BeaconAttraction.KernelCompute;
+namespace BeaconAttraction;
 
 /// <summary>
 /// The order in which witnesses are tried by the kernel test (MODEL.md §9): a list of vertex
