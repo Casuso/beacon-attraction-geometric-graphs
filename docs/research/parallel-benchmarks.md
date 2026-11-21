@@ -1,0 +1,190 @@
+# Parallel benchmarks
+
+Research note, November 2026. It is not part of the specification. It measures the parallel
+versions (`docs/API.md`, "Parallel execution") to set their provisional thresholds, choose
+between three designs of the parallel attracted tree, and report speedups.
+
+**Status: measured; decisions pending** (section 6).
+
+## 1. Setup
+
+- **Machine:** Apple M1 Pro, 8 performance and 2 efficiency cores, .NET 10, Arm64, Release.
+- **Tool:** BenchmarkDotNet, default job, in process (`--inProcess`). Timings are means. The
+  counts and shares in sections 4 and 5 come from the program's `analyze` mode (stopwatch,
+  median of 7 runs after 2 warm-ups), so they are approximate.
+- **Arithmetic:** every family runs in `Int128`.
+- **Garbage collector:** BenchmarkDotNet's default, the workstation collector, except where
+  section 5 says server GC.
+- **Code:** `dotnet/benchmarks/BeaconAttraction.Benchmarks` (`GraphFamilies`,
+  `ParallelOverheadBenchmarks`, `AttractionTreeBenchmarks`, `ForestBenchmarks`,
+  `ToFrozenBenchmarks`, `KernelBenchmarks`, `Analysis`). Graphs are built without
+  validation; the generators avoid what validation would reject (a vertex inside an edge).
+
+**Graph families** (the beacon is the vertex nearest the middle):
+
+| Family | Vertices | Edges | Mean degree | Index | Beacon tree | Levels | Widest level | Levels ≥ 64 |
+|---|---|---|---|---|---|---|---|---|
+| `grid2d`: 300 × 300 king's grid, jittered | 90,000 | 358,089 | 8.0 | circular | 89,975 | 157 | 1,185 | 146 |
+| `grid3d`: 40³ grid, 26 neighbors | 64,000 | 789,516 | 24.7 | cone k-d tree | 64,000 | 20 | 8,666 | 19 |
+| `rgg-dense`: random geometric graph | 100,000 | 496,121 | 9.9 | circular | 5,596 | 159 | 84 | 15 |
+| `rgg-sparse`: random geometric graph | 100,000 | 149,415 | 3.0 | circular | 9 | 7 | 2 | 0 |
+| `cycle`: points on a circle | 100,000 | 100,000 | 2.0 | circular | 99,511 | 49,755 | 2 | 0 |
+| `line`: points on a line (kernels only) | 2,000 | 1,999 | 2.0 | circular | 2,000 | 1,000 | 2 | 0 |
+
+The trees cover the cases that matter: huge and wide (`grid2d`, `grid3d`), medium with
+narrow levels (`rgg-dense`), tiny (`rgg-sparse`), and huge but narrow (`cycle`).
+
+## 2. Phase 1: when a parallel loop pays off
+
+`ParallelLoop.For` forced to go parallel, on all cores, against the same loop run
+sequentially. Each item costs 1, 8 or 64 steepest steps (a step on `grid2d` takes about
+150 ns). Time of the parallel loop divided by the sequential one:
+
+| Items | 1 step each | 8 steps each | 64 steps each |
+|---|---|---|---|
+| 8 | 4.14 | 1.06 | 0.45 |
+| 16 | 3.42 | 0.77 | 0.27 |
+| 32 | 1.81 | 0.54 | 0.25 |
+| 64 | 1.15 | 0.35 | 0.21 |
+| 128 | 0.73 | 0.26 | 0.20 |
+| 256 | 0.48 | 0.21 | 0.18 |
+| 512 | 0.32 | 0.19 | 0.16 |
+| 1,024 | 0.23 | 0.15 | 0.14 |
+| 2,048 | 0.18 | 0.14 | 0.13 |
+
+Starting a parallel loop costs about 5–8 µs, so it pays off once the loop holds about
+10 µs of work, and clearly from about 20 µs. For the thresholds:
+
+- **`ParallelLoop.MinParallelCount` (1,024), loops of single steps (forest, `ToFrozen`):**
+  at 1,024 items the parallel loop is already 4.3 times faster. At 256 it is twice as fast,
+  at 128 1.4 times. **Lower it to 256.**
+- **Kernels' `MinParallelCount` (64):** a failing candidate costs 1 to 2 steps on the random
+  graphs (section 4), where 64 items are 1.15 times slower in parallel: about 1.5 µs lost.
+  A candidate that tests many witnesses costs hundreds of steps, where parallel wins from 8
+  items. The loss is negligible and the gain large. **Keep 64.**
+- **`SequentialWitnesses` (128):** see section 4. **Keep 128.**
+- **`Attraction.MinParallelLevel` (64):** a tree vertex costs about one step per neighbor,
+  where parallel wins from about 16 items. But the hand-off has its own costs (section 3).
+  **Raise it to 256**, with the tree design of section 6.
+
+## 3. Phase 2: three designs of the parallel attracted tree
+
+The central beacon's tree. Time in ms, and speedup over `main`'s sequential time:
+
+| Design | Threads | `grid2d` | `grid3d` | `rgg-dense` | `rgg-sparse` | `cycle` |
+|---|---|---|---|---|---|---|
+| `main`: `ConcurrentDictionary` from the first level of 64 | 1 | 38.9 | 68.3 | 2.71 | 0.002 | 39.8 |
+| | 2 | 49.1 (0.79×) | 53.1 (1.29×) | 3.20 (0.85×) | 0.002 | 40.1 (0.99×) |
+| | 4 | 47.5 (0.82×) | 41.8 (1.63×) | 3.44 (0.79×) | 0.002 | 40.0 (0.99×) |
+| | 8 | 50.5 (0.77×) | 38.0 (1.80×) | 3.49 (0.78×) | 0.002 | 39.8 (1.00×) |
+| Sol1: arrays of the graph's size from the start | 1 | 36.2 (1.08×) | 64.0 (1.07×) | 2.60 (1.04×) | **0.028 (0.08×)** | 38.3 (1.04×) |
+| | 2 | 29.3 (1.33×) | 38.7 (1.76×) | 2.87 (0.94×) | 0.028 | 37.6 (1.06×) |
+| | 4 | 27.1 (1.44×) | 27.2 (2.51×) | 3.10 (0.87×) | 0.028 | 37.6 (1.06×) |
+| | 8 | 31.0 (1.26×) | 21.3 (3.21×) | 3.16 (0.86×) | 0.028 | 37.6 (1.06×) |
+| Sol2: shared work pool | 1 | 39.4 (0.99×) | 67.9 (1.01×) | 2.69 (1.01×) | 0.002 | 41.9 (0.95×) |
+| | 2 | 60.8 (0.64×) | 75.2 (0.91×) | 2.75 (0.98×) | 0.002 | 42.3 (0.94×) |
+| | 4 | 65.4 (0.60×) | 69.3 (0.99×) | 2.95 (0.92×) | 0.002 | 42.1 (0.94×) |
+| | 8 | 70.1 (0.56×) | 64.3 (1.06×) | 4.33 (0.63×) | 0.002 | 42.2 (0.94×) |
+
+- **`main`'s parallel phase makes the 2D trees slower,** about 0.8 times. Its shared
+  `ConcurrentDictionary` adds an allocated entry per step and costlier lookups.
+- **Sol1's arrays are the fastest parallel phase:** 1.44 times on `grid2d` and 3.21 times on
+  `grid3d`. Its price is the small trees: arrays of the whole graph's size for a 9-vertex
+  tree make it 14 times slower (28 µs instead of 2 µs).
+- **Sol2's work pool loses everywhere,** down to 0.56 times: the shared queue and the idle
+  workers' spinning cost more than they balance.
+- **Medium trees with narrow levels (`rgg-dense`) lose in every design.** Their levels
+  barely reach 64 vertices (at most 84), and the hand-off costs more than they gain.
+- **The narrow tree (`cycle`) never goes parallel,** as expected.
+
+The best combination is `main`'s sequential start (a `Dictionary`, so small trees stay
+cheap), handing off later, at the first level of 256 or more vertices, to Sol1's parallel
+phase (arrays with an atomic claim per step, two passes per level). Section 5 shows the
+order holds with the server garbage collector too.
+
+## 4. Phase 3: dead points, and where kernel candidates fail
+
+**Dead points in the forest** (central beacon):
+
+| Family | Trees | Dead points | Forest, sequential | Forest, 8 threads | Dead points' time | Share of 8 threads |
+|---|---|---|---|---|---|---|
+| `grid2d` | 4 | 0 | 39.7 ms | 28.9 ms | 0 | 0% |
+| `grid3d` | 1 | 0 | 58.4 ms | 19.5 ms | 0 | 0% |
+| `rgg-dense` | 708 | 27 | 53.7 ms | 33.4 ms | 0.06 ms | 0.2% |
+| `rgg-sparse` | 22,412 | 112 | 51.2 ms | 52.0 ms | 0.28 ms | 0.5% |
+| `cycle` | 128 | 0 | 34.3 ms | 23.8 ms | 0 | 0% |
+
+Dead points take at most 0.5% of the forest. **Moving them into the parallel phase is not
+worth it.**
+
+**Where failing kernel candidates fail**, in the order `IsInKernel` tries witnesses (fewest
+edges first), on graphs of about 2,000 vertices:
+
+| Family | In kernel | Failing: median position | 90% | 99% | Failing after 128 |
+|---|---|---|---|---|---|
+| `grid2d` | 1,413 of 1,764 | 884 | 1,536 | 1,740 | 329 of 351 |
+| `rgg-dense` | 0 of 2,000 | 0 | 0 | 0 | 0 |
+| `rgg-sparse` | 0 of 2,000 | 0 | 0 | 0 | 0 |
+| `cycle` | 1,376 of 2,000 | 1,000 | 1,797 | 1,981 | 583 of 624 |
+| `line` | 2,000 of 2,000 | — | — | — | — |
+
+Candidates either fail at the first or second witness (the random graphs) or test hundreds
+of witnesses (the grid, the cycle, and every kernel member). The first 128 witnesses
+(`SequentialWitnesses`) cost about 20 µs, twice to three times a parallel loop's start, and
+catch every early failure. **Keep 128.**
+
+## 5. Phase 4: speedups, and the garbage collector
+
+Speedup over the sequential run of the same method, on 8 threads (`main`):
+
+| Method | `grid2d` | `grid3d` | `rgg-dense` | `rgg-sparse` | `cycle` | `line` |
+|---|---|---|---|---|---|---|
+| `Kernel` (about 2,000 vertices) | 7.17× (419 → 58 ms) | | 1.03× (0.07 ms) | | | 7.37× (236 → 32 ms) |
+| `IsInKernel` (about 2,000 vertices) | 2.96× | | 1.01× | | | 2.42× |
+| `ToFrozen` | 3.62× (21.3 → 5.9 ms) | 2.85× (68.0 → 23.9 ms) | 4.42× (47.2 → 10.7 ms) | | | |
+| `AttractionForest` | 1.44× (33.6 → 23.4 ms) | 2.91× (57.6 → 19.8 ms) | 1.53× | 1.30× | 1.19× | |
+| `AttractionBeaconTree` | 0.77× | 1.80× | 0.78× | 1.0× | 1.0× | |
+
+On the random graphs the kernels are fast in any mode: every candidate fails at once.
+
+**The steps scale; the result objects do not.** Where the forest's time goes (`analyze`,
+stopwatch):
+
+| Family | Steps only, 1 → 8 threads | Forest, 1 → 8 threads (workstation GC) | Forest, 1 → 8 threads (server GC) |
+|---|---|---|---|
+| `grid2d` | 15.7 → 2.2 ms (7.1×) | 36.2 → 22.4 ms (1.6×) | 22.9 → 8.7 ms (2.6×) |
+| `grid3d` | 42.4 → 5.7 ms (7.4×) | 57.0 → 20.0 ms (2.9×) | 46.5 → 10.0 ms (4.7×) |
+| `rgg-dense` | 20.4 → 2.7 ms (7.6×) | 50.2 → 33.6 ms (1.5×) | 31.6 → 13.4 ms (2.4×) |
+| `rgg-sparse` | 14.3 → 2.0 ms (7.2×) | 52.6 → 42.5 ms (1.2×) | 26.7 → 14.1 ms (1.9×) |
+| `cycle` | 7.1 → 1.0 ms (7.1×) | 27.2 → 22.2 ms (1.2×) | 14.2 → 7.3 ms (1.9×) |
+
+- **Steps alone scale about 7 times on 8 threads.**
+- **Building the result costs more than the steps:** a node object and a child list per
+  vertex, linked, then counted (the tree's constructor walks every node). With the
+  workstation collector, a forest also triggers one or two generation-2 collections,
+  which stop every thread.
+- **Server GC (`<ServerGarbageCollector>true</ServerGarbageCollector>` in the application)
+  roughly halves the forest's time,** sequential and parallel, and lifts its speedup. The
+  library cannot choose the collector, but the documentation can recommend it.
+- **Trees, server GC (`analyze`, 8 threads):** `main` 31.8 → 26.6 ms on `grid2d` (1.20×) and
+  59.3 → 18.2 ms on `grid3d` (3.26×); Sol1 29.2 → 15.4 ms (1.90×) and 55.0 → 13.5 ms (4.07×).
+  Sol1's parallel phase stays ahead.
+
+## 6. Decisions for the author
+
+1. **`ParallelLoop.MinParallelCount`: 1,024 → 256.** Keep the kernels' 64 and
+   `SequentialWitnesses` 128.
+2. **Attracted tree:** keep `main`'s sequential start, raise `MinParallelLevel` to 256, and
+   replace the `ConcurrentDictionary` phase with Sol1's array phase (an atomic claim per
+   step, two passes per level). Then delete both experiment branches (Sol2 loses everywhere,
+   and Sol1's useful part is merged).
+3. **Documentation:** recommend server GC for large graphs in parallel (API.md, "Parallel
+   execution").
+4. **Later, in TODO.md: the cost of building results.** It now dominates the forest and the
+   trees. Cheap options: count a tree's vertices while building it, instead of walking it in
+   the constructor; size each child list from the steps. A larger one: results backed by
+   arrays (a parent per vertex), with node objects made on demand. That is an API decision.
+
+Caveats: one machine (Arm64), `Int128` only, graphs of up to 100,000 vertices, and the
+benchmark's default garbage collector. The numbers set thresholds and choose designs; they
+are not a performance promise.
