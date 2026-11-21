@@ -158,31 +158,29 @@ set; `paths` and `trees` are compared exactly, in order.
 | `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`) |
 | `dead_point` | `edge`, `point` |
 
-**Path.** `{"end": END, "vertices": [...]}`, read from the root like a branch of its tree
-(MODEL.md §6): `vertices` goes from the end back to the vertex itself, so the vertex is
-last. A `beacon` or `dead_vertex` end is not repeated in `vertices`; after a `dead_point`
-comes the vertex the object left. A `dead_point` edge has the smaller vertex id first.
+**Path.** `{"vertices": [...], "end": END}`, in travel order (MODEL.md §6): `vertices`
+starts with the vertex itself and ends with the last vertex the object reaches; then comes
+its end. A `beacon` or `dead_vertex` end is that last vertex itself; a `dead_point` end
+comes after the vertex that slid into it. A `dead_point` edge has the smaller vertex id
+first.
 
 ```json
-{"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}, "vertices": [3, 5]}
-{"end": {"kind": "beacon", "vertex": 0}, "vertices": [1, 2]}
-{"end": {"kind": "beacon", "vertex": 0}, "vertices": []}
+{"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}}
+{"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}}
+{"vertices": [0], "end": {"kind": "beacon", "vertex": 0}}
 ```
 
-**Tree.** `{"end": END, "children": [NODE, ...]}`, where `children` are the children of
-the root and a node is `{"vertex": v, "children": [NODE, ...]}`. Children are in ascending
-vertex id. For `beacon` and `dead_vertex` the root is the end's vertex itself; for
-`dead_point` the root is the point.
+**Tree.** `{"end": END, "vertices": [[v, next], ...]}`: every vertex of the tree, ascending,
+with its next vertex, or `-1` where its path ends (the end's vertex itself for `beacon` and
+`dead_vertex`, the endpoints that slide into it for `dead_point`).
 
 ```json
 {"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},
- "children": [{"vertex": 3, "children": [{"vertex": 5, "children": []}]},
-              {"vertex": 4, "children": []}]}
+ "vertices": [[3, -1], [4, -1], [5, 3]]}
 ```
 
-The tree of the beacon is first. The order of the other trees is not specified: runners
-compare them without regard to order (the generator happens to list them by smallest vertex
-id).
+The tree of the beacon is first; the others follow in the order of their smallest vertex
+(MODEL.md §6). Runners compare `trees` exactly, in order.
 
 ## Kernel cases
 

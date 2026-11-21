@@ -39,7 +39,7 @@ internal static class Analysis
             var widths = LevelWidths(tree);
             var index = ((IGraphView)graph).NeighborIndex.GetType().Name;
             Console.WriteLine(Invariant(
-                $"| {family} | {graph.VertexCount:N0} | {graph.EdgeCount:N0} | {2.0 * graph.EdgeCount / graph.VertexCount:F1} | {index} | {tree.VertexCount:N0} | {widths.Count:N0} | {widths.DefaultIfEmpty(0).Max():N0} | {widths.Count(w => w >= 64):N0} |"));
+                $"| {family} | {graph.VertexCount:N0} | {graph.EdgeCount:N0} | {2.0 * graph.EdgeCount / graph.VertexCount:F1} | {index} | {tree.Vertices.Count:N0} | {widths.Count:N0} | {widths.DefaultIfEmpty(0).Max():N0} | {widths.Count(w => w >= 64):N0} |"));
         }
 
         Console.WriteLine();
@@ -101,7 +101,7 @@ internal static class Analysis
         {
             var (graph, beacon) = GraphFamilies.Frozen(family);
             var forest = graph.AttractionForest(beacon);
-            var dead = forest.Trees.Select(t => t.Root).OfType<DeadEdgeNode>().Select(d => d.Edge).ToList();
+            var dead = forest.Ends.OfType<DeadPointEnd>().Select(d => d.Edge).ToList();
             var sequential = Median(() => graph.AttractionForest(beacon));
             var parallel = Median(() => graph.AttractionForest(beacon, eight));
             var points = Median(() =>
@@ -112,7 +112,7 @@ internal static class Analysis
                 }
             });
             Console.WriteLine(Invariant(
-                $"| {family} | {forest.Trees.Count:N0} | {dead.Count:N0} | {sequential:F1} ms | {parallel:F1} ms | {points:F2} ms | {100 * points / sequential:F1}% | {100 * points / parallel:F1}% |"));
+                $"| {family} | {forest.Ends.Count:N0} | {dead.Count:N0} | {sequential:F1} ms | {parallel:F1} ms | {points:F2} ms | {100 * points / sequential:F1}% | {100 * points / parallel:F1}% |"));
         }
 
         Console.WriteLine();
@@ -199,15 +199,16 @@ internal static class Analysis
         return DeadPoint.Coordinates(pu, pv, n, m, graph.Precision);
     }
 
-    /// <summary>The number of vertices at each depth of the tree, below the root.</summary>
+    /// <summary>The number of vertices at each depth of the tree, from the vertices directly under its end.</summary>
     private static List<int> LevelWidths(AttractionTree tree)
     {
+        var children = tree.Vertices.Zip(tree.Nexts).ToLookup(p => p.Second, p => p.First);
         var widths = new List<int>();
-        var level = tree.Root.Children.ToList();
+        var level = children[-1].ToList();
         while (level.Count > 0)
         {
             widths.Add(level.Count);
-            level = [.. level.SelectMany(node => node.Children)];
+            level = [.. level.SelectMany(v => children[v])];
         }
 
         return widths;

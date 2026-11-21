@@ -26,5 +26,5 @@ public class ForestBenchmarks
     }
 
     [Benchmark]
-    public int Forest() => _graph.AttractionForest(_beacon, _parallel).Trees.Count;
+    public int Forest() => _graph.AttractionForest(_beacon, _parallel).Ends.Count;
 }

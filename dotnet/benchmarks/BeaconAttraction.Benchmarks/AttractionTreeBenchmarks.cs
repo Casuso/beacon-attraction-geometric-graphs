@@ -27,5 +27,5 @@ public class AttractionTreeBenchmarks
     }
 
     [Benchmark]
-    public int BeaconTree() => _graph.AttractionBeaconTree(_beacon, _parallel).VertexCount;
+    public int BeaconTree() => _graph.AttractionBeaconTree(_beacon, _parallel).Vertices.Count;
 }

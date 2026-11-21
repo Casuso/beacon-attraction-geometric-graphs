@@ -41,19 +41,8 @@ internal static class Attraction
     {
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         var (motion, step) = Follow(search, vertex, cache: null);
-
-        // Link it from the root: the end, then the vertices back to the start, one child each.
-        var root = RootFor(graph, beacon, motion[^1], step);
-        var tail = root;
-        var plain = step.Kind == StepKind.DeadPoint ? motion.Count : motion.Count - 1;
-        for (var i = plain - 1; i >= 0; i--)
-        {
-            var node = new VertexNode(motion[i]);
-            tail.AddChild(node);
-            tail = node;
-        }
-
-        return new AttractionPath(beacon, root);
+        var end = EndFor(graph, beacon, motion[^1], step);
+        return new AttractionPath(beacon, [.. motion], end);
     }
 
     private static AttractionTree Tree<T>(IGraphView graph, int beacon, int vertex, ParallelOptions? parallel)
@@ -65,13 +54,13 @@ internal static class Attraction
         // reverse search reuses them.
         var known = new Dictionary<int, Step>();
         var (motion, step) = Follow(search, vertex, known);
-        var root = RootFor(graph, beacon, motion[^1], step);
-        return ReverseSearch<T>(graph, beacon, root, known, parallel);
+        var end = EndFor(graph, beacon, motion[^1], step);
+        return ReverseSearch<T>(graph, beacon, end, known, parallel);
     }
 
     private static AttractionTree BeaconTree<T>(IGraphView graph, int beacon, ParallelOptions? parallel)
         where T : IBinaryInteger<T> =>
-        ReverseSearch<T>(graph, beacon, new BeaconNode(beacon), [], parallel);
+        ReverseSearch<T>(graph, beacon, new BeaconEnd(beacon), [], parallel);
 
     /// <summary>
     /// Follows the steps from <paramref name="vertex"/> while it moves. Returns the vertices in
@@ -95,28 +84,35 @@ internal static class Attraction
         return (motion, step);
     }
 
-    /// <summary>The end node of a motion that stops at <paramref name="last"/> with <paramref name="step"/>.</summary>
-    private static AttractionNode RootFor(IGraphView graph, int beacon, int last, Step step) =>
-        step.Kind == StepKind.DeadPoint ? DeadEdge(graph, beacon, last, step.Next) : VertexNodeFor(last, step.Kind);
+    /// <summary>The end of a motion whose last vertex is <paramref name="last"/>, which stops with <paramref name="step"/>.</summary>
+    private static AttractionEnd EndFor(IGraphView graph, int beacon, int last, Step step) => step.Kind switch
+    {
+        StepKind.AtBeacon => new BeaconEnd(last),
+        StepKind.Tie => new DeadVertexEnd(last, StuckReason.Tie),
+        StepKind.NoDescent => new DeadVertexEnd(last, StuckReason.NoDescent),
+        StepKind.DeadPoint => DeadPointEndFor(graph, beacon, last, step.Next),
+        _ => throw new ArgumentException("A step that moves does not end a motion.", nameof(step)),
+    };
 
     /// <summary>
-    /// Every vertex that ends at <paramref name="root"/>, linked under it: a reverse search, level
-    /// by level (a level is the tree vertices at one depth). A neighbor v of a tree vertex u
-    /// joins under u when its step moves to u. A vertex's step never changes, so it has one
-    /// parent and joins at most once. <paramref name="known"/> holds the steps already computed,
-    /// and the search adds the ones it computes, so each step is computed once.
+    /// Every vertex that ends at <paramref name="end"/>, with its next vertex: a reverse search,
+    /// level by level (a level is the tree vertices at one depth). A neighbor v of a tree vertex
+    /// u joins the tree with next vertex u when its step moves to u. A vertex's step never
+    /// changes, so it joins at most once. <paramref name="known"/> holds the steps already
+    /// computed, and the search adds the ones it computes, so each step is computed once.
     /// </summary>
     /// <remarks>
     /// While the levels are narrow, and always when <paramref name="parallel"/> is
     /// <see langword="null"/>, the search runs sequentially, with the steps in a dictionary, so a
     /// small tree costs only its own size. At the first level of at least
     /// <see cref="MinParallelLevel"/> vertices it hands off to <see cref="ReverseSearchInParallel"/>.
-    /// The tree is the same either way: parents are unique and children are sorted.
+    /// The tree is the same either way: next vertices are unique, and the vertices are sorted at
+    /// the end.
     /// </remarks>
     private static AttractionTree ReverseSearch<T>(
         IGraphView graph,
         int beacon,
-        AttractionNode root,
+        AttractionEnd end,
         Dictionary<int, Step> known,
         ParallelOptions? parallel)
         where T : IBinaryInteger<T>
@@ -133,50 +129,74 @@ internal static class Attraction
             return step;
         };
 
-        var level = new List<VertexNode>();
-        if (root is VertexNode r)
-        {
-            level.Add(r);   // the beacon or a dead vertex: the root is a vertex itself
-        }
-        else if (root is DeadEdgeNode dead)
-        {
-            // The endpoints that slide into this dead point (U < V keeps the children ascending).
-            foreach (var (p, q) in new[] { (dead.Edge.U, dead.Edge.V), (dead.Edge.V, dead.Edge.U) })
-            {
-                var step = stepOf(p);
-                if (step.Kind == StepKind.DeadPoint && step.Next == q)
-                {
-                    var child = new VertexNode(p);
-                    root.AddChild(child);
-                    level.Add(child);
-                }
-            }
-        }
+        // The tree's vertices with their next vertices, in the order the search finds them. The
+        // first level is the vertices directly under the end: their paths end there (-1).
+        var level = UnderEnd(end, stepOf);
+        var vertices = new List<int>(level);
+        var nexts = new List<int>(Enumerable.Repeat(-1, level.Count));
 
         while (level.Count > 0 && (parallel is null || level.Count < MinParallelLevel))
         {
-            foreach (var node in level)
+            var children = new List<int>();
+            foreach (var u in level)
             {
-                LinkChildren(graph, node, stepOf);
+                foreach (var v in graph.NeighborSpan(u))
+                {
+                    if (MovesTo(stepOf(v), u))
+                    {
+                        children.Add(v);
+                        vertices.Add(v);
+                        nexts.Add(u);
+                    }
+                }
             }
 
-            level = [.. level.SelectMany(node => node.Children)];
+            level = children;
         }
 
         if (level.Count > 0 && parallel is not null)
         {
-            ReverseSearchInParallel<T>(graph, beacon, level, known, parallel);
+            ReverseSearchInParallel<T>(graph, beacon, level, known, vertices, nexts, parallel);
         }
 
-        return new AttractionTree(beacon, root);
+        // Ascending vertices, each next vertex kept beside its vertex.
+        int[] sortedVertices = [.. vertices];
+        int[] sortedNexts = [.. nexts];
+        Array.Sort(sortedVertices, sortedNexts);
+        return new AttractionTree(beacon, end, sortedVertices, sortedNexts);
+    }
+
+    /// <summary>
+    /// The vertices directly under <paramref name="end"/>: the beacon or the dead vertex itself,
+    /// or the endpoints that slide into the dead point (one or two).
+    /// </summary>
+    private static List<int> UnderEnd(AttractionEnd end, Func<int, Step> stepOf)
+    {
+        if (end is not DeadPointEnd dead)
+        {
+            return [end is BeaconEnd beaconEnd ? beaconEnd.Vertex : ((DeadVertexEnd)end).Vertex];
+        }
+
+        var under = new List<int>();
+        foreach (var (p, q) in new[] { (dead.Edge.U, dead.Edge.V), (dead.Edge.V, dead.Edge.U) })
+        {
+            var step = stepOf(p);
+            if (step.Kind == StepKind.DeadPoint && step.Next == q)
+            {
+                under.Add(p);
+            }
+        }
+
+        return under;
     }
 
     /// <summary>
     /// The rest of a reverse search, from <paramref name="level"/> on, with the steps in arrays
     /// of the graph's size; the steps of the sequential phase (<paramref name="known"/>) are
-    /// copied into them first. Each level takes two passes, and the first ends before the second
-    /// starts. Each step has one writer, the thread that claimed it, and is read only in the
-    /// second pass, so nothing needs a lock.
+    /// copied into them first. Each level takes two parallel passes, then records the new
+    /// vertices in <paramref name="vertices"/> and <paramref name="nexts"/>. Each step has one
+    /// writer, the thread that claimed it, and is read only in the second pass, so nothing
+    /// needs a lock.
     /// </summary>
     /// <remarks>
     /// Arrays beat a shared <c>ConcurrentDictionary</c> here, which made 2D trees slower than
@@ -184,7 +204,13 @@ internal static class Attraction
     /// only once a tree has a wide level.
     /// </remarks>
     private static void ReverseSearchInParallel<T>(
-        IGraphView graph, int beacon, List<VertexNode> level, Dictionary<int, Step> known, ParallelOptions parallel)
+        IGraphView graph,
+        int beacon,
+        List<int> level,
+        Dictionary<int, Step> known,
+        List<int> vertices,
+        List<int> nexts,
+        ParallelOptions parallel)
         where T : IBinaryInteger<T>
     {
         var steps = new Step[graph.VertexCount];
@@ -195,7 +221,6 @@ internal static class Attraction
             claimed[v] = 1;
         }
 
-        Func<int, Step> stepOf = v => steps[v];
         while (level.Count > 0)
         {
             var current = level;
@@ -209,7 +234,7 @@ internal static class Attraction
                 () => graph.NeighborIndex.CreateSearch<T>(beacon),
                 (i, search) =>
                 {
-                    foreach (var v in graph.NeighborSpan(current[i].Vertex))
+                    foreach (var v in graph.NeighborSpan(current[i]))
                     {
                         if (Interlocked.Exchange(ref claimed[v], 1) == 0)
                         {
@@ -219,94 +244,118 @@ internal static class Attraction
                 },
                 MinParallelLevel);
 
-            // 2. Each vertex links its own children, reading the steps only.
-            ParallelLoop.For(current.Count, parallel, i => LinkChildren(graph, current[i], stepOf), MinParallelLevel);
+            // 2. Each vertex finds its own children, reading the steps only.
+            var children = new List<int>?[current.Count];
+            ParallelLoop.For(current.Count, parallel, i => children[i] = ChildrenOf(graph, current[i], steps), MinParallelLevel);
 
-            level = [.. current.SelectMany(node => node.Children)];
+            // Then, sequentially: record them, and they form the next level.
+            level = [];
+            for (var i = 0; i < current.Count; i++)
+            {
+                if (children[i] is { } found)
+                {
+                    level.AddRange(found);
+                    vertices.AddRange(found);
+                    nexts.AddRange(Enumerable.Repeat(current[i], found.Count));
+                }
+            }
         }
     }
 
-    /// <summary>Links under <paramref name="node"/> every neighbor whose step moves to it, ascending.</summary>
-    private static void LinkChildren(IGraphView graph, VertexNode node, Func<int, Step> stepOf)
+    /// <summary>The neighbors of <paramref name="u"/> whose steps move to it, or <see langword="null"/> if none.</summary>
+    private static List<int>? ChildrenOf(IGraphView graph, int u, Step[] steps)
     {
-        var u = node.Vertex;
+        List<int>? children = null;
         foreach (var v in graph.NeighborSpan(u))
         {
-            var step = stepOf(v);
-            if (step.Kind == StepKind.Moves && step.Next == u)
+            if (MovesTo(steps[v], u))
             {
-                node.AddChild(new VertexNode(v));
+                (children ??= []).Add(v);
             }
         }
 
-        node.SortChildren();   // neighbors come in no particular order
+        return children;
     }
 
+    /// <summary>Whether <paramref name="step"/> moves to <paramref name="u"/>.</summary>
+    private static bool MovesTo(Step step, int u) => step.Kind == StepKind.Moves && step.Next == u;
+
+    /// <summary>
+    /// Every vertex's next vertex and end. The steps can run in parallel (each vertex writes only
+    /// its own entry); the ends are then found in one sequential pass.
+    /// </summary>
     private static AttractionForest Forest<T>(IGraphView graph, int beacon, ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
         var n = graph.VertexCount;
         var steps = new Step[n];
-        var nodes = new VertexNode[n];
+        ParallelLoop.For(n, parallel, () => graph.NeighborIndex.CreateSearch<T>(beacon), (v, search) => steps[v] = search.Steepest(v));
 
-        // Every vertex's step and node. Each vertex writes only its own entries, so the vertices
-        // can run in parallel, with one search per thread.
-        ParallelLoop.For(n, parallel, () => graph.NeighborIndex.CreateSearch<T>(beacon), (v, search) =>
-        {
-            steps[v] = search.Steepest(v);
-            nodes[v] = VertexNodeFor(v, steps[v].Kind);
-        });
-
-        // Link every vertex under the vertex it moves to, or under the dead edge it slides into
-        // (the two endpoints of one edge share that root). Ascending v keeps children ascending.
-        var roots = new List<AttractionNode>();
-        var deadEdges = new Dictionary<Edge, DeadEdgeNode>();
+        var nexts = new int[n];
         for (var v = 0; v < n; v++)
         {
-            var step = steps[v];
-            switch (step.Kind)
-            {
-                case StepKind.Moves:
-                    nodes[step.Next].AddChild(nodes[v]);
-                    break;
-                case StepKind.DeadPoint:
-                    var edge = new Edge(v, step.Next).Normalized();
-                    if (!deadEdges.TryGetValue(edge, out var deadEdge))
-                    {
-                        deadEdge = DeadEdge(graph, beacon, v, step.Next);
-                        deadEdges[edge] = deadEdge;
-                        roots.Add(deadEdge);
-                    }
+            nexts[v] = steps[v].Kind == StepKind.Moves ? steps[v].Next : -1;
+        }
 
-                    deadEdge.AddChild(nodes[v]);
-                    break;
-                case StepKind.AtBeacon:
-                    roots.Insert(0, nodes[v]);   // the beacon's tree comes first
-                    break;
-                default:
-                    roots.Add(nodes[v]);         // a dead vertex: the root itself
-                    break;
+        // Each vertex's end: follow its path to a vertex whose end is known, or to where it ends,
+        // and give every vertex passed the same end. The beacon's end is index 0. Going up the
+        // ids, the first vertex met in a tree is its smallest, so the other ends get their
+        // indices in the order of their trees' smallest vertices.
+        var ends = new List<AttractionEnd> { new BeaconEnd(beacon) };
+        var endIndex = new int[n];
+        Array.Fill(endIndex, -1);
+        endIndex[beacon] = 0;
+        var deadPoints = new Dictionary<Edge, int>();   // the two endpoints of an edge share its dead point
+        var passed = new List<int>();
+        for (var v = 0; v < n; v++)
+        {
+            if (endIndex[v] >= 0)
+            {
+                continue;
+            }
+
+            passed.Clear();
+            var u = v;
+            while (endIndex[u] < 0 && nexts[u] >= 0)
+            {
+                passed.Add(u);
+                u = nexts[u];
+            }
+
+            if (endIndex[u] < 0)
+            {
+                endIndex[u] = NewEnd(u);   // u is where the path ends, and its end is new
+            }
+
+            foreach (var w in passed)
+            {
+                endIndex[w] = endIndex[u];
             }
         }
 
-        var trees = roots.Select(root => new AttractionTree(beacon, root)).ToArray();
-        return new AttractionForest(beacon, trees);
+        return new AttractionForest(beacon, [.. ends], endIndex, nexts);
+
+        int NewEnd(int u)
+        {
+            var step = steps[u];
+            if (step.Kind == StepKind.DeadPoint)
+            {
+                var edge = new Edge(u, step.Next).Normalized();
+                if (deadPoints.TryGetValue(edge, out var shared))
+                {
+                    return shared;
+                }
+
+                deadPoints[edge] = ends.Count;
+            }
+
+            ends.Add(EndFor(graph, beacon, u, step));
+            return ends.Count - 1;
+        }
     }
 
-    /// <summary>
-    /// The node for vertex <paramref name="v"/> given its step: an end node when the object
-    /// stops there (the beacon, a tie, no descent), otherwise a plain vertex node.
-    /// </summary>
-    private static VertexNode VertexNodeFor(int v, StepKind kind) => kind switch
-    {
-        StepKind.AtBeacon => new BeaconNode(v),
-        StepKind.Tie => new DeadVertexNode(v, StuckReason.Tie),
-        StepKind.NoDescent => new DeadVertexNode(v, StuckReason.NoDescent),
-        _ => new VertexNode(v),
-    };
-
     /// <summary>The dead point on the edge from <paramref name="u"/> toward <paramref name="v"/>.</summary>
-    private static DeadEdgeNode DeadEdge(IGraphView graph, int beacon, int u, int v)
+    private static DeadPointEnd DeadPointEndFor(IGraphView graph, int beacon, int u, int v)
     {
         var pu = graph.ScaledCoordinates(u);
         var pv = graph.ScaledCoordinates(v);
@@ -319,6 +368,6 @@ internal static class Attraction
         var n = VectorMath.Dot<BigInteger>(ub, uv);
         var m = VectorMath.Dot<BigInteger>(uv, uv);
         var point = DeadPoint.Coordinates(pu, pv, n, m, graph.Precision);
-        return new DeadEdgeNode(new Edge(u, v).Normalized(), Array.AsReadOnly(point));
+        return new DeadPointEnd(new Edge(u, v).Normalized(), Array.AsReadOnly(point));
     }
 }

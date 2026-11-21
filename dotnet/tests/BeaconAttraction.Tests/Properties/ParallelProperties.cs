@@ -54,8 +54,7 @@ public class ParallelProperties
             {
                 foreach (var b in beacons)
                 {
-                    var expected = graph.AttractionForest(b).Trees.Select(Describe);
-                    Assert.Equal(expected, graph.AttractionForest(b, _parallel).Trees.Select(Describe));
+                    Assert.Equal(Describe(graph.AttractionForest(b)), Describe(graph.AttractionForest(b, _parallel)));
                 }
             }
         }, iter: Iterations);
@@ -126,7 +125,7 @@ public class ParallelProperties
             if (dimension == 2 && !jitter)
             {
                 var centerTree = g.AttractionBeaconTree(center);
-                Assert.Equal(g.VertexCount, centerTree.VertexCount);
+                Assert.Equal(g.VertexCount, centerTree.Vertices.Count);
                 Assert.True(WidestLevel(centerTree) >= 256);   // the parallel phase runs, as intended
             }
 
@@ -139,15 +138,16 @@ public class ParallelProperties
         }, iter: Iterations);
     }
 
-    /// <summary>The most vertices at one depth of the tree.</summary>
+    /// <summary>The most vertices at one depth of the tree, counting from the vertices directly under its end.</summary>
     private static int WidestLevel(AttractionTree tree)
     {
+        var children = tree.Vertices.Zip(tree.Nexts).ToLookup(p => p.Second, p => p.First);
         var widest = 0;
-        var level = tree.Root.Children.ToList();
+        var level = children[-1].ToList();
         while (level.Count > 0)
         {
             widest = Math.Max(widest, level.Count);
-            level = [.. level.SelectMany(node => node.Children)];
+            level = [.. level.SelectMany(v => children[v])];
         }
 
         return widest;

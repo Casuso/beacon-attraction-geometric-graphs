@@ -3,121 +3,124 @@ namespace BeaconAttraction.Tests.Unit;
 /// <summary>The MODEL.md §6 example and the details of the result API.</summary>
 public class AttractionTests
 {
-    private const string DeadEdge34 = "DeadEdgeNode({3,4}, [0, 4])";
-    private const string Dead6 = "DeadVertexNode(6, NoDescent)";
+    private static readonly BeaconEnd _beacon0 = new(0);
+    private static readonly DeadPointEnd _deadPoint34 = new(new Edge(3, 4), [0m, 4m]);
+    private static readonly DeadVertexEnd _dead6 = new(6, StuckReason.NoDescent);
 
     [Fact]
-    public void Paths_AreReadFromTheRoot()
+    public void Paths_AreInTravelOrder_ThenTheEnd()
     {
         var g = ThreeEnds();
 
-        Assert.Equal(["BeaconNode(0)"], Names(g.AttractionPath(0, 0).Nodes));
-        Assert.Equal(["BeaconNode(0)", "VertexNode(1)", "VertexNode(2)"], Names(g.AttractionPath(0, 2).Nodes));
-        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(5)"], Names(g.AttractionPath(0, 5).Nodes));
-        Assert.Equal([DeadEdge34, "VertexNode(4)"], Names(g.AttractionPath(0, 4).Nodes));
-        Assert.Equal([Dead6], Names(g.AttractionPath(0, 6).Nodes));
-        Assert.Equal([Dead6, "VertexNode(7)"], Names(g.AttractionPath(0, 7).Nodes));
+        AssertPath(g.AttractionPath(0, 0), [0], _beacon0);
+        AssertPath(g.AttractionPath(0, 2), [2, 1, 0], _beacon0);
+        AssertPath(g.AttractionPath(0, 5), [5, 3], _deadPoint34);   // 3 slides into {3, 4}
+        AssertPath(g.AttractionPath(0, 4), [4], _deadPoint34);
+        AssertPath(g.AttractionPath(0, 6), [6], _dead6);
+        AssertPath(g.AttractionPath(0, 7), [7, 6], _dead6);
         Assert.Equal(0, g.AttractionPath(0, 5).Beacon);
     }
 
     [Fact]
-    public void Path_IsAChainOfLinkedNodes()
+    public void DeadPointEnd_HasItsEdgeAndPoint()
     {
-        var p = ThreeEnds().AttractionPath(0, 5);
-        var nodes = p.Nodes.ToList();
+        var end = Assert.IsType<DeadPointEnd>(ThreeEnds().AttractionPath(0, 5).End);
 
-        Assert.Same(nodes[0], p.Root);
-        Assert.Null(p.Root.Parent);
-        for (var i = 1; i < nodes.Count; i++)
-        {
-            Assert.Same(nodes[i - 1], nodes[i].Parent);
-            Assert.Equal([nodes[i]], nodes[i - 1].Children);
-        }
-
-        Assert.Empty(nodes[^1].Children);
+        Assert.Equal(new Edge(3, 4), end.Edge);
+        Assert.Equal([0m, 4m], end.Point);
     }
 
+    /// <summary>Ends are records: equal by value (a dead point by its edge alone), and printed readably.</summary>
     [Fact]
-    public void Forest_HasOneTreePerEnd_BeaconFirst()
+    public void Ends_CompareByValue_AndPrintReadably()
+    {
+        Assert.Equal(new BeaconEnd(0), _beacon0);
+        Assert.NotEqual<AttractionEnd>(new BeaconEnd(0), new DeadVertexEnd(0, StuckReason.Tie));
+        Assert.Equal(new DeadPointEnd(new Edge(3, 4), [1m, 2m]), _deadPoint34);   // identified by its edge
+        Assert.NotEqual(new DeadPointEnd(new Edge(3, 5), [0m, 4m]), _deadPoint34);
+        Assert.Equal(_deadPoint34.GetHashCode(), new DeadPointEnd(new Edge(3, 4), []).GetHashCode());
+
+        Assert.Equal("BeaconEnd { Vertex = 0 }", _beacon0.ToString());
+        Assert.Equal("DeadVertexEnd { Vertex = 6, Reason = NoDescent }", _dead6.ToString());
+        Assert.Equal("DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }", _deadPoint34.ToString());
+    }
+
+    /// <summary>MODEL.md §6: the beacon's end first, then by their tree's smallest vertex (3, then 6).</summary>
+    [Fact]
+    public void Forest_HasEveryVertexsNextAndEnd_EndsInOrder()
     {
         var f = ThreeEnds().AttractionForest(0);
 
         Assert.Equal(0, f.Beacon);
-        Assert.Equal("BeaconNode(0)", f.Trees[0].Root.ToString());   // the beacon's tree first
-        Assert.Same(f.Trees[0], f.BeaconTree);
-        Assert.Equal([0, 1, 2], Ids(f.Trees[0]));
-        Assert.Equal(3, f.Trees.Count);
-
-        var deadEdge = f.Trees.Single(t => t.Root is DeadEdgeNode);   // the others: no specified order
-        var deadVertex = f.Trees.Single(t => t.Root is DeadVertexNode);
-        Assert.Equal(DeadEdge34, deadEdge.Root.ToString());
-        Assert.Equal([3, 4, 5], Ids(deadEdge));   // breadth-first: 3 and 4 slide in, 5 is behind 3
-        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(deadEdge.Nodes));
-        Assert.Equal(Dead6, deadVertex.Root.ToString());
-        Assert.Equal([6, 7], Ids(deadVertex));
-        Assert.Equal([3, 3, 2], new[] { f.Trees[0], deadEdge, deadVertex }.Select(t => t.VertexCount));
+        Assert.Equal<AttractionEnd>([_beacon0, _deadPoint34, _dead6], f.Ends);
+        Assert.Equal([-1, 0, 1, -1, -1, 3, -1, 6], f.Nexts);
+        Assert.Equal<AttractionEnd>(
+            [_beacon0, _beacon0, _beacon0, _deadPoint34, _deadPoint34, _deadPoint34, _dead6, _dead6],
+            Enumerable.Range(0, 8).Select(f.EndOf));
     }
 
     [Fact]
-    public void Tree_IsNavigatedThroughItsNodes()
+    public void Forest_BuildTree_GivesTheTreeOfTheVertex()
     {
-        var t = ThreeEnds().AttractionForest(0).Trees.Single(t => t.Root is DeadEdgeNode);
-        var root = Assert.IsType<DeadEdgeNode>(t.Root);
-        var (v3, v4) = (root.Children[0], root.Children[1]);
-        var v5 = Assert.Single(v3.Children);
+        var g = ThreeEnds();
+        var f = g.AttractionForest(0);
 
-        Assert.Equal(new Edge(3, 4), root.Edge);
-        Assert.Equal([0m, 4m], root.Point);
-        Assert.Equal([3, 4], root.Children.Select(c => c.Vertex));
-        Assert.Equal(5, v5.Vertex);
-        Assert.Empty(v4.Children);
-        Assert.Same(v3, v5.Parent);
-        Assert.Same(root, v3.Parent);
-        Assert.Null(root.Parent);
+        AssertTree(f.BuildTree(5), _deadPoint34, [3, 4, 5], [-1, -1, 3]);
+        AssertTree(f.BuildTree(0), _beacon0, [0, 1, 2], [-1, 0, 1]);
+        AssertTree(f.BuildTree(7), _dead6, [6, 7], [-1, 6]);
+        Assert.NotSame(f.BuildTree(5), f.BuildTree(5));   // built on each call, not stored
+        Assert.Equal(Describe(g.AttractionTree(0, 5)), Describe(f.BuildTree(5)));
     }
 
     [Fact]
-    public void Tree_RootedAtAVertex()
+    public void Tree_FindsAVertexsNext_AndWhetherItContainsIt()
     {
-        var a = ThreeEnds().AttractionForest(0).Trees[0];
-        var root = Assert.IsType<BeaconNode>(a.Root);
+        var t = ThreeEnds().AttractionTree(0, 5);
 
-        Assert.Equal(0, root.Vertex);
-        Assert.Equal([1], root.Children.Select(c => c.Vertex));
-        Assert.Equal([2], root.Children[0].Children.Select(c => c.Vertex));
-        Assert.Same(root, root.Children[0].Parent);
+        Assert.Equal(3, t.Next(5));
+        Assert.Equal(-1, t.Next(3));   // 3 slides into the dead point: its path ends there
+        Assert.True(t.Contains(4));
+        Assert.False(t.Contains(0));
+        Assert.Throws<ArgumentException>(() => t.Next(0));
+    }
+
+    /// <summary>The top-down walk of docs/API.md: group the vertices by their next vertex.</summary>
+    [Fact]
+    public void Tree_WalksTopDown_WithALookupOfChildren()
+    {
+        var t = ThreeEnds().AttractionTree(0, 5);
+        var children = t.Vertices.Zip(t.Nexts).ToLookup(p => p.Second, p => p.First);
+
+        Assert.Equal([3, 4], children[-1]);   // directly under the dead point
+        Assert.Equal([5], children[3]);
+        Assert.Empty(children[5]);
     }
 
     [Fact]
     public void AttractionBeaconTree_EqualsTheBeaconsTreeInTheForest()
     {
         var g = ThreeEnds();
-        var tree = g.AttractionBeaconTree(0);
-        var fromForest = g.AttractionForest(0).BeaconTree;
 
-        Assert.Equal(fromForest.Root.ToString(), tree.Root.ToString());
-        Assert.Equal(Ids(fromForest), Ids(tree));
-        Assert.Equal(fromForest.VertexCount, tree.VertexCount);
+        Assert.Equal(Describe(g.AttractionForest(0).BuildTree(0)), Describe(g.AttractionBeaconTree(0)));
+        AssertTree(g.AttractionBeaconTree(0), _beacon0, [0, 1, 2], [-1, 0, 1]);
     }
 
     [Fact]
-    public void AttractionTree_IsTheTreeOfTheVertex_ForEachKindOfRoot()
+    public void AttractionTree_IsTheTreeOfTheVertex_ForEachKindOfEnd()
     {
         var g = ThreeEnds();
 
-        // A beacon root: the tree of 2 is the beacon's tree.
-        Assert.Equal(["BeaconNode(0)", "VertexNode(1)", "VertexNode(2)"], Names(g.AttractionTree(0, 2).Nodes));
-        Assert.Equal(Names(g.AttractionBeaconTree(0).Nodes), Names(g.AttractionTree(0, 0).Nodes));
+        // A beacon end: the tree of 2 is the beacon's tree.
+        AssertTree(g.AttractionTree(0, 2), _beacon0, [0, 1, 2], [-1, 0, 1]);
+        Assert.Equal(Describe(g.AttractionBeaconTree(0)), Describe(g.AttractionTree(0, 0)));
 
-        // A dead-edge root: from 5 (behind 3) and from 4 (sliding in directly), the same tree.
-        var fromFive = g.AttractionTree(0, 5);
-        Assert.Equal([DeadEdge34, "VertexNode(3)", "VertexNode(4)", "VertexNode(5)"], Names(fromFive.Nodes));
-        Assert.Equal(Names(fromFive.Nodes), Names(g.AttractionTree(0, 4).Nodes));
-        Assert.Equal(3, fromFive.VertexCount);
+        // A dead point: from 5 (behind 3) and from 4 (sliding in directly), the same tree.
+        AssertTree(g.AttractionTree(0, 5), _deadPoint34, [3, 4, 5], [-1, -1, 3]);
+        Assert.Equal(Describe(g.AttractionTree(0, 5)), Describe(g.AttractionTree(0, 4)));
 
-        // A dead-vertex root: from 7 and from 6 itself.
-        Assert.Equal([Dead6, "VertexNode(7)"], Names(g.AttractionTree(0, 7).Nodes));
-        Assert.Equal([Dead6, "VertexNode(7)"], Names(g.AttractionTree(0, 6).Nodes));
+        // A dead vertex: from 7 and from 6 itself.
+        AssertTree(g.AttractionTree(0, 7), _dead6, [6, 7], [-1, 6]);
+        AssertTree(g.AttractionTree(0, 6), _dead6, [6, 7], [-1, 6]);
     }
 
     [Fact]
@@ -134,7 +137,7 @@ public class AttractionTests
         g.AddEdge(2, 1);
         g.AddEdge(3, 1);
 
-        Assert.Equal(["DeadVertexNode(0, Tie)"], Names(g.AttractionPath(1, 0).Nodes));
+        AssertPath(g.AttractionPath(1, 0), [0], new DeadVertexEnd(0, StuckReason.Tie));
     }
 
     [Fact]
@@ -148,7 +151,7 @@ public class AttractionTests
         g.AddEdge(0, 1);
         g.AddEdge(1, 2);
 
-        Assert.Equal(["BeaconNode(2)", "VertexNode(1)", "VertexNode(0)"], Names(g.AttractionPath(2, 0).Nodes));
+        AssertPath(g.AttractionPath(2, 0), [0, 1, 2], new BeaconEnd(2));
     }
 
     [Fact]
@@ -159,22 +162,36 @@ public class AttractionTests
         g.ReferenceMode = true;
         var reference = g.AttractionForest(0);
 
-        Assert.Equal(Names(fast.Trees.Select(t => t.Root)), Names(reference.Trees.Select(t => t.Root)));
-        Assert.Equal(fast.Trees.Select(Ids), reference.Trees.Select(Ids));
+        Assert.Equal(fast.Ends, reference.Ends);
+        Assert.Equal(fast.Nexts, reference.Nexts);
     }
 
     [Fact]
     public void UnknownVertex_Throws()
     {
         var g = ThreeEnds();
+        var f = g.AttractionForest(0);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => g.AttractionForest(8));
         Assert.Throws<ArgumentOutOfRangeException>(() => g.AttractionPath(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => f.EndOf(8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => f.BuildTree(-1));
     }
 
-    private static List<string> Names(IEnumerable<AttractionNode> nodes) => [.. nodes.Select(n => n.ToString()!)];
+    private static void AssertPath(AttractionPath path, int[] vertices, AttractionEnd end)
+    {
+        Assert.Equal(vertices, path.Vertices);
+        Assert.Equal(end, path.End);
+    }
 
-    private static List<int> Ids(AttractionTree tree) => [.. tree.Nodes.OfType<VertexNode>().Select(n => n.Vertex)];
+    private static void AssertTree(AttractionTree tree, AttractionEnd end, int[] vertices, int[] nexts)
+    {
+        Assert.Equal(end, tree.End);
+        Assert.Equal(vertices, tree.Vertices);
+        Assert.Equal(nexts, tree.Nexts);
+    }
+
+    private static string Describe(AttractionTree tree) => Properties.TreeText.Describe(tree);
 
     /// <summary>MODEL.md §6: beacon 0 attracts 1 and 2; 3 and 4 slide into (0,4); 7 ends at 6.</summary>
     private static GeometricGraph ThreeEnds()

@@ -39,8 +39,8 @@ public class AttractionConformanceTests
             if (expected.TryGetProperty("attracted_vertices", out var attracted))
             {
                 var set = attracted.EnumerateArray().Select(x => x.GetInt32()).ToHashSet();
-                Assert.True(set.SetEquals(Ids(graph.AttractionBeaconTree(b))), $"beacon {b}: AttractionBeaconTree");
-                Assert.True(set.SetEquals(Ids(forest.BeaconTree)), $"beacon {b}: forest");
+                Assert.True(set.SetEquals(graph.AttractionBeaconTree(b).Vertices), $"beacon {b}: AttractionBeaconTree");
+                Assert.True(set.SetEquals(forest.BuildTree(b).Vertices), $"beacon {b}: forest");
             }
 
             if (expected.TryGetProperty("paths", out var paths))
@@ -55,76 +55,44 @@ public class AttractionConformanceTests
 
             if (expected.TryGetProperty("trees", out var trees))
             {
-                // The beacon's tree first; the others in any order (conformance/README.md).
+                // The beacon's tree first, then by smallest vertex (conformance/README.md). A
+                // tree's smallest vertex is its first; building it from that vertex gives it.
                 var want = trees.EnumerateArray().Select(ExpectedTree).ToList();
-                var got = forest.Trees.Select(ActualTree).ToList();
-                Assert.Equal(want[0], got[0]);
-                Assert.Equal(want.Skip(1).Order(StringComparer.Ordinal), got.Skip(1).Order(StringComparer.Ordinal));
+                var smallest = Enumerable.Range(0, forest.Nexts.Count).GroupBy(forest.EndOf).Select(g => g.Min())
+                    .OrderBy(v => forest.EndOf(v) is BeaconEnd ? -1 : v).ToList();
+                Assert.Equal(forest.Ends, smallest.Select(forest.EndOf));
+                Assert.Equal(want, smallest.Select(v => ActualTree(forest.BuildTree(v))));
 
                 // The tree of each vertex is the forest's tree that contains it.
-                foreach (var tree in forest.Trees)
+                for (var v = 0; v < forest.Nexts.Count; v++)
                 {
-                    foreach (var v in Ids(tree))
-                    {
-                        Assert.Equal(ActualTree(tree), ActualTree(graph.AttractionTree(b, v)));
-                    }
+                    Assert.Equal(ActualTree(forest.BuildTree(v)), ActualTree(graph.AttractionTree(b, v)));
                 }
             }
         }
     }
 
-    // ---- canonical text: "end | v1 v2 …" for paths, "end (v (child …) …)" for trees ----
+    // ---- canonical text: "v1 v2 … | end" for paths, "end | v→next …" for trees ----
 
-    private static string ActualPath(AttractionPath path)
-    {
-        Assert.All(path.Nodes.Skip(1), n => Assert.Equal(typeof(VertexNode), n.GetType()));
-        return End(path.Root) + " |" + string.Concat(path.Nodes.Skip(1).Select(n => $" {((VertexNode)n).Vertex}"));
-    }
+    private static string ActualPath(AttractionPath path) =>
+        string.Join(" ", path.Vertices) + " | " + End(path.End);
 
     private static string ExpectedPath(JsonElement path) =>
-        End(path.GetProperty("end")) + " |"
-        + string.Concat(path.GetProperty("vertices").EnumerateArray().Select(x => $" {x.GetInt32()}"));
+        string.Join(" ", path.GetProperty("vertices").EnumerateArray().Select(x => x.GetInt32())) + " | " + End(path.GetProperty("end"));
 
-    private static string ActualTree(AttractionTree tree)
+    private static string ActualTree(AttractionTree tree) =>
+        End(tree.End) + " |" + string.Concat(tree.Vertices.Zip(tree.Nexts, (v, next) => $" {v}→{next}"));
+
+    private static string ExpectedTree(JsonElement tree) =>
+        End(tree.GetProperty("end")) + " |"
+        + string.Concat(tree.GetProperty("vertices").EnumerateArray().Select(p => $" {p[0].GetInt32()}→{p[1].GetInt32()}"));
+
+    private static string End(AttractionEnd end) => end switch
     {
-        var text = new StringBuilder(End(tree.Root));
-        void Walk(AttractionNode node)
-        {
-            foreach (var child in node.Children)
-            {
-                text.Append(" (").Append(child.Vertex);
-                Walk(child);
-                text.Append(')');
-            }
-        }
-
-        Walk(tree.Root);
-        return text.ToString();
-    }
-
-    private static string ExpectedTree(JsonElement tree)
-    {
-        var text = new StringBuilder(End(tree.GetProperty("end")));
-        void Walk(JsonElement children)
-        {
-            foreach (var child in children.EnumerateArray())
-            {
-                text.Append(" (").Append(child.GetProperty("vertex").GetInt32());
-                Walk(child.GetProperty("children"));
-                text.Append(')');
-            }
-        }
-
-        Walk(tree.GetProperty("children"));
-        return text.ToString();
-    }
-
-    private static string End(AttractionNode node) => node switch
-    {
-        BeaconNode n => $"beacon {n.Vertex}",
-        DeadVertexNode n => $"dead_vertex {n.Vertex} {(n.Reason == StuckReason.Tie ? "tie" : "no_descent")}",
-        DeadEdgeNode n => $"dead_point {n.Edge.U} {n.Edge.V} [{string.Join(", ", n.Point.Select(Text))}]",
-        _ => throw new InvalidOperationException($"Not an end: {node}"),
+        BeaconEnd e => $"beacon {e.Vertex}",
+        DeadVertexEnd e => $"dead_vertex {e.Vertex} {(e.Reason == StuckReason.Tie ? "tie" : "no_descent")}",
+        DeadPointEnd e => $"dead_point {e.Edge.U} {e.Edge.V} [{string.Join(", ", e.Point.Select(Text))}]",
+        _ => throw new InvalidOperationException($"Not an end: {end}"),
     };
 
     private static string End(JsonElement end)
@@ -149,6 +117,4 @@ public class AttractionConformanceTests
     }
 
     private static string Text(decimal value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static IEnumerable<int> Ids(AttractionTree tree) => tree.Nodes.OfType<VertexNode>().Select(n => n.Vertex);
 }

@@ -1,27 +1,28 @@
 namespace BeaconAttraction;
 
 /// <summary>
-/// Where an object starting at a vertex ends up, read from the root like a branch of its
-/// attraction tree (MODEL.md §6): a chain of linked nodes from the end to the vertex, each
-/// with at most one child.
+/// Where an object starting at a vertex ends up, in travel order (MODEL.md §6): the vertices
+/// it visits, then where it stops.
 /// </summary>
 public sealed class AttractionPath : AttractionResult
 {
-    internal AttractionPath(int beacon, AttractionNode root)
-        : base(beacon) => Root = root;
-
-    /// <summary>The end: the first node of the chain.</summary>
-    public AttractionNode Root { get; }
-
-    /// <summary>The chain, walked from <see cref="Root"/> through each node's only child to the starting vertex.</summary>
-    public IEnumerable<AttractionNode> Nodes
+    internal AttractionPath(int beacon, int[] vertices, AttractionEnd end)
+        : base(beacon)
     {
-        get
-        {
-            for (AttractionNode? node = Root; node is not null; node = node.Children.Count > 0 ? node.Children[0] : null)
-            {
-                yield return node;
-            }
-        }
+        Vertices = Array.AsReadOnly(vertices);
+        End = end;
     }
+
+    /// <summary>
+    /// The vertices the object visits, in travel order: the starting vertex first, the last
+    /// vertex it reaches last. <c>Vertices[i + 1]</c> is where <c>Vertices[i]</c> moves.
+    /// </summary>
+    public IReadOnlyList<int> Vertices { get; }
+
+    /// <summary>
+    /// Where the object stops, after the last vertex: a <see cref="BeaconEnd"/> or
+    /// <see cref="DeadVertexEnd"/> at that vertex, or a <see cref="DeadPointEnd"/> on an edge
+    /// from it.
+    /// </summary>
+    public AttractionEnd End { get; }
 }

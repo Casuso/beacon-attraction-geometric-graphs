@@ -238,54 +238,43 @@ class Graph:
             return verts, {"kind": "dead_point", "edge": sorted([cur, v]), "point": self.point(pt)}
 
     def path(self, u, b):
-        """The path of u under b, root first (MODEL.md section 6): its end, then the vertices
-        from the end back to u. A vertex end (beacon, dead vertex) is not repeated in `vertices`."""
+        """The path of u under b, in travel order (MODEL.md section 6): the vertices the object
+        visits, u first and the last vertex reached last, then its end."""
         verts, end = self._motion(u, b)
-        plain = verts if end["kind"] == "dead_point" else verts[:-1]
-        return {"end": end, "vertices": list(reversed(plain))}
+        return {"vertices": verts, "end": end}
 
     def forest(self, b):
-        """Attraction trees of b, the tree of b first, then by smallest vertex id."""
+        """Attraction trees of b (MODEL.md section 6): the tree of b first, then by smallest
+        vertex. A tree is its end and the next vertex of each of its vertices, ascending; -1
+        where the vertex's path ends."""
         motion = [self._motion(u, b) for u in range(len(self.P))]
         groups = {}
         for u, (verts, end) in enumerate(motion):
             key = (end["kind"], tuple(end.get("edge", [end.get("vertex")])))
             groups.setdefault(key, (end, []))[1].append(u)
 
-        def parent(u):  # the next vertex in the motion, or None when u leaves into its end
+        def nxt(u):  # the next vertex in u's motion, or -1 where its path ends
             verts = motion[u][0]
-            return verts[1] if len(verts) > 1 else None
+            return verts[1] if len(verts) > 1 else -1
 
-        trees = []
-        for end, members in groups.values():
-            def node(v):
-                return {"vertex": v, "children": [node(c) for c in sorted(members) if c != v and parent(c) == v]}
-            if end["kind"] == "dead_point":
-                tops = [u for u in sorted(members) if parent(u) is None]
-            else:  # the root is the end vertex itself; list its children
-                tops = [u for u in sorted(members) if u != end["vertex"] and parent(u) == end["vertex"]]
-            trees.append({"end": end, "children": [node(u) for u in tops], "_min": min(members)})
-        trees.sort(key=lambda t: (t["end"]["kind"] != "beacon", t["_min"]))
+        trees = [{"end": end, "vertices": [[u, nxt(u)] for u in sorted(members)]} for end, members in groups.values()]
+        trees.sort(key=lambda t: (t["end"]["kind"] != "beacon", t["vertices"][0][0]))
+
+        # Self-checks: every vertex is in exactly one tree, and each path is the branch of its
+        # tree from the vertex up to the root: following next from u gives its path, and the
+        # path's end is the tree's end.
+        tree_of = {}
         for t in trees:
-            del t["_min"]
-
-        # Self-checks: every vertex is in exactly one tree, and each path is the branch of
-        # its tree from the root down to the vertex.
-        branch = {}
-
-        def walk(n, above):
-            branch[n["vertex"]] = above + [n["vertex"]]
-            for c in n["children"]:
-                walk(c, branch[n["vertex"]])
-        for t in trees:
-            above = [] if t["end"]["kind"] == "dead_point" else [t["end"]["vertex"]]
-            if above:
-                branch[above[0]] = []
-            for c in t["children"]:
-                walk(c, [])
-        assert sorted(branch) == list(range(len(self.P))), "trees must cover every vertex once"
+            for u, v in t["vertices"]:
+                assert u not in tree_of, "trees must cover every vertex once"
+                tree_of[u] = (t, v)
+        assert sorted(tree_of) == list(range(len(self.P))), "trees must cover every vertex once"
         for u in range(len(self.P)):
-            assert self.path(u, b)["vertices"] == branch[u], (u, self.path(u, b), branch[u])
+            walk, cur = [u], u
+            while tree_of[cur][1] != -1:
+                cur = tree_of[cur][1]
+                walk.append(cur)
+            assert self.path(u, b) == {"vertices": walk, "end": tree_of[u][0]["end"]}, (u, self.path(u, b), walk)
         return trees
 
     def attraction(self, b, full=True):

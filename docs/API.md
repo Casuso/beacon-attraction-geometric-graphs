@@ -135,9 +135,10 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   Others are rounded, for example `(16/17, 4/17)` → `(0.9411764705882352941176470588,
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
 - No exact fraction is kept: a dead point goes from P3's integers straight to its
-  `decimal` coordinates, and `DeadEdgeNode` holds those.
+  `decimal` coordinates, and `DeadPointEnd` holds those.
 - **Dead edges** are reported with the smaller id first. The direction of travel into a
-  dead edge is the vertex that follows it in a path (MODEL.md §6).
+  dead edge is from the last vertex of the path toward the edge's other endpoint (MODEL.md
+  §6).
 
 ## Attraction
 
@@ -152,62 +153,50 @@ again. The parallel overloads are described under "Parallel execution".
 | `graph.AttractionBeaconTree(b)` | `AttractionTree` | the beacon's tree: a reverse search from `b`. That tree and its neighbors only, at most `O(E)` |
 | `graph.AttractionForest(b)` | `AttractionForest` | one steepest step per vertex, `O(E)` |
 
-They share one internal steepest step (see "Neighbor indexes"), and their results agree: `AttractionForest(b).Trees[0]`
-has the same contents as `AttractionBeaconTree(b)`, `AttractionTree(b, v)` equals the forest's tree that
-contains `v` (so `AttractionTree(b, b)` equals `AttractionBeaconTree(b)`), and every path is the
-branch of its vertex's tree. Property tests check all three.
+They share one internal steepest step (see "Neighbor indexes"), and their results agree:
+`AttractionTree(b, v)` equals `AttractionForest(b).BuildTree(v)` (so `AttractionBeaconTree(b)`
+equals `BuildTree(b)`), and every path is the branch of its vertex's tree: the next vertices
+from it up to the end. Property tests check all three.
 
 Internally these are `Attraction.Path`, `Attraction.Tree`, `Attraction.BeaconTree` and
 `Attraction.Forest`; the public names on the graph all carry the `Attraction` prefix (on a
 graph, a bare `Path` or `Tree` could be read as a path between vertices or a spanning tree,
-and the prefix also keeps the four queries together in the IDE). The forest's shortcut stays
-`forest.BeaconTree`.
+and the prefix also keeps the four queries together in the IDE).
 
-Everything is read **from the root**: a tree starts at its end and goes back through the
-vertices level by level, and a path is one branch, from its end back to the vertex
-(MODEL.md §6).
+**Results are read bottom-up**, the way they are computed: each vertex has a next vertex,
+the one its steepest step moves to, and every path ends at an end. A path lists its
+vertices in travel order; a tree and a forest record each vertex's next vertex and end
+(MODEL.md §6). There are no node objects: a forest costs two integers per vertex.
 
 Example (MODEL.md §6): beacon `0`; vertices `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (−2,4)`,
 `4 (2,4)`, `5 (−4,6)`, `6 (6,−4)`, `7 (8,−2)`; edges `{0,1} {1,2} {3,4} {5,3} {6,7}`.
 
 ```
- Tree A: BeaconNode(0)        Tree B: DeadEdgeNode({3,4}, (0,4))      Tree C: DeadVertexNode(6, NoDescent)
-   0                            ✕ (0,4)                                6
-   └─ 1                         ├─ 3                                   └─ 7
-      └─ 2                      │  └─ 5
-                                └─ 4
+ beacon 0          dead_point (0,4) on (3,4)      dead_vertex 6 (no_descent)
+   0                 ✕                              6
+   └─ 1              ├─ 3                           └─ 7
+      └─ 2           │  └─ 5
+                     └─ 4
 ```
 
-### Nodes
-
-Nodes are linked objects: each knows its `Parent` (toward the root) and its `Children` (away
-from it). The end of an object is one of three special nodes, which are also the roots:
+### Ends
 
 ```csharp
 public enum StuckReason { Tie, NoDescent }
 
-public abstract class AttractionNode
-{
-    public AttractionNode? Parent { get; }             // null for the root
-    public IReadOnlyList<VertexNode> Children { get; } // ascending vertex id
-}
-public class VertexNode : AttractionNode { public int Vertex { get; } }   // a vertex passed through
-public sealed class BeaconNode : VertexNode { }                          // end: the beacon
-public sealed class DeadVertexNode : VertexNode { public StuckReason Reason { get; } }  // end: stuck at a vertex
-public sealed class DeadEdgeNode : AttractionNode                        // end: stuck inside an edge
-{
-    public Edge Edge { get; }                       // smaller id first
-    public IReadOnlyList<decimal> Point { get; }
-}
+public abstract record AttractionEnd;
+public sealed record BeaconEnd(int Vertex) : AttractionEnd;                          // reaches the beacon
+public sealed record DeadVertexEnd(int Vertex, StuckReason Reason) : AttractionEnd;  // stops at a vertex
+public sealed record DeadPointEnd(Edge Edge, IReadOnlyList<decimal> Point) : AttractionEnd;   // stops inside an edge
 ```
 
-- `BeaconNode` and `DeadVertexNode` are vertices too: `node is VertexNode v` covers them.
-- Nodes come only from results (their constructors are internal), and the hierarchy is
-  closed: these four are the only kinds.
-- Nodes are compared by reference. They print readably, for example `VertexNode(3)` or
-  `DeadEdgeNode({3,4}, [0, 4])`.
-- In a tree, a node's children are complete. In a path, each node has at most one child:
-  the next node toward the starting vertex.
+- Ends are records: they compare by value, so two vertices are in the same tree exactly
+  when their ends are equal. A dead point is identified by its edge (MODEL.md §6), so
+  `DeadPointEnd` compares by its edge alone.
+- They print readably: `BeaconEnd { Vertex = 0 }`, `DeadVertexEnd { Vertex = 6, Reason =
+  NoDescent }`, `DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }`.
+- The hierarchy is closed: these three are the only kinds (the base constructor is not
+  public).
 
 ### Results
 
@@ -216,48 +205,82 @@ public abstract class AttractionResult { public int Beacon { get; } }
 
 public sealed class AttractionPath : AttractionResult
 {
-    public AttractionNode Root { get; }                   // the end
-    public IEnumerable<AttractionNode> Nodes { get; }     // the chain: Root, then each only child
+    public IReadOnlyList<int> Vertices { get; }   // travel order: the start first, the last vertex reached last
+    public AttractionEnd End { get; }             // after the last vertex
 }
 
 public sealed class AttractionTree : AttractionResult
 {
-    public AttractionNode Root { get; }                   // the end
-    public int VertexCount { get; }                       // a DeadEdgeNode root is not a vertex
-    public IEnumerable<AttractionNode> Nodes { get; }     // breadth-first from Root (included)
+    public AttractionEnd End { get; }
+    public IReadOnlyList<int> Vertices { get; }   // ascending
+    public IReadOnlyList<int> Nexts { get; }      // Nexts[i]: the next vertex of Vertices[i], or -1 where its path ends
+    public int Next(int vertex);                  // by id: a binary search, O(log k)
+    public bool Contains(int vertex);             // a binary search, O(log k)
 }
 
 public sealed class AttractionForest : AttractionResult
 {
-    public IReadOnlyList<AttractionTree> Trees { get; }   // the beacon's tree first; the others in no specified order
-    public AttractionTree BeaconTree { get; }             // Trees[0]
+    public IReadOnlyList<AttractionEnd> Ends { get; }   // one per tree: the beacon's first, then by their tree's smallest vertex
+    public IReadOnlyList<int> Nexts { get; }            // by vertex id
+    public AttractionEnd EndOf(int vertex);             // O(1)
+    public AttractionTree BuildTree(int vertex);        // a new tree on each call, O(V)
 }
 ```
 
+- **Next vertex.** A vertex's next vertex is `-1` where its path ends: at the end's vertex
+  (the beacon, a dead vertex), or into the dead point (the one or two endpoints that slide
+  in).
+- **`Nexts` by position or by id.** A tree indexes `Nexts` by position in its `Vertices`; a
+  forest covers every vertex, so its positions are the vertex ids.
+- **The forest stores no trees.** `BuildTree(v)` scans the forest's arrays and builds a new
+  tree each call; keep it if you need it again.
+
 ```csharp
-g.AttractionPath(0, 5).Nodes   // DeadEdgeNode({3,4}, [0, 4]), VertexNode(3), VertexNode(5)
-g.AttractionPath(0, 2).Nodes   // BeaconNode(0), VertexNode(1), VertexNode(2)
-g.AttractionPath(0, 7).Nodes   // DeadVertexNode(6, NoDescent), VertexNode(7)
-g.AttractionPath(0, 0).Nodes   // BeaconNode(0)
+g.AttractionPath(0, 5)    // Vertices [5, 3], End DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+g.AttractionPath(0, 2)    // Vertices [2, 1, 0], End BeaconEnd { Vertex = 0 }
+g.AttractionPath(0, 7)    // Vertices [7, 6], End DeadVertexEnd { Vertex = 6, Reason = NoDescent }
+g.AttractionPath(0, 0)    // Vertices [0], End BeaconEnd { Vertex = 0 }
 
-var t = g.AttractionTree(0, 5);   // the tree vertex 5 belongs to (or: the forest's dead-edge tree)
-t.Root                         // DeadEdgeNode({3,4}, [0, 4])
-t.Root.Children                // VertexNode(3), VertexNode(4)
-t.Root.Children[0].Children    // VertexNode(5)
-t.Root.Children[0].Parent      // the root
-t.VertexCount                  // 3
-t.Nodes                        // DeadEdgeNode({3,4}, [0, 4]), VertexNode(3), VertexNode(4), VertexNode(5)
+var t = g.AttractionTree(0, 5);   // the tree vertex 5 belongs to
+t.End                             // DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+t.Vertices                        // [3, 4, 5]
+t.Nexts                           // [-1, -1, 3]: 3 and 4 slide into the dead point, 5 moves to 3
+t.Next(5)                         // 3
+t.Contains(0)                     // false
 
-var attracted = g.AttractionBeaconTree(0).Nodes.OfType<VertexNode>().Select(n => n.Vertex);   // 0, 1, 2
+var f = g.AttractionForest(0);
+f.Ends                            // BeaconEnd(0), DeadPointEnd({3, 4}), DeadVertexEnd(6, NoDescent)
+f.Nexts                           // [-1, 0, 1, -1, -1, 3, -1, 6]
+f.EndOf(5)                        // DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+f.EndOf(2) is BeaconEnd           // true: 2 is attracted
+
+var attracted = g.AttractionBeaconTree(0).Vertices;   // [0, 1, 2]: the attracted set A_V(0)
 ```
+
+**Top-down.** To walk a tree from its end outward, group its vertices by their next vertex.
+The vertices directly under the end are the group `-1`:
+
+```csharp
+var children = t.Vertices.Zip(t.Nexts).ToLookup(p => p.Second, p => p.First);
+children[-1]   // [3, 4]: directly under the dead point
+children[3]    // [5]
+children[5]    // []: a leaf (a lookup returns an empty group, it does not throw)
+```
+
+All of a forest's trees at once: `Enumerable.Range(0, f.Nexts.Count).GroupBy(f.EndOf)`.
 
 ### Internals
 
 - The steepest step is written once for `Int128` and `BigInteger`; each query picks the
   arithmetic once (MODEL.md §8.2). P3's `n` is the `uv·ub` already computed by P1.
-- The builders link the nodes directly; results hold nothing else. A forest creates one
-  node per vertex, plus one per dead edge. Measured on a 90,000-vertex grid, a forest query
-  allocates about 215 bytes per vertex, and walking it allocates only the walk's own stack.
+- **Path:** the vertices of the motion, in the order they are visited, then the end.
+- **Tree:** a reverse search records each vertex it finds with its next vertex; the pairs
+  are sorted by vertex at the end (`Array.Sort(vertices, nexts)`).
+- **Forest:** every vertex's step (in parallel when asked), then one sequential pass gives
+  each vertex its end: it follows the next vertices to a vertex whose end is known, or to
+  where the path ends, and gives every vertex it passed that end. Going up the ids, the first
+  vertex met in a tree is its smallest, so the ends get their order for free. The forest
+  keeps two integer arrays (next vertex, end index) and its ends: about 8 bytes per vertex.
 - Each query records the graph's version and throws `InvalidOperationException` if the
   graph changed while it ran.
 - An internal reference mode forces `BigInteger`, for the property tests.
@@ -286,7 +309,7 @@ neighbor, and the test stops at the first vertex that does not. No tree is built
   algorithm on it; its cost follows the component.
 - `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest edges first, with no
   connectivity check (a disconnected graph fails the test on its own).
-- The size of an attracted set is `graph.AttractionBeaconTree(b).VertexCount`.
+- The attracted set is `graph.AttractionBeaconTree(b).Vertices`, and its size `.Vertices.Count`.
 
 Internals (namespace `BeaconAttraction.KernelCompute`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
@@ -454,14 +477,9 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 - **Mutable graph:** a parallel call (like any call) must not run while the graph is
   modified. A version counter detects it and the call throws `InvalidOperationException`.
   The frozen copy has no such restriction.
-- **Server garbage collection for large graphs.** The forest and the attracted trees build one
-  node object per vertex, and with .NET's default (workstation) collector that building, and
-  the collections it causes, limit their speedup. An application that runs them on large
-  graphs gains from the server collector: `<ServerGarbageCollector>true</ServerGarbageCollector>`
-  in its project file (or `DOTNET_gcServer=1`). On a 90,000-vertex grid it roughly halved the
-  forest's time, sequential and parallel (8 threads: 22.4 ms instead of 36.2 sequentially with
-  the default collector, against 8.7 ms with the server one). The library cannot choose the
-  collector; it is a setting of the application.
+- **The garbage collector does not matter.** Results are arrays (no object per vertex), so a
+  forest or a tree causes no collections, and the server collector changes nothing
+  (`docs/research/parallel-benchmarks.md`, section 8).
 
 How each method runs in parallel (internal; thresholds tuned by benchmarks):
 

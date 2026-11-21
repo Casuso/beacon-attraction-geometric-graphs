@@ -31,8 +31,9 @@ public interface IGeometricGraph
     bool HasEdge(int u, int v);
 
     /// <summary>
-    /// Where an object starting at <paramref name="vertex"/> ends up under <paramref name="beacon"/>,
-    /// read from the end back to the vertex (MODEL.md §6). Computes only the steps along the path.
+    /// Where an object starting at <paramref name="vertex"/> ends up under <paramref name="beacon"/>:
+    /// the vertices it visits in travel order, and its end (MODEL.md §6). Computes only the
+    /// steps along the path.
     /// </summary>
     AttractionPath AttractionPath(int beacon, int vertex);
 
@@ -50,8 +51,9 @@ public interface IGeometricGraph
     AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null);
 
     /// <summary>
-    /// The vertices attracted by <paramref name="beacon"/>, as a tree rooted at the beacon
-    /// (MODEL.md §6). Computes the steps of that tree and its neighbors only.
+    /// The vertices attracted by <paramref name="beacon"/>, as the tree whose end is the beacon
+    /// (MODEL.md §6): its <see cref="AttractionTree.Vertices"/> are the attracted set. Computes
+    /// the steps of that tree and its neighbors only.
     /// </summary>
     /// <param name="beacon">The beacon.</param>
     /// <param name="parallel">

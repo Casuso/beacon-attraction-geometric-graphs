@@ -22,7 +22,7 @@ public class AttractionProperties
             for (var b = 0; b < g.VertexCount; b++)
             {
                 var forest = g.AttractionForest(b);
-                CoversEveryVertexOnce(g, forest);
+                ForestCoversEveryVertexOnce_EndsInOrder(g, forest);
                 BeaconTreeMatchesTheForest(g, forest);
                 TreeOfEachVertexMatchesTheForest(g, forest);
                 PathsAreBranches(g, forest);
@@ -54,18 +54,16 @@ public class AttractionProperties
             for (var b = 0; b < g.VertexCount; b++)
             {
                 var forest = g.AttractionForest(b);
-                Assert.Equal(forest.Trees.Select(Describe), f.AttractionForest(b).Trees.Select(Describe));
+                Assert.Equal(Describe(forest), Describe(f.AttractionForest(b)));
                 Assert.Equal(Describe(g.AttractionBeaconTree(b)), Describe(f.AttractionBeaconTree(b)));
                 for (var v = 0; v < g.VertexCount; v++)
                 {
                     Assert.Equal(Describe(g.AttractionTree(b, v)), Describe(f.AttractionTree(b, v)));
-                    Assert.Equal(
-                        g.AttractionPath(b, v).Nodes.Select(n => n.ToString()),
-                        f.AttractionPath(b, v).Nodes.Select(n => n.ToString()));
+                    Assert.Equal(Describe(g.AttractionPath(b, v)), Describe(f.AttractionPath(b, v)));
                 }
 
                 f.ReferenceMode = true;
-                Assert.Equal(forest.Trees.Select(Describe), f.AttractionForest(b).Trees.Select(Describe));
+                Assert.Equal(Describe(forest), Describe(f.AttractionForest(b)));
                 f.ReferenceMode = false;
 
                 Assert.Equal(g.IsInKernel(b), f.IsInKernel(b));
@@ -84,14 +82,14 @@ public class AttractionProperties
     private static void KernelsMatchTheirDefinition(GeometricGraph g)
     {
         var all = Enumerable.Range(0, g.VertexCount).ToList();
-        var kernel = all.Where(b => g.AttractionBeaconTree(b).VertexCount == g.VertexCount).ToList();
+        var kernel = all.Where(b => g.AttractionBeaconTree(b).Vertices.Count == g.VertexCount).ToList();
         Assert.Equal(kernel, g.Kernel());
         Assert.All(all, b => Assert.Equal(kernel.Contains(b), g.IsInKernel(b)));
 
         foreach (var v in all)
         {
             var component = Component(g, v);
-            var expected = component.Where(b => g.AttractionBeaconTree(b).VertexCount == component.Count).ToList();
+            var expected = component.Where(b => g.AttractionBeaconTree(b).Vertices.Count == component.Count).ToList();
             Assert.Equal(expected, g.ComponentKernel(v));
             Assert.Equal(expected.Contains(v), g.IsInComponentKernel(v));
         }
@@ -115,60 +113,64 @@ public class AttractionProperties
         return [.. seen];
     }
 
-    private static void CoversEveryVertexOnce(GeometricGraph g, AttractionForest forest)
+    /// <summary>
+    /// Every vertex is in exactly one tree: the trees built from the forest split the vertices.
+    /// The beacon's end comes first, the others follow by their tree's smallest vertex, and every
+    /// end appears once.
+    /// </summary>
+    private static void ForestCoversEveryVertexOnce_EndsInOrder(GeometricGraph g, AttractionForest forest)
     {
-        var all = forest.Trees.SelectMany(t => t.Nodes.OfType<VertexNode>()).Select(n => n.Vertex).ToList();
-        Assert.Equal(g.VertexCount, all.Count);
-        Assert.Equal(Enumerable.Range(0, g.VertexCount), all.Order());
-        Assert.Equal(forest.Trees.Sum(t => t.VertexCount), all.Count);
-        Assert.IsType<BeaconNode>(forest.Trees[0].Root);
-        Assert.All(forest.Trees.Skip(1), t => Assert.IsNotType<BeaconNode>(t.Root));
+        Assert.Equal(g.VertexCount, forest.Nexts.Count);
+        var groups = Enumerable.Range(0, g.VertexCount).GroupBy(forest.EndOf).ToList();
+        Assert.Equal(forest.Ends, groups.OrderBy(group => group.Key is BeaconEnd ? -1 : group.Min()).Select(group => group.Key));
+        Assert.Equal(forest.Ends.Count, forest.Ends.Distinct().Count());
+        Assert.Equal(new BeaconEnd(forest.Beacon), forest.Ends[0]);
+        Assert.All(forest.Ends.Skip(1), end => Assert.IsNotType<BeaconEnd>(end));
+        foreach (var group in groups)
+        {
+            Assert.Equal(group.Order(), forest.BuildTree(group.First()).Vertices);
+        }
     }
 
     private static void BeaconTreeMatchesTheForest(GeometricGraph g, AttractionForest forest)
     {
-        var tree = g.AttractionBeaconTree(forest.Beacon);
-        Assert.Equal(Describe(forest.BeaconTree), Describe(tree));
-        Assert.Equal(forest.BeaconTree.VertexCount, tree.VertexCount);
+        Assert.Equal(Describe(forest.BuildTree(forest.Beacon)), Describe(g.AttractionBeaconTree(forest.Beacon)));
     }
 
     private static void TreeOfEachVertexMatchesTheForest(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var tree in forest.Trees)
+        for (var v = 0; v < g.VertexCount; v++)
         {
-            foreach (var node in tree.Nodes.OfType<VertexNode>())
-            {
-                var own = g.AttractionTree(forest.Beacon, node.Vertex);
-                Assert.Equal(Describe(tree), Describe(own));
-                Assert.Equal(tree.VertexCount, own.VertexCount);
-            }
+            Assert.Equal(Describe(forest.BuildTree(v)), Describe(g.AttractionTree(forest.Beacon, v)));
         }
     }
 
+    /// <summary>Each path is the branch of its tree: the next vertices from the vertex up to its end.</summary>
     private static void PathsAreBranches(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
+        for (var v = 0; v < g.VertexCount; v++)
         {
-            // Climb from the node to the root, then read the branch from the root.
-            var branch = new List<string>();
-            for (AttractionNode? n = node; n is not null; n = n.Parent)
+            var branch = new List<int> { v };
+            while (forest.Nexts[branch[^1]] >= 0)
             {
-                branch.Add(n.ToString()!);
+                branch.Add(forest.Nexts[branch[^1]]);
             }
 
-            branch.Reverse();
-            Assert.Equal(branch, g.AttractionPath(forest.Beacon, node.Vertex).Nodes.Select(n => n.ToString()));
+            var path = g.AttractionPath(forest.Beacon, v);
+            Assert.Equal(branch, path.Vertices);
+            Assert.Equal(forest.EndOf(v), path.End);
         }
     }
 
     private static void MovesGetCloser(GeometricGraph g, AttractionForest forest)
     {
-        foreach (var node in forest.Trees.SelectMany(t => t.Nodes).OfType<VertexNode>())
+        for (var v = 0; v < g.VertexCount; v++)
         {
-            if (node.Parent is VertexNode parent)
+            var next = forest.Nexts[v];
+            if (next >= 0)
             {
-                Assert.True(g.HasEdge(node.Vertex, parent.Vertex));
-                Assert.True(Distance2(g, parent.Vertex, forest.Beacon) < Distance2(g, node.Vertex, forest.Beacon));
+                Assert.True(g.HasEdge(v, next));
+                Assert.True(Distance2(g, next, forest.Beacon) < Distance2(g, v, forest.Beacon));
             }
         }
     }
@@ -178,8 +180,7 @@ public class AttractionProperties
         g.ReferenceMode = true;
         try
         {
-            var reference = g.AttractionForest(forest.Beacon);
-            Assert.Equal(forest.Trees.Select(Describe), reference.Trees.Select(Describe));
+            Assert.Equal(Describe(forest), Describe(g.AttractionForest(forest.Beacon)));
         }
         finally
         {

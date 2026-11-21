@@ -135,6 +135,9 @@ beacon-attraction-geometric-graphs/
         `AttractionBeaconTree` and `AttractionTree`, through `Parallelism/ParallelLoop`, with
         property tests.
 - [x] Property tests: parallel results equal sequential results (`ParallelProperties`).
+- [x] Results as arrays, read bottom-up (`docs/API.md`, "Attraction"): ends as records, paths
+      in travel order, trees and forests as each vertex's next vertex and end; no node
+      objects. The forest got about 2× faster sequentially and 8× on 8 threads.
 - [x] Benchmarks, including the parallel thresholds
       ([`docs/research/parallel-benchmarks.md`](docs/research/parallel-benchmarks.md)):
       `ParallelLoop.MinParallelCount` 256, the kernels' 64 and `SequentialWitnesses` 128,
