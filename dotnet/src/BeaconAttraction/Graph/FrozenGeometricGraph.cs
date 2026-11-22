@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using BeaconAttraction.Indexes;
 using BeaconAttraction.Numerics;
+using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction;
 
@@ -35,8 +36,16 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     /// The index's scan degree, or its default. Tests use 0, so every vertex is searched.
     /// </param>
     /// <param name="leafSize">The cone k-d tree's leaf size, or its default. Tests make it small to get deep trees.</param>
+    /// <param name="index">Whether the steps are computed by the index chosen by dimension, or precomputed with it.</param>
+    /// <param name="thresholds">The precomputed index's parallel thresholds, or its defaults. Benchmarks vary them.</param>
     /// <param name="parallel">If given, the index is built in parallel.</param>
-    internal FrozenGeometricGraph(IGraphView source, int? scanDegree = null, int? leafSize = null, ParallelOptions? parallel = null)
+    internal FrozenGeometricGraph(
+        IGraphView source,
+        int? scanDegree = null,
+        int? leafSize = null,
+        NeighborIndexKind index = NeighborIndexKind.Automatic,
+        ParallelThresholds? thresholds = null,
+        ParallelOptions? parallel = null)
     {
         Dimension = source.Dimension;
         _precision = source.Precision;
@@ -60,11 +69,19 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
         // The indexes search the neighbor array itself: Build reorders each vertex's run once.
         // Each index scans the vertices with few neighbors.
-        _neighborIndex = Dimension switch
+        NeighborIndex computed = Dimension switch
         {
             2 => CircularIndex.Build(this, _neighbors, _start, scanDegree, parallel),
             >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize, parallel),
             _ => new LinearIndex(this),
+        };
+
+        // The precomputed index keeps every step of the computed one, which is then dropped.
+        _neighborIndex = index switch
+        {
+            NeighborIndexKind.Automatic => computed,
+            NeighborIndexKind.Precomputed => PrecomputedIndex.Build(this, computed, thresholds, parallel),
+            _ => throw new ArgumentOutOfRangeException(nameof(index), index, "Unknown neighbor index kind."),
         };
     }
 

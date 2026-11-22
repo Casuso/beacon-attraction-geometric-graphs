@@ -25,5 +25,5 @@ public class ToFrozenBenchmarks
     }
 
     [Benchmark]
-    public int ToFrozen() => _source.ToFrozen(_parallel).VertexCount;
+    public int ToFrozen() => _source.ToFrozen(parallel: _parallel).VertexCount;
 }

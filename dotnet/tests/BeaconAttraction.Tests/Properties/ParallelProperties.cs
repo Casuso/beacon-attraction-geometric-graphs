@@ -25,7 +25,7 @@ public class ParallelProperties
         GraphGen(dimension).Sample(g =>
         {
             var sequential = g.ToFrozen();
-            var parallel = g.ToFrozen(_parallel);
+            var parallel = g.ToFrozen(parallel: _parallel);
             for (var u = 0; u < g.VertexCount; u++)
             {
                 Assert.Equal(sequential.Neighbors(u), parallel.Neighbors(u));
@@ -50,7 +50,7 @@ public class ParallelProperties
     {
         Gen.Select(GraphGen(dimension), Gen.Int[0, 1_099].Array[3]).Sample((g, beacons) =>
         {
-            foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen(_parallel) })
+            foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen(parallel: _parallel) })
             {
                 foreach (var b in beacons)
                 {

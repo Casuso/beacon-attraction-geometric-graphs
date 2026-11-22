@@ -25,11 +25,20 @@ internal static class ConformanceGraphs
         return result;
     }
 
-    /// <summary>The graph a query case runs on: the mutable graph, or its frozen copy.</summary>
-    public static IGeometricGraph Build(JsonElement graph, bool frozen)
+    /// <summary>Every case name, once on each form.</summary>
+    public static TheoryData<string, GraphForm> OnEveryForm(IEnumerable<string> names) =>
+        new(names.SelectMany(name => Enum.GetValues<GraphForm>().Select(form => (name, form))));
+
+    /// <summary>The graph a query case runs on, in the given form.</summary>
+    public static IGeometricGraph Build(JsonElement graph, GraphForm form)
     {
         var built = Build(graph);
-        return frozen ? built.ToFrozen() : built;
+        return form switch
+        {
+            GraphForm.Mutable => built,
+            GraphForm.Frozen => built.ToFrozen(),
+            _ => built.ToFrozen(NeighborIndexKind.Precomputed),
+        };
     }
 
     /// <summary>A coordinate list of decimal strings.</summary>

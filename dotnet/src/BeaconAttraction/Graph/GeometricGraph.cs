@@ -181,13 +181,20 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
     /// An immutable copy of the graph, with the same vertex ids. It is not checked again: it
     /// is exactly as valid as this graph. Later changes to this graph do not affect it.
     /// </summary>
+    /// <param name="index">
+    /// How the copy finds its steepest steps: <see cref="NeighborIndexKind.Automatic"/> (the
+    /// default) computes each one when a query needs it; <see cref="NeighborIndexKind.Precomputed"/>
+    /// computes them all now and keeps them, <c>4·V²</c> bytes. The results are the same.
+    /// </param>
     /// <param name="parallel">
     /// <see langword="null"/> (the default) builds the copy sequentially. Options build its
-    /// neighbor index in parallel, when the graph is large enough to gain from it. The copy is
-    /// the same either way.
+    /// neighbor index (and the precomputed steps) in parallel, when the graph is large enough
+    /// to gain from it. The copy is the same either way.
     /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not a defined value.</exception>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
-    public FrozenGeometricGraph ToFrozen(ParallelOptions? parallel = null) => new(this, parallel: parallel);
+    public FrozenGeometricGraph ToFrozen(NeighborIndexKind index = NeighborIndexKind.Automatic, ParallelOptions? parallel = null) =>
+        new(this, index: index, parallel: parallel);
 
     /// <inheritdoc/>
     public IReadOnlyList<decimal> Coordinates(int vertex) => this.DecimalCoordinates(vertex);

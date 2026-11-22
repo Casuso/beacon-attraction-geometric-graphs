@@ -31,6 +31,23 @@ public class NeighborIndexProperties
         }, iter: Iterations);
     }
 
+    /// <summary>
+    /// The precomputed index against the linear scan, for every beacon and vertex, in 2D and
+    /// 3D: its rows hold the steps of the index it was built from. At scale 2^40 the rows are
+    /// built in BigInteger.
+    /// </summary>
+    [Fact]
+    public void PrecomputedIndex_GivesTheSameStepsAsTheLinearScan()
+    {
+        Gen.Select(Gen.Bool, GraphGen(), GraphGen3D()).Sample((planar, g2, g3) =>
+        {
+            var g = planar ? g2 : g3;
+            var f = new FrozenGeometricGraph(g, index: NeighborIndexKind.Precomputed);
+            Assert.IsType<PrecomputedIndex>(((IGraphView)f).NeighborIndex);
+            AssertSameSteps(g, f, vertices: Enumerable.Range(0, g.VertexCount));
+        }, iter: Iterations);
+    }
+
     /// <summary>In the 2D frozen copy, every vertex's neighbors are in strictly increasing angular order.</summary>
     [Fact]
     public void FrozenNeighbors_AreInAngularOrder()

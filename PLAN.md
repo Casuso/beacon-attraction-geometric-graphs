@@ -129,8 +129,8 @@ beacon-attraction-geometric-graphs/
       - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
         per-thread initializer.
       - The attracted tree: a sequential phase with a `Dictionary`, then, from the first level
-        of 256 vertices, arrays of the graph's size and two passes per level (claim and
-        compute the new steps, then link).
+        of 256 vertices, arrays of the graph's size and one pass per level (claim, compute and
+        link; `docs/research/parallel-benchmarks.md`, section 9).
       - Done: `ToFrozen` (both index builds), `AttractionForest`, the four kernel methods,
         `AttractionBeaconTree` and `AttractionTree`, through `Parallelism/ParallelLoop`, with
         property tests.
@@ -143,6 +143,11 @@ beacon-attraction-geometric-graphs/
       `ParallelLoop.MinParallelCount` 256, the kernels' 64 and `SequentialWitnesses` 128,
       `Attraction.MinParallelLevel` 256; three designs of the parallel tree compared (a shared
       `ConcurrentDictionary`, arrays, a work pool), and the arrays kept for the parallel phase.
+- [x] Precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/API.md`,
+      "Precomputed steps"): every step stored once, 4 bytes per vertex and beacon, so a step is
+      a lookup. The parallel thresholds became per index (`ParallelThresholds`), with values
+      measured for lookups, and the tree's sequential phase looks stored steps up again
+      instead of keeping them ([`docs/research/precomputed-index.md`](docs/research/precomputed-index.md)).
 
 ### Phase 3: Publishing
 - [ ] README with examples, NuGet package.

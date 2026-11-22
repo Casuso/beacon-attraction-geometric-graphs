@@ -46,6 +46,10 @@ Possible variants for later:
 - [ ] If backing up turns out to dominate a step of the cone k-d tree, consider the
       direction map (candidate lists per cell, decided when it is built); see
       `docs/research/neighbor-index-dimensions.md`.
+- [ ] `IsInKernel` sorts its witnesses (every vertex, fewest edges first) on every call,
+      `O(V log V)`. With precomputed steps that sort is 68–88% of the query
+      (`docs/research/precomputed-index.md`). A frozen graph could sort once and keep the
+      order.
 - [ ] The vertex-kernel bound `O(V²(1 + log(E/V)))` assumes a logarithmic step. The cone
       k-d tree is logarithmic when directions are spread out, `O(deg u)` at worst: decide
       whether MODEL.md §9 states a 3D bound.

@@ -12,23 +12,23 @@ public class AttractionConformanceTests
 {
     private const string File = "attraction/attraction.json";
 
-    /// <summary>Every case, on the mutable graph and on its frozen copy.</summary>
-    public static TheoryData<string, bool> Cases()
+    /// <summary>Every case, on the mutable graph, its frozen copy, and its copy with every step precomputed.</summary>
+    public static TheoryData<string, GraphForm> Cases()
     {
         using var doc = ConformanceFiles.Load(File);
         var names = doc.RootElement.GetProperty("cases").EnumerateArray()
             .Select(c => c.GetProperty("name").GetString()!).ToList();
-        return new(names.SelectMany(name => new[] { (name, false), (name, true) }));
+        return ConformanceGraphs.OnEveryForm(names);
     }
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void Queries(string name, bool frozen)
+    public void Queries(string name, GraphForm form)
     {
         using var doc = ConformanceFiles.Load(File);
         var c = doc.RootElement.GetProperty("cases").EnumerateArray()
             .Single(x => x.GetProperty("name").GetString() == name);
-        var graph = ConformanceGraphs.Build(c.GetProperty("graph"), frozen);
+        var graph = ConformanceGraphs.Build(c.GetProperty("graph"), form);
 
         foreach (var query in c.GetProperty("queries").EnumerateArray())
         {

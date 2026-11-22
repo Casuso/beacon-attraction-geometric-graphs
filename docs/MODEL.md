@@ -393,6 +393,10 @@ they differ only in cost.
   the face of a cube around `u` and arranged as a k-d tree within each face. A step goes
   down toward `ub`, then back up, skipping every part proven strictly less steep than the
   steepest neighbor so far. Usually `O(log deg u)`, and `O(deg u)` at worst.
+- **Precomputed**, any dimension: the step of every vertex toward every beacon, found once
+  by one of the indexes above and stored. A step is then a lookup, `O(1)`. It holds `V²`
+  steps for as long as the graph lives, and building it costs `V²` steps. It pays when
+  many queries share steps, such as kernels or the trees of many beacons.
 
 An index may **scan** a vertex with few neighbors instead of searching its structure: the
 answer is the same, and below some degree the scan is faster. The degree is a constant of

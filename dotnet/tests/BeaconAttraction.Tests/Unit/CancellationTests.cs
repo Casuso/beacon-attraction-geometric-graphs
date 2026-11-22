@@ -42,6 +42,45 @@ public class CancellationTests
         Assert.Throws<OperationCanceledException>(() => Run(g, query, center, parallel));
     }
 
+    /// <summary>The queries again, on a 20 × 20 grid whose steps are precomputed: their plain loops check the token too.</summary>
+    public static TheoryData<string, int> PrecomputedCases()
+    {
+        var cases = new TheoryData<string, int>();
+        foreach (var query in _queries.Where(q => q != "ToFrozen"))
+        {
+            foreach (var threads in new[] { 1, -1 })
+            {
+                cases.Add(query, threads);
+            }
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(PrecomputedCases))]
+    public void QueryOnPrecomputedSteps_WithACancelledToken_Throws(string query, int threads)
+    {
+        var (g, center) = KingGrid(20);
+        var frozen = g.ToFrozen(NeighborIndexKind.Precomputed);
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = source.Token };
+
+        Assert.Throws<OperationCanceledException>(() => Run(frozen, query, center, parallel));
+    }
+
+    [Fact]
+    public void Precomputing_WithACancelledToken_Throws()
+    {
+        var (g, _) = KingGrid(20);
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            g.ToFrozen(NeighborIndexKind.Precomputed, new ParallelOptions { CancellationToken = source.Token }));
+    }
+
     [Theory]
     [InlineData(3)]
     [InlineData(40)]
@@ -56,9 +95,9 @@ public class CancellationTests
         Assert.Equal(g.AttractionBeaconTree(center).Vertices.ToArray(), g.AttractionBeaconTree(center, parallel).Vertices.ToArray());
     }
 
-    private static object Run(GeometricGraph g, string query, int center, ParallelOptions parallel) => query switch
+    private static object Run(IGeometricGraph g, string query, int center, ParallelOptions parallel) => query switch
     {
-        "ToFrozen" => g.ToFrozen(parallel),
+        "ToFrozen" => ((GeometricGraph)g).ToFrozen(parallel: parallel),
         "AttractionTree" => g.AttractionTree(center, 0, parallel),
         "AttractionBeaconTree" => g.AttractionBeaconTree(center, parallel),
         "AttractionForest" => g.AttractionForest(center, parallel),

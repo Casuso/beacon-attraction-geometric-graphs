@@ -15,7 +15,8 @@ Items marked **open** are still being discussed.
   (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
   need the whole graph (packed arrays, an exact bounding box, and in 2D the circular order
   of neighbors). Results computed from a frozen copy never go stale, and it can be
-  queried from any number of threads at once.
+  queried from any number of threads at once. `g.ToFrozen(NeighborIndexKind.Precomputed)`
+  also computes every steepest step once and keeps them ("Precomputed steps", below).
 - **No second validation.** `ToFrozen()` does not check the graph again: the copy is
   exactly as valid as its source. A graph built with `validate: false` stays unchecked.
 - Dimension and fixed precision `k` are given when the graph is created, both required:
@@ -90,8 +91,12 @@ public sealed class GeometricGraph : IGeometricGraph
     public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
 
-    public FrozenGeometricGraph ToFrozen();   // an immutable copy
+    public FrozenGeometricGraph ToFrozen(          // an immutable copy
+        NeighborIndexKind index = NeighborIndexKind.Automatic,
+        ParallelOptions? parallel = null);
 }
+
+public enum NeighborIndexKind { Automatic, Precomputed }   // how the frozen copy finds its steps
 
 public sealed class FrozenGeometricGraph : IGeometricGraph { }   // queries only
 
@@ -322,6 +327,36 @@ linked over vertex ids so a move costs `O(1)`; the initial order is a sort by de
 A search is created for one beacon, so `Kernel()` creates one per candidate (a few small
 arrays, next to the candidate's `O(V)` steps).
 
+## Precomputed steps
+
+```csharp
+var frozen = graph.ToFrozen(NeighborIndexKind.Precomputed, new ParallelOptions());   // V² steps, in parallel
+var kernel = frozen.Kernel();                                                         // every step is a lookup
+```
+
+`NeighborIndexKind.Precomputed` makes the frozen copy compute the steepest step of every
+vertex toward every beacon once, when it is built, and keep them (MODEL.md §7). Every
+query then looks its steps up instead of computing them. The results are the same: the
+steps are computed by the index `Automatic` chooses (by dimension, "Neighbor indexes"
+below), which is also the default.
+
+- **Memory:** 4 bytes per vertex and beacon, `4·V²` bytes, for as long as the copy lives:
+  4 MB for 1,000 vertices, 400 MB for 10,000, 3.6 GB for 30,000.
+- **Building:** `V²` steps, one beacon at a time, in parallel when `parallel` is given and
+  cancellable through its token.
+- **When it pays:** when many queries share steps, such as the kernel queries or the trees
+  of many beacons. A single query is cheaper on the `Automatic` copy, which computes only
+  the steps it needs.
+- **Measured** (`docs/research/precomputed-index.md`; Apple M1 Pro, graphs of 1,728 to 8,100
+  vertices): building the table takes 35–270 ms on 8 threads at about 2,000 vertices and
+  0.6–5.8 s at about 8,000, about what one kernel query of the `Automatic` copy costs. Then
+  kernels are 26–282 times faster, forests 9–90 times (sequentially), `IsInKernel` 4–73
+  times and beacon trees 3–9 times, except where every candidate fails at the first
+  witness, whose kernel queries cost the same on both copies.
+- **Its search reads stored steps,** so the algorithms do not keep steps as they do with
+  computed ones: the tree's sequential phase looks them up again instead of caching them in
+  a dictionary, 1.4–1.9 times faster.
+
 ## Neighbor indexes (internal)
 
 The steepest step (MODEL.md §4, §5) is the only place where attraction reads the geometry.
@@ -330,8 +365,9 @@ index is a pair of classes, split where the threads split:
 
 | Type | Lifetime | Holds |
 |---|---|---|
-| `NeighborIndex` (abstract) | one per graph: built once, immutable, shared by every query and thread | the graph and the index's data, if any |
-| `NeighborSearch<T>` (abstract) | one per beacon and thread; not thread-safe | `ub`, the steepest neighbor so far, scratch vectors of type `T` (`Int128` or `BigInteger`) |
+| `NeighborIndex` (abstract) | one per graph: built once, immutable, shared by every query and thread | the graph, the index's data, if any, and its parallel thresholds |
+| `NeighborSearch<T>` (abstract) | one per beacon and thread; not thread-safe | the beacon; `Steepest(u)`, the one method the algorithms call |
+| `GeometricSearch<T>` (abstract) | a `NeighborSearch<T>` that computes each step from the coordinates | `ub`, the steepest neighbor so far, scratch vectors of type `T` (`Int128` or `BigInteger`) |
 | `Step` | a value: `Kind` and `Next` | the boundary between the geometry and the results |
 
 ```csharp
@@ -339,7 +375,7 @@ var search = graph.NeighborIndex.CreateSearch<Int128>(beacon);   // once per bea
 Step step = search.Steepest(u);              // AtBeacon, Moves, DeadPoint, Tie or NoDescent
 ```
 
-What `NeighborSearch<T>` writes once, and what each search writes:
+What `GeometricSearch<T>` writes once, and what each search writes:
 
 - `Steepest(u)`, written once: the beacon check, `ub`, the search's walk, then the
   outcome: no descent, a tie, or P3 on the steepest edge (reach the neighbor or stop at a
@@ -390,6 +426,7 @@ Rules:
 | `LinearIndex` | `LinearSearch<T>` | the mutable graph; the frozen copy in 1D | `O(deg u)` |
 | `CircularIndex` | `CircularSearch<T>` | the frozen copy in 2D | `O(log deg u)` |
 | `KDTreeIndex` | `KDTreeSearch<T>` | the frozen copy from 3D on | about `O(log deg u)`, `O(deg u)` at worst |
+| `PrecomputedIndex` | `PrecomputedSearch<T>` | the frozen copy with `NeighborIndexKind.Precomputed` | `O(1)`: a lookup |
 
 `ToFrozen()` picks the index by dimension. Both indexes search the frozen copy's own
 neighbor array, so their `Build(graph, neighbors, start, ...)` reorders each vertex's run
@@ -456,9 +493,19 @@ Property tests compare both indexes, step by step, with the mutable graph's line
 They use scan degrees of 0 to 3 and leaves of 1 to 8, so small graphs still exercise the
 binary search and deep trees.
 
-A new index (for example, a grid) is another pair: a `NeighborIndex` with the shared data
-and `CreateSearch`, and a `NeighborSearch<T>` with `FindSteepest` and any per-thread
-scratch of its own. `Steepest`, `Consider` and the algorithms do not change.
+**The precomputed index** is built from the index `Automatic` chooses: one row per beacon,
+an `int[V]` filled by one search toward that beacon, so its steps are exactly that index's.
+A step takes 4 bytes: the next vertex (`≥ 0`) for a move; `−1` at the beacon, `−2` a tie,
+`−3` no descent; `−4 − next` for a dead point on the edge to `next`. Its search reads the
+beacon's row: `Steepest(u)` decodes `row[u]`. It never walks, so it is a `NeighborSearch<T>`
+but not a `GeometricSearch<T>`, and it ignores `T`: the arithmetic was paid when the rows
+were built. One array per row keeps each array far below .NET's limit (about `2³¹`
+entries, which a single `V²` array would pass from 46,341 vertices) and lets the rows be
+built in parallel.
+
+A new index that computes steps (for example, a grid) is another pair: a `NeighborIndex`
+with the shared data and `CreateSearch`, and a `GeometricSearch<T>` with `FindSteepest` and
+any per-thread scratch of its own. `Steepest`, `Consider` and the algorithms do not change.
 
 ## Parallel execution
 
@@ -478,6 +525,12 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
   (`ParallelLoop.MinParallelCount`). Loops whose items are heavier pass a smaller minimum: the
   kernel loops go parallel from 64 candidates. The values are measured
   (`docs/research/parallel-benchmarks.md`): a parallel loop costs about 5–8 µs to start.
+- **The thresholds belong to the index** (`ParallelThresholds`), since the work of a loop
+  depends on what a step costs: about 150 ns when computed in 2D, a few nanoseconds when
+  precomputed. The values above are those of the indexes that compute steps. With
+  precomputed steps (`docs/research/precomputed-index.md`), the forest's steps and
+  `IsInKernel`'s witnesses never go parallel, the kernel's candidates go parallel from 64,
+  and the tree hands off at 256.
 - **Same results as sequential**, always (same trees, same order). Property tests check it.
 - **Cancellation** goes through the options' `CancellationToken`. Every loop of the work
   (the steepest steps, or `ToFrozen`'s index build) checks it at each item, whether the
@@ -518,7 +571,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | Method | Strategy |
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the steps in a `Dictionary`, so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
+| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the computed steps in a `Dictionary` (stored steps are looked up again instead), so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 

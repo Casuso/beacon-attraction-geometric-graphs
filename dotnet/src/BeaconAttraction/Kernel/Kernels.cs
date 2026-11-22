@@ -12,22 +12,6 @@ namespace BeaconAttraction;
 /// </summary>
 internal static class Kernels
 {
-    /// <summary>
-    /// A kernel loop goes parallel from this many candidates (or remaining witnesses): each one
-    /// can cost many steps, so far fewer than <see cref="ParallelLoop.MinParallelCount"/> already
-    /// pay off. Measured (docs/research/parallel-benchmarks.md): where candidates fail at once,
-    /// it loses about 1.5 µs; where they test many witnesses, parallel wins from 8.
-    /// </summary>
-    private const int MinParallelCount = 64;
-
-    /// <summary>
-    /// <see cref="IsInKernel{T}"/> tries this many witnesses sequentially before going parallel.
-    /// Measured (docs/research/parallel-benchmarks.md): failing candidates fail at the first
-    /// witnesses (fewest edges first) or test hundreds, and 128 steps cost about two to three
-    /// times a parallel loop's start.
-    /// </summary>
-    private const int SequentialWitnesses = 128;
-
     /// <summary>The vertex kernel of the graph, ascending. Empty when the graph is disconnected.</summary>
     public static int[] Kernel(IGraphView graph, ParallelOptions? parallel)
     {
@@ -90,7 +74,7 @@ internal static class Kernels
             parallel,
             () => new WitnessOrder(witnesses, graph.VertexCount),
             (i, order) => inKernel[i] = PassesEveryWitness<T>(graph, vertices[i], order),
-            MinParallelCount);
+            graph.NeighborIndex.Thresholds.KernelLoop);
 
         var kernel = vertices.Where((_, i) => inKernel[i]).ToArray();
         Array.Sort(kernel);
@@ -120,7 +104,7 @@ internal static class Kernels
 
     /// <summary>
     /// The early-exit test for one candidate, witnesses in the given order. The first
-    /// <see cref="SequentialWitnesses"/> are tried sequentially; if the candidate survives them,
+    /// <see cref="ParallelThresholds.SequentialWitnesses"/> are tried sequentially; if the candidate survives them,
     /// the rest can run in parallel, all stopped at the first witness that fails.
     /// </summary>
     private static bool IsInKernel<T>(IGraphView graph, int beacon, int[] witnesses, ParallelOptions? parallel)
@@ -128,7 +112,7 @@ internal static class Kernels
     {
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
         var token = parallel?.CancellationToken ?? CancellationToken.None;
-        var first = Math.Min(SequentialWitnesses, witnesses.Length);
+        var first = Math.Min(graph.NeighborIndex.Thresholds.SequentialWitnesses, witnesses.Length);
         for (var i = 0; i < first; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -144,7 +128,7 @@ internal static class Kernels
             parallel,
             () => graph.NeighborIndex.CreateSearch<T>(beacon),
             (i, threadSearch) => Fails(threadSearch, beacon, rest[i]),
-            MinParallelCount);
+            graph.NeighborIndex.Thresholds.KernelLoop);
         return !anyFails;
     }
 

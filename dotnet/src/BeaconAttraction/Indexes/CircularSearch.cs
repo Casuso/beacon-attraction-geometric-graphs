@@ -8,7 +8,7 @@ namespace BeaconAttraction.Indexes;
 /// per step. Only the two neighbors around <c>ub</c> can be the steepest, so only they are
 /// considered. A vertex with few neighbors is scanned instead (<see cref="CircularIndex.ScanDegree"/>).
 /// </summary>
-internal sealed class CircularSearch<T>(IGraphView graph, CircularIndex index, int beacon) : NeighborSearch<T>(graph, beacon)
+internal sealed class CircularSearch<T>(IGraphView graph, CircularIndex index, int beacon) : GeometricSearch<T>(graph, beacon)
     where T : IBinaryInteger<T>
 {
     private readonly T[] _uv = new T[2];   // v − u, for the neighbor being probed

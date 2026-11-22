@@ -1,4 +1,5 @@
 using System.Numerics;
+using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction.Indexes;
 
@@ -15,6 +16,15 @@ internal abstract class NeighborIndex(IGraphView graph)
 {
     /// <summary>The graph this index was built for.</summary>
     protected IGraphView Graph { get; } = graph;
+
+    /// <summary>The sizes from which the algorithms run in parallel with this index's steps.</summary>
+    public virtual ParallelThresholds Thresholds => ParallelThresholds.Computed;
+
+    /// <summary>
+    /// Whether a step is a lookup of a stored step. Then keeping the steps a query has found
+    /// costs more than finding them again.
+    /// </summary>
+    public virtual bool StoresSteps => false;
 
     /// <summary>
     /// A search toward <paramref name="beacon"/> that computes with <typeparamref name="T"/>,

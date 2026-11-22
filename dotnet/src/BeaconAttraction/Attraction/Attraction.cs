@@ -9,14 +9,6 @@ namespace BeaconAttraction;
 /// <summary>Builds the attraction results (MODEL.md §6) from steepest steps.</summary>
 internal static class Attraction
 {
-    /// <summary>
-    /// A reverse search hands off to its parallel phase at its first level with at least this
-    /// many vertices, and from then on each pass goes parallel from this many items. Measured
-    /// (docs/research/parallel-benchmarks.md): smaller hand-offs lose on medium trees, whose
-    /// levels stay narrow.
-    /// </summary>
-    private const int MinParallelLevel = 256;
-
     /// <summary>A vertex not in the tree, in the parallel phase's array of next vertices.</summary>
     private const int NotInTree = -2;
 
@@ -107,9 +99,10 @@ internal static class Attraction
     /// </summary>
     /// <remarks>
     /// While the levels are narrow, and always when <paramref name="parallel"/> is
-    /// <see langword="null"/>, the search runs sequentially, with the steps in a dictionary, so a
-    /// small tree costs only its own size. At the first level of at least
-    /// <see cref="MinParallelLevel"/> vertices it hands off to <see cref="ReverseSearchInParallel"/>.
+    /// <see langword="null"/>, the search runs sequentially, with the computed steps in a
+    /// dictionary (stored steps are looked up again), so a small tree costs only its own size.
+    /// At the first level of at least <see cref="ParallelThresholds.TreeLevel"/> vertices it
+    /// hands off to <see cref="ReverseSearchInParallel"/>.
     /// The tree is the same either way: next vertices are unique, and the vertices come out in
     /// ascending order.
     /// </remarks>
@@ -121,9 +114,18 @@ internal static class Attraction
         ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
+        // A computed step is kept, so each is computed once. A stored step is cheaper to look up
+        // again than to keep (docs/research/precomputed-index.md). A local function, not a
+        // delegate, so each step is a direct call.
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
-        Func<int, Step> stepOf = v =>
+        var storesSteps = graph.NeighborIndex.StoresSteps;
+        Step StepOf(int v)
         {
+            if (storesSteps)
+            {
+                return search.Steepest(v);
+            }
+
             if (!known.TryGetValue(v, out var step))
             {
                 step = search.Steepest(v);
@@ -131,16 +133,17 @@ internal static class Attraction
             }
 
             return step;
-        };
+        }
 
         // The tree's vertices with their next vertices, in the order the search finds them. The
         // first level is the vertices directly under the end: their paths end there (-1).
-        var level = UnderEnd(end, stepOf);
+        var level = UnderEnd(end, StepOf);
         var vertices = new List<int>(level);
         var nexts = new List<int>(Enumerable.Repeat(-1, level.Count));
 
         var token = parallel?.CancellationToken ?? CancellationToken.None;
-        while (level.Count > 0 && (parallel is null || level.Count < MinParallelLevel))
+        var handOff = graph.NeighborIndex.Thresholds.TreeLevel;
+        while (level.Count > 0 && (parallel is null || level.Count < handOff))
         {
             token.ThrowIfCancellationRequested();
             var children = new List<int>();
@@ -148,7 +151,7 @@ internal static class Attraction
             {
                 foreach (var v in graph.NeighborSpan(u))
                 {
-                    if (MovesTo(stepOf(v), u))
+                    if (MovesTo(StepOf(v), u))
                     {
                         children.Add(v);
                         vertices.Add(v);
@@ -215,6 +218,11 @@ internal static class Attraction
     /// once: its next vertex is unique, and its claim is taken once. Nothing needs a lock.
     /// </para>
     /// <para>
+    /// With an index that stores its steps, the sequential phase keeps none, so the vertices
+    /// it reached are claimed again here. That adds no vertex twice: a vertex already in the
+    /// tree moves to a vertex of an earlier level, never to one of the current level.
+    /// </para>
+    /// <para>
     /// The order in which the threads collect a level does not change the tree, which is read
     /// off the array at the end. Arrays beat a shared <c>ConcurrentDictionary</c>, and one pass
     /// with no sort beats two passes per level with a final sort
@@ -233,8 +241,8 @@ internal static class Attraction
         ParallelOptions parallel)
         where T : IBinaryInteger<T>
     {
-        // claimedAt[v]: 0 while no thread has taken v's step; 1 if the sequential phase computed
-        // it; the level's number + 1 if it was claimed while expanding that level.
+        // claimedAt[v]: 0 while no thread has taken v's step; 1 if the sequential phase kept it;
+        // the level's number + 1 if it was claimed while expanding that level.
         var steps = new Step[graph.VertexCount];
         var claimedAt = new int[graph.VertexCount];
         foreach (var (v, step) in known)
@@ -299,7 +307,7 @@ internal static class Attraction
                         }
                     }
                 },
-                MinParallelLevel);
+                graph.NeighborIndex.Thresholds.TreeLevel);
 
             level = Concatenate(buffers);
             number++;
@@ -360,7 +368,12 @@ internal static class Attraction
     {
         var n = graph.VertexCount;
         var steps = new Step[n];
-        ParallelLoop.For(n, parallel, () => graph.NeighborIndex.CreateSearch<T>(beacon), (v, search) => steps[v] = search.Steepest(v));
+        ParallelLoop.For(
+            n,
+            parallel,
+            () => graph.NeighborIndex.CreateSearch<T>(beacon),
+            (v, search) => steps[v] = search.Steepest(v),
+            graph.NeighborIndex.Thresholds.StepLoop);
 
         var nexts = new int[n];
         for (var v = 0; v < n; v++)

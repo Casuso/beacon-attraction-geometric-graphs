@@ -10,7 +10,7 @@ namespace BeaconAttraction.Indexes;
 /// step, <c>O(deg u)</c> at worst. A vertex with few neighbors is scanned instead
 /// (<see cref="KDTreeIndex.ScanDegree"/>).
 /// </summary>
-internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int beacon) : NeighborSearch<T>(graph, beacon)
+internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int beacon) : GeometricSearch<T>(graph, beacon)
     where T : IBinaryInteger<T>
 {
     private readonly T[] _uw = new T[graph.Dimension];   // w − u, for the neighbor a cut goes through
