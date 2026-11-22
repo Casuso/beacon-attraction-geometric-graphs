@@ -146,8 +146,8 @@ beacon-attraction-geometric-graphs/
 - [x] Precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/API.md`,
       "Precomputed steps"): every step stored once, 4 bytes per vertex and beacon, so a step is
       a lookup. The parallel thresholds became per index (`ParallelThresholds`), with values
-      measured for lookups, and the tree's sequential phase looks stored steps up again
-      instead of keeping them ([`docs/research/precomputed-index.md`](docs/research/precomputed-index.md)).
+      measured for lookups, and the tree looks stored steps up again instead of keeping
+      them, with a parallel pass that needs no claims ([`docs/research/precomputed-index.md`](docs/research/precomputed-index.md)).
 
 ### Phase 3: Publishing
 - [ ] README with examples, NuGet package.

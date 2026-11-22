@@ -53,8 +53,6 @@ internal sealed class PrecomputedIndex : NeighborIndex
 
     public override ParallelThresholds Thresholds => _thresholds;
 
-    public override bool StoresSteps => true;
-
     public override NeighborSearch<T> CreateSearch<T>(int beacon) => new PrecomputedSearch<T>(beacon, _stepsByBeacon[beacon]);
 
     /// <summary>

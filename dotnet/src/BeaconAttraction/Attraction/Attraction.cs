@@ -46,17 +46,21 @@ internal static class Attraction
     {
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
 
-        // Up to the vertex's end, then down from it. The steps along the path are kept, so the
-        // reverse search reuses them.
-        var known = new Dictionary<int, Step>();
+        // Up to the vertex's end, then down from it. Computed steps along the path are kept, so
+        // the reverse search reuses them; stored steps are cheaper to read again than to keep
+        // (docs/research/precomputed-index.md, section 4).
+        Dictionary<int, Step>? known = graph.NeighborIndex is PrecomputedIndex ? null : [];
         var (motion, step) = Follow(search, vertex, known);
         var end = EndFor(graph, beacon, motion[^1], step);
         return ReverseSearch<T>(graph, beacon, end, known, parallel);
     }
 
     private static AttractionTree BeaconTree<T>(IGraphView graph, int beacon, ParallelOptions? parallel)
-        where T : IBinaryInteger<T> =>
-        ReverseSearch<T>(graph, beacon, new BeaconEnd(beacon), [], parallel);
+        where T : IBinaryInteger<T>
+    {
+        Dictionary<int, Step>? known = graph.NeighborIndex is PrecomputedIndex ? null : [];
+        return ReverseSearch<T>(graph, beacon, new BeaconEnd(beacon), known, parallel);
+    }
 
     /// <summary>
     /// Follows the steps from <paramref name="vertex"/> while it moves. Returns the vertices in
@@ -95,14 +99,15 @@ internal static class Attraction
     /// level by level (a level is the tree vertices at one depth). A neighbor v of a tree vertex
     /// u joins the tree with next vertex u when its step moves to u. A vertex's step never
     /// changes, so it joins at most once. <paramref name="known"/> holds the steps already
-    /// computed, and the search adds the ones it computes, so each step is computed once.
+    /// computed, and the search adds the ones it computes, so each step is computed once. It is
+    /// <see langword="null"/> when the index stores its steps: they are read again instead.
     /// </summary>
     /// <remarks>
     /// While the levels are narrow, and always when <paramref name="parallel"/> is
-    /// <see langword="null"/>, the search runs sequentially, with the computed steps in a
-    /// dictionary (stored steps are looked up again), so a small tree costs only its own size.
-    /// At the first level of at least <see cref="ParallelThresholds.TreeLevel"/> vertices it
-    /// hands off to <see cref="ReverseSearchInParallel"/>.
+    /// <see langword="null"/>, the search runs sequentially, so a small tree costs only its own
+    /// size. At the first level of at least <see cref="ParallelThresholds.TreeLevel"/> vertices
+    /// it hands off to <see cref="ReverseSearchInParallel"/>, or to
+    /// <see cref="ReverseSearchReadingSteps"/> when the steps are stored.
     /// The tree is the same either way: next vertices are unique, and the vertices come out in
     /// ascending order.
     /// </remarks>
@@ -110,18 +115,15 @@ internal static class Attraction
         IGraphView graph,
         int beacon,
         AttractionEnd end,
-        Dictionary<int, Step> known,
+        Dictionary<int, Step>? known,
         ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
-        // A computed step is kept, so each is computed once. A stored step is cheaper to look up
-        // again than to keep (docs/research/precomputed-index.md). A local function, not a
-        // delegate, so each step is a direct call.
+        // A local function, not a delegate, so each step is a direct call.
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
-        var storesSteps = graph.NeighborIndex.StoresSteps;
         Step StepOf(int v)
         {
-            if (storesSteps)
+            if (known is null)
             {
                 return search.Steepest(v);
             }
@@ -165,6 +167,11 @@ internal static class Attraction
 
         if (level.Count > 0 && parallel is not null)
         {
+            if (known is null)
+            {
+                return ReverseSearchReadingSteps<T>(graph, beacon, end, level, vertices, nexts, parallel);
+            }
+
             return ReverseSearchInParallel<T>(graph, beacon, end, level, known, vertices, nexts, parallel);
         }
 
@@ -218,11 +225,6 @@ internal static class Attraction
     /// once: its next vertex is unique, and its claim is taken once. Nothing needs a lock.
     /// </para>
     /// <para>
-    /// With an index that stores its steps, the sequential phase keeps none, so the vertices
-    /// it reached are claimed again here. That adds no vertex twice: a vertex already in the
-    /// tree moves to a vertex of an earlier level, never to one of the current level.
-    /// </para>
-    /// <para>
     /// The order in which the threads collect a level does not change the tree, which is read
     /// off the array at the end. Arrays beat a shared <c>ConcurrentDictionary</c>, and one pass
     /// with no sort beats two passes per level with a final sort
@@ -251,12 +253,7 @@ internal static class Attraction
             claimedAt[v] = 1;
         }
 
-        var nextOf = new int[graph.VertexCount];
-        Array.Fill(nextOf, NotInTree);
-        for (var i = 0; i < vertices.Count; i++)
-        {
-            nextOf[vertices[i]] = nexts[i];
-        }
+        var nextOf = NextOf(graph.VertexCount, vertices, nexts);
 
         // levelOf[v]: the number of v's level, counted from 1 at the hand-off; 0 for the vertices
         // of the sequential phase's levels and those not in the tree (yet).
@@ -314,6 +311,76 @@ internal static class Attraction
         }
 
         return TreeFromNexts(beacon, end, nextOf);
+    }
+
+    /// <summary>
+    /// The rest of a reverse search, from <paramref name="level"/> on, when the index stores its
+    /// steps. The next vertices go in an array of the graph's size, with those of the sequential
+    /// phase (<paramref name="vertices"/> and <paramref name="nexts"/>) copied in first. Each
+    /// level takes one parallel pass, and the tree is read off the array in vertex order.
+    /// </summary>
+    /// <remarks>
+    /// Each vertex of the level reads its neighbors' steps, and a neighbor whose step moves to it
+    /// joins the next level. A vertex has one next vertex, which is in one level at most, so
+    /// only the thread expanding that vertex adds it or writes its entry: each vertex joins
+    /// exactly once, with no claims, no atomics and no lock. A vertex already in the tree moves
+    /// to a vertex of an earlier level, never to one of the current level. Claims, as in
+    /// <see cref="ReverseSearchInParallel"/>, would only make each step computed once, and a
+    /// stored step is not computed.
+    /// </remarks>
+    private static AttractionTree ReverseSearchReadingSteps<T>(
+        IGraphView graph,
+        int beacon,
+        AttractionEnd end,
+        List<int> level,
+        List<int> vertices,
+        List<int> nexts,
+        ParallelOptions parallel)
+        where T : IBinaryInteger<T>
+    {
+        var nextOf = NextOf(graph.VertexCount, vertices, nexts);
+        while (level.Count > 0)
+        {
+            var current = level;
+            var buffers = new ConcurrentQueue<List<int>>();
+            ParallelLoop.For(
+                current.Count,
+                parallel,
+                () => (Search: graph.NeighborIndex.CreateSearch<T>(beacon), Children: NewBuffer(buffers)),
+                (i, local) =>
+                {
+                    var u = current[i];
+                    foreach (var v in graph.NeighborSpan(u))
+                    {
+                        if (MovesTo(local.Search.Steepest(v), u))
+                        {
+                            nextOf[v] = u;
+                            local.Children.Add(v);
+                        }
+                    }
+                },
+                graph.NeighborIndex.Thresholds.TreeLevel);
+
+            level = Concatenate(buffers);
+        }
+
+        return TreeFromNexts(beacon, end, nextOf);
+    }
+
+    /// <summary>
+    /// The next vertex of every vertex, <see cref="NotInTree"/> for those not in the tree (yet),
+    /// with the sequential phase's <paramref name="vertices"/> and <paramref name="nexts"/> in.
+    /// </summary>
+    private static int[] NextOf(int vertexCount, List<int> vertices, List<int> nexts)
+    {
+        var nextOf = new int[vertexCount];
+        Array.Fill(nextOf, NotInTree);
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            nextOf[vertices[i]] = nexts[i];
+        }
+
+        return nextOf;
     }
 
     /// <summary>A buffer for one thread's share of the next level, registered in <paramref name="buffers"/>.</summary>

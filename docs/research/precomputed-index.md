@@ -110,10 +110,13 @@ differ only in that dictionary (µs):
 | `grid2d` | 16,129 | 1,366 | 915 | 1.49× |
 | `cycle` | 16,000 | 610 | 435 | 1.40× |
 
-So the index tells the algorithms whether it stores its steps (`NeighborIndex.StoresSteps`),
-and the tree's sequential phase then looks them up again instead of keeping them. The
-parallel phase claims the vertices the sequential phase reached once more, which adds none
-twice (`Attraction.ReverseSearchInParallel`, remarks).
+So with a `PrecomputedIndex` the tree keeps no steps: `AttractionTree` and
+`AttractionBeaconTree` pass the reverse search no dictionary (`null`), and the sequential
+phase looks every step up again. Without a dictionary, the hand-off also goes to a parallel
+pass with no claims (`Attraction.ReverseSearchReadingSteps`). Claims exist so that each step
+is computed once, and a stored step is not computed. A vertex has one next vertex, in one
+level at most, so only the thread expanding that vertex adds it, and the pass needs no
+atomics and no array of steps.
 
 The steps are reached through a local function, not a `Func<int, Step>`: through the
 delegate, the library's tree took about 1.5 times as long as the same search calling the
@@ -213,6 +216,9 @@ Each of these gave wrong answers before it was fixed:
 
 - **2-byte entries** for graphs of at most 32,764 vertices would halve the table. Not done: 4
   bytes were chosen, and the table's size is the limit, not its reads.
+- **The tree's hand-off was measured with claims** (section 3): the parallel pass then claimed
+  every vertex with an atomic, as with computed steps. The claim-free pass (section 4) does
+  less per neighbor, so `TreeLevel` (256) should be measured again with it.
 - **Not measured:** x64, tables built in `BigInteger` (the build pays the arithmetic; the
   queries do not), and graphs above 16,129 vertices (1 GB).
 
