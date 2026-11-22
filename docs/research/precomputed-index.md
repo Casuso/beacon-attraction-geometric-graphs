@@ -68,8 +68,8 @@ other values, so each table was built once. The tree is the exception (below and
   of 16,129 vertices takes 116 µs, about 7 ns per vertex, and its second phase (following
   each vertex to its end) stays sequential anyway.
 - **`IsInKernel` is mostly its witness order:** sorting the vertices by degree is 68–88% of
-  the query (`grid2d` 8,100: 66 of 84 µs). Parallel witnesses cannot help with that (see
-  `TODO.md`).
+  the query (`grid2d` 8,100: 66 of 84 µs). Parallel witnesses cannot help with that (the
+  order is now kept; section 8).
 - **The kernel's candidates still cost thousands of lookups each**, so they go parallel as
   with computed steps.
 
@@ -90,6 +90,9 @@ precomputed copy, built with it, and every call went straight to it (µs, 8 thre
 - **At 1,728 vertices it is within about 20% either way:** 18% slower here, 33% faster in the
   earlier run. A tree that small takes about 100 µs.
 - **512 would give up the 2D gains:** those trees' widest levels are below 512.
+
+This was with the parallel pass that claims each vertex. The claim-free pass (section 4) was
+measured again in section 9: 256 stays, and now wins on every tree that reaches it.
 
 ## 4. The tree's sequential phase looks stored steps up again
 
@@ -216,9 +219,6 @@ Each of these gave wrong answers before it was fixed:
 
 - **2-byte entries** for graphs of at most 32,764 vertices would halve the table. Not done: 4
   bytes were chosen, and the table's size is the limit, not its reads.
-- **The tree's hand-off was measured with claims** (section 3): the parallel pass then claimed
-  every vertex with an atomic, as with computed steps. The claim-free pass (section 4) does
-  less per neighbor, so `TreeLevel` (256) should be measured again with it.
 - **Not measured:** x64, tables built in `BigInteger` (the build pays the arithmetic; the
   queries do not), and graphs above 16,129 vertices (1 GB).
 
@@ -249,3 +249,31 @@ and after, sequentially (µs, the same tool; the "before" columns are section 5'
 - **A component smaller than the graph is still sorted** (its own size); filtering the kept
   order would cost `O(V)` even for a small component.
 
+## 9. Applied: the tree's parallel pass reads stored steps
+
+Section 4's change left the parallel pass claiming every vertex with an atomic, as with
+computed steps. With stored steps the claims protect nothing (section 4), so the pass now
+reads the steps without them. The `tree` mode ran at both commits, one run after the other
+(µs, 8 threads, central beacon). Each column is the beacon tree with that hand-off level;
+"never" is the hand-off at 4,096, above every tree's widest level. It is the baseline, since
+it runs the same code with the same options (section 6, item 4). The two runs' "never"
+columns agree within 5%, so the runs can be compared.
+
+| Family | Vertices | Widest level | Claims: never | 256 | 512 | 1,024 | Claim-free: never | 256 | 512 | 1,024 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `grid3d` | 1,728 | 602 | 100 | 112 (0.89×) | 115 (0.87×) | — | 97.1 | 78.9 (1.23×) | 88.2 (1.10×) | — |
+| `grid2d` | 8,100 | 351 | 399 | 386 (1.03×) | — | — | 400 | 313 (1.28×) | — | — |
+| `grid3d` | 8,000 | 1,946 | 676 | 348 (1.94×) | 348 (1.94×) | 410 (1.65×) | 645 | 221 (2.92×) | 219 (2.95×) | 298 (2.16×) |
+| `grid2d` | 16,129 | 495 | 926 | 1,131 (0.82×) | — | — | 910 | 625 (1.46×) | — | — |
+
+A dash is a hand-off above the tree's widest level, which runs the "never" code. The other
+eight trees (`grid2d` with 1,764 vertices, `rgg-dense`, `cycle`, `line`) have widest levels of
+2 to 159, below every hand-off, so all their columns run the same code.
+
+- **The claim-free pass is 1.2–1.8 times faster at a hand-off of 256:** 112 → 78.9,
+  386 → 313, 348 → 221 and 1,131 → 625 µs.
+- **A hand-off at 256 now wins on every tree that reaches it,** 1.23–2.92 times faster than
+  none. With claims it lost on two of the four (0.82× and 0.89×). So `TreeLevel` stays 256.
+- **Below 256 was not measured.** The trees that would then hand off have widest levels of
+  88 to 159. A level of 159 vertices reads about 600 neighbors' steps, a few nanoseconds
+  each, which is little work to spread over 8 threads.
