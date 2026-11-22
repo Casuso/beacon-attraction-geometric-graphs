@@ -10,15 +10,15 @@ internal sealed class WitnessOrder
     private readonly int[] _previous;
 
     /// <summary>Creates the list in the given order. Ids must be below <paramref name="vertexCount"/>.</summary>
-    public WitnessOrder(IReadOnlyList<int> initial, int vertexCount)
+    public WitnessOrder(ReadOnlySpan<int> initial, int vertexCount)
     {
         _next = new int[vertexCount];
         _previous = new int[vertexCount];
-        First = initial.Count > 0 ? initial[0] : -1;
-        for (var i = 0; i < initial.Count; i++)
+        First = initial.Length > 0 ? initial[0] : -1;
+        for (var i = 0; i < initial.Length; i++)
         {
             _previous[initial[i]] = i > 0 ? initial[i - 1] : -1;
-            _next[initial[i]] = i + 1 < initial.Count ? initial[i + 1] : -1;
+            _next[initial[i]] = i + 1 < initial.Length ? initial[i + 1] : -1;
         }
     }
 

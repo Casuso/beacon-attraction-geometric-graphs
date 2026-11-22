@@ -85,6 +85,32 @@ public class FrozenGeometricGraphTests
     }
 
     /// <summary>The square 0 (0, 0), 1 (0.5, 0), 2 (1, 1), 3 (0, 1), with its four sides.</summary>
+    [Fact]
+    public void VerticesByDegree_AreEveryVertexOnce_FewestEdgesFirst()
+    {
+        // A star of 5 leaves around vertex 0, plus an edge between two leaves: degrees 5, 2, 2, 1, 1, 1.
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(4, 0);
+        g.AddVertex(0, 4);
+        g.AddVertex(-4, 0);
+        g.AddVertex(0, -4);
+        g.AddVertex(3, 3);
+        for (var v = 1; v <= 5; v++)
+        {
+            g.AddEdge(0, v);
+        }
+
+        g.AddEdge(1, 2);
+
+        foreach (IGraphView view in new IGraphView[] { g, g.ToFrozen(), g.ToFrozen(NeighborIndexKind.Precomputed) })
+        {
+            var order = view.VerticesByDegree().ToArray();
+            Assert.Equal(Enumerable.Range(0, 6), order.Order());
+            Assert.Equal([1, 1, 1, 2, 2, 5], order.Select(v => view.NeighborSpan(v).Length));
+        }
+    }
+
     private static GeometricGraph Square()
     {
         var g = new GeometricGraph(dimension: 2, decimals: 1);

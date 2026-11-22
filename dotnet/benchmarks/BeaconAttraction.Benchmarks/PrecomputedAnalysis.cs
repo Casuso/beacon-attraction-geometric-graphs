@@ -444,6 +444,8 @@ internal static class PrecomputedAnalysis
 
         public NeighborIndex NeighborIndex => _index;
 
+        public ReadOnlyMemory<int> VerticesByDegree() => graph.VerticesByDegree();
+
         public ReadOnlySpan<Int128> ScaledCoordinates(int vertex) => graph.ScaledCoordinates(vertex);
 
         public ReadOnlySpan<int> NeighborSpan(int vertex) => graph.NeighborSpan(vertex);

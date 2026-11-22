@@ -31,6 +31,9 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
 
     private readonly NeighborIndex _neighborIndex;
 
+    // Every vertex, fewest edges first: the kernel tests' witness order, sorted once.
+    private readonly int[] _verticesByDegree;
+
     /// <param name="source">The graph to copy.</param>
     /// <param name="scanDegree">
     /// The index's scan degree, or its default. Tests use 0, so every vertex is searched.
@@ -75,6 +78,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
             >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize, parallel),
             _ => new LinearIndex(this),
         };
+
+        _verticesByDegree = this.SortByDegree([.. Enumerable.Range(0, n)]);
 
         // The precomputed index keeps every step of the computed one, which is then dropped.
         _neighborIndex = index switch
@@ -175,6 +180,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
     }
 
     NeighborIndex IGraphView.NeighborIndex => _neighborIndex;
+
+    ReadOnlyMemory<int> IGraphView.VerticesByDegree() => _verticesByDegree;
 
     ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => NeighborSpan(vertex);
 

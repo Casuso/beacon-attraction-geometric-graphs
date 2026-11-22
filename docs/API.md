@@ -13,8 +13,8 @@ Items marked **open** are still being discussed.
   optimized copy of the graph, with the same vertex ids. It implements `IGeometricGraph`
   and has no operations. The name and the `To` prefix follow .NET's frozen collections
   (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
-  need the whole graph (packed arrays, an exact bounding box, and in 2D the circular order
-  of neighbors). Results computed from a frozen copy never go stale, and it can be
+  need the whole graph (packed arrays, an exact bounding box, the vertices in order of
+  degree for the kernel tests, and in 2D the circular order of neighbors). Results computed from a frozen copy never go stale, and it can be
   queried from any number of threads at once. `g.ToFrozen(NeighborIndexKind.Precomputed)`
   also computes every steepest step once and keeps them ("Precomputed steps", below).
 - **No second validation.** `ToFrozen()` does not check the graph again: the copy is
@@ -323,7 +323,13 @@ neighbor, and the test stops at the first vertex that does not. No tree is built
 
 Internals (folder `Kernel/`, namespace `BeaconAttraction`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
-linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree.
+linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree. A
+frozen copy sorts its vertices by degree once, in `ToFrozen`, whatever its index, and keeps
+them (an `int[V]`): the order depends only on the graph. `Kernel()`, `IsInKernel(b)`, and
+the component queries of a connected graph read it. The mutable graph, whose degrees
+change with every edge, sorts on each call, and so does a component smaller than the graph
+(sorting it costs its own size; filtering the kept order would cost `O(V)`). With
+precomputed steps the sort was 68–88% of `IsInKernel` (`docs/research/precomputed-index.md`).
 A search is created for one beacon, so `Kernel()` creates one per candidate (a few small
 arrays, next to the candidate's `O(V)` steps).
 
@@ -350,7 +356,7 @@ below), which is also the default.
 - **Measured** (`docs/research/precomputed-index.md`; Apple M1 Pro, graphs of 1,728 to 8,100
   vertices): building the table takes 35–270 ms on 8 threads at about 2,000 vertices and
   0.6–5.8 s at about 8,000, about what one kernel query of the `Automatic` copy costs. Then
-  kernels are 26–282 times faster, forests 9–90 times (sequentially), `IsInKernel` 4–73
+  kernels are 26–282 times faster, forests 9–90 times (sequentially), `IsInKernel` 22–257
   times and beacon trees 3–9 times, except where every candidate fails at the first
   witness, whose kernel queries cost the same on both copies.
 - **Its search reads stored steps,** so the algorithms do not keep steps as they do with

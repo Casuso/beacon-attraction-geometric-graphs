@@ -7,6 +7,7 @@ a change to the tree that lookups call for, and what each query gains.
 
 **Status: applied (2026-11-21).** Section 3's thresholds are the index's defaults
 (`PrecomputedIndex.DefaultThresholds`), and section 4's change to the tree is in the library.
+Section 8 (2026-11-22): the frozen graph keeps the kernel tests' witness order.
 
 ## 1. Setup
 
@@ -174,7 +175,7 @@ seconds.
 - **The forest gains 9–90 times sequentially.** On 8 threads the `Automatic` forest is
   parallel and the precomputed one is not (section 3), so the gain shrinks to 2.5–13 times.
 - **`IsInKernel` gains 4–73 times,** except where every candidate fails at the first witness
-  (`rgg-dense`), whose time is the witness sort on both copies.
+  (`rgg-dense`), whose time is the witness sort on both copies. Section 8 removes that sort.
 - **The beacon tree gains 3–9 times:** the rest of its time is building its levels and
   sorting its vertices.
 - **3D gains most,** since a computed 3D step costs most.
@@ -210,10 +211,35 @@ Each of these gave wrong answers before it was fixed:
 
 ## 7. Open
 
-- **`IsInKernel`'s witness order:** a frozen graph could sort it once and keep it (`TODO.md`).
-  With precomputed steps that would make the query about 3–8 times faster (the sort is
-  68–88% of it).
 - **2-byte entries** for graphs of at most 32,764 vertices would halve the table. Not done: 4
   bytes were chosen, and the table's size is the limit, not its reads.
 - **Not measured:** x64, tables built in `BigInteger` (the build pays the arithmetic; the
   queries do not), and graphs above 16,129 vertices (1 GB).
+
+## 8. Applied: the witness order is kept
+
+`IsInKernel` sorted every vertex by degree on every call, `O(V log V)`, 68–88% of the query
+with precomputed steps (section 3). The order depends only on the graph, so a frozen copy now
+sorts once, in `ToFrozen`, whatever its index, and keeps it (an `int[V]`). `IsInKernel` before
+and after, sequentially (µs, the same tool; the "before" columns are section 5's):
+
+| Family | Vertices | Precomputed, before | after | Gain | `Automatic`, before | after |
+|---|---|---|---|---|---|---|
+| `grid2d` | 1,764 | 17.0 | 4.9 | 3.5× | 270 | 263 |
+| `grid3d` | 1,728 | 16.7 | 4.8 | 3.5× | 1,218 | 1,230 |
+| `cycle` | 2,000 | 15.5 | 2.7 | 5.7× | 74.3 | 62.2 |
+| `line` | 2,000 | 19.8 | 5.5 | 3.6× | 135 | 123 |
+| `grid2d` | 8,100 | 82.6 | 17.6 | 4.7× | 1,023 | 966 |
+| `grid3d` | 8,000 | 89.0 | 22.0 | 4.0× | 5,736 | 5,663 |
+| `cycle` | 8,000 | 69.8 | 10.9 | 6.4× | 308 | 252 |
+| `line` | 8,000 | 80.7 | 21.7 | 3.7× | 548 | 500 |
+| `rgg-dense` | 2,000–8,000 | 15.5–115 | below 0.1 | over 100× | 15.5–111 | 0.1 |
+
+- **With precomputed steps, 3.5–6.4 times faster:** what is left is the witnesses' lookups.
+- **Where the candidate fails at the first witness** (`rgg-dense`), the query was only the
+  sort, on both indexes: it now takes under 0.1 µs.
+- **With computed steps, the gain is small** (0–20%): the steps dominate.
+- **The kernel is unchanged:** it sorted once per call already, for all its candidates.
+- **A component smaller than the graph is still sorted** (its own size); filtering the kept
+  order would cost `O(V)` even for a small component.
+

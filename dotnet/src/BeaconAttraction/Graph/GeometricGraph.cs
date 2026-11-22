@@ -265,6 +265,8 @@ public sealed class GeometricGraph : IGeometricGraph, IGraphView
 
     NeighborIndex IGraphView.NeighborIndex => _neighborIndex;
 
+    ReadOnlyMemory<int> IGraphView.VerticesByDegree() => this.SortByDegree([.. Enumerable.Range(0, VertexCount)]);
+
     ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_neighbors[vertex]);
 
     ReadOnlySpan<Int128> IGraphView.ScaledCoordinates(int vertex) => ScaledCoordinates(vertex);

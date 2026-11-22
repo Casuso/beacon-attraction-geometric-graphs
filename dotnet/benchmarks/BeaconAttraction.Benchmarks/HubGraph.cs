@@ -54,6 +54,8 @@ internal sealed class HubGraph : IGraphView
 
     public NeighborIndex NeighborIndex => _index ?? throw new InvalidOperationException("Call UseIndex first.");
 
+    public ReadOnlyMemory<int> VerticesByDegree() => this.SortByDegree([.. Enumerable.Range(0, VertexCount)]);
+
     /// <summary>The first beacon; the beacons are the last vertices.</summary>
     public int FirstBeacon { get; }
 

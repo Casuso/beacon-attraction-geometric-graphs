@@ -24,6 +24,12 @@ internal interface IGraphView
 
     /// <summary>How the steepest neighbor is found (MODEL.md §7).</summary>
     NeighborIndex NeighborIndex { get; }
+
+    /// <summary>
+    /// Every vertex, fewest edges first (ties in no particular order): the witness order of the
+    /// kernel tests. A frozen graph keeps it; the mutable graph sorts on each call.
+    /// </summary>
+    ReadOnlyMemory<int> VerticesByDegree();
 }
 
 /// <summary>
@@ -65,6 +71,20 @@ internal static class GraphViewExtensions
         graph.CheckVertex(v);
         var (shorter, other) = graph.NeighborSpan(u).Length <= graph.NeighborSpan(v).Length ? (u, v) : (v, u);
         return graph.NeighborSpan(shorter).Contains(other);
+    }
+
+    /// <summary><paramref name="vertices"/> by number of edges, fewest first, ties in no particular order.</summary>
+    public static int[] SortByDegree(this IGraphView graph, ReadOnlySpan<int> vertices)
+    {
+        int[] sorted = [.. vertices];
+        var degrees = new int[sorted.Length];
+        for (var i = 0; i < sorted.Length; i++)
+        {
+            degrees[i] = graph.NeighborSpan(sorted[i]).Length;
+        }
+
+        Array.Sort(degrees, sorted);
+        return sorted;
     }
 
     /// <summary>Every edge once, smaller id first.</summary>

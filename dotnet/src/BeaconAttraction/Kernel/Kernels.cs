@@ -37,7 +37,9 @@ internal static class Kernels
     /// Whether <paramref name="beacon"/> is in the vertex kernel of the graph.
     /// </summary>
     public static bool IsInKernel(IGraphView graph, int beacon, ParallelOptions? parallel) =>
-        IsInKernel(graph, beacon, [.. Enumerable.Range(0, graph.VertexCount)], parallel);
+        graph.QueryArithmetic == ArithmeticPath.Int128
+            ? IsInKernel<Int128>(graph, beacon, graph.VerticesByDegree(), parallel)
+            : IsInKernel<BigInteger>(graph, beacon, graph.VerticesByDegree(), parallel);
 
     /// <summary>Whether <paramref name="beacon"/> is in the kernel of its own component.</summary>
     public static bool IsInComponentKernel(IGraphView graph, int beacon, ParallelOptions? parallel) =>
@@ -50,8 +52,8 @@ internal static class Kernels
 
     private static bool IsInKernel(IGraphView graph, int beacon, int[] vertices, ParallelOptions? parallel) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? IsInKernel<Int128>(graph, beacon, SortedByDegree(graph, vertices), parallel)
-            : IsInKernel<BigInteger>(graph, beacon, SortedByDegree(graph, vertices), parallel);
+            ? IsInKernel<Int128>(graph, beacon, ByDegree(graph, vertices), parallel)
+            : IsInKernel<BigInteger>(graph, beacon, ByDegree(graph, vertices), parallel);
 
     /// <summary>
     /// Each of <paramref name="vertices"/> is a candidate and gets the early-exit test, with the
@@ -67,12 +69,12 @@ internal static class Kernels
     private static int[] Kernel<T>(IGraphView graph, int[] vertices, ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
-        var witnesses = SortedByDegree(graph, vertices);
+        var witnesses = ByDegree(graph, vertices);
         var inKernel = new bool[vertices.Length];
         ParallelLoop.For(
             vertices.Length,
             parallel,
-            () => new WitnessOrder(witnesses, graph.VertexCount),
+            () => new WitnessOrder(witnesses.Span, graph.VertexCount),
             (i, order) => inKernel[i] = PassesEveryWitness<T>(graph, vertices[i], order),
             graph.NeighborIndex.Thresholds.KernelLoop);
 
@@ -107,7 +109,7 @@ internal static class Kernels
     /// <see cref="ParallelThresholds.SequentialWitnesses"/> are tried sequentially; if the candidate survives them,
     /// the rest can run in parallel, all stopped at the first witness that fails.
     /// </summary>
-    private static bool IsInKernel<T>(IGraphView graph, int beacon, int[] witnesses, ParallelOptions? parallel)
+    private static bool IsInKernel<T>(IGraphView graph, int beacon, ReadOnlyMemory<int> witnesses, ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
         var search = graph.NeighborIndex.CreateSearch<T>(beacon);
@@ -116,7 +118,7 @@ internal static class Kernels
         for (var i = 0; i < first; i++)
         {
             token.ThrowIfCancellationRequested();
-            if (Fails(search, beacon, witnesses[i]))
+            if (Fails(search, beacon, witnesses.Span[i]))
             {
                 return false;
             }
@@ -127,7 +129,7 @@ internal static class Kernels
             rest.Length,
             parallel,
             () => graph.NeighborIndex.CreateSearch<T>(beacon),
-            (i, threadSearch) => Fails(threadSearch, beacon, rest[i]),
+            (i, threadSearch) => Fails(threadSearch, beacon, rest.Span[i]),
             graph.NeighborIndex.Thresholds.KernelLoop);
         return !anyFails;
     }
@@ -159,12 +161,18 @@ internal static class Kernels
         return [.. seen];
     }
 
-    /// <summary><paramref name="vertices"/> by number of edges, fewest first, ties in no particular order.</summary>
-    private static int[] SortedByDegree(IGraphView graph, int[] vertices)
+    /// <summary>
+    /// <paramref name="vertices"/> by number of edges, fewest first. The whole graph's order is
+    /// the graph's own (a frozen graph keeps it); a smaller component is sorted, which costs its
+    /// own size.
+    /// </summary>
+    private static ReadOnlyMemory<int> ByDegree(IGraphView graph, int[] vertices)
     {
-        int[] sorted = [.. vertices];
-        var degrees = Array.ConvertAll(sorted, v => graph.NeighborSpan(v).Length);
-        Array.Sort(degrees, sorted);
-        return sorted;
+        if (vertices.Length == graph.VertexCount)
+        {
+            return graph.VerticesByDegree();
+        }
+
+        return graph.SortByDegree(vertices);
     }
 }
