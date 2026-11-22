@@ -77,7 +77,7 @@ violations and throw the standard exceptions: an unknown vertex id
 |---|---|---|
 | Add vertex | yes | Checked against all edges (vertex inside an edge) and all positions (coincidence). |
 | Move vertex | yes | Checked like an addition, plus every edge at the vertex against all vertices. Rejected moves leave the graph unchanged. |
-| Remove vertex | **no** | Deferred (see `TODO.md`). |
+| Remove vertex | **no** | Not supported. |
 | Add edge | yes | Checked against all vertices (vertex inside the edge) and self-loops. Returns `false` if the edge already exists (like `HashSet.Add`). |
 | Remove edge | yes | Removing an edge cannot create a violation, so it is never rejected. Returns `false` if there was no such edge. |
 

@@ -66,8 +66,7 @@ edges, with their growth).
    and an interface call.
 4. **Grown graphs stay quadratic,** about 3× faster than `main`. Each new vertex is still
    tested against every edge so far (about 196 million tests for the 100 × 100 grid). A
-   spatial index over the edges would remove them; TODO.md keeps the power-of-two grid for
-   when a real need appears.
+   spatial index over the edges would remove them, if a real need appears.
 
 ## 4. Reproducing
 

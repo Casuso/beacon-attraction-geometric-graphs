@@ -602,5 +602,4 @@ follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 
 ## 11. Open questions
 
-Remaining open items, such as crossings treated as junctions or automatic edge
-splitting, are listed in [`TODO.md`](../TODO.md).
+Remaining open items are listed in [`TODO.md`](../TODO.md).
