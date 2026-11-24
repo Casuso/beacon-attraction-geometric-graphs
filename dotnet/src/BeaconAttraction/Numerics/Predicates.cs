@@ -180,6 +180,19 @@ internal static class Predicates
             throw new ArgumentException("The half-space test compares with a direction that passes P1 (pq·pb > 0).", nameof(dot));
         }
 
+        var sineTerm = checked(checked(squaredLength * beaconSquaredLength) - checked(dot * dot));
+        return HalfSpaceLessSteep(normalDot, normalSquaredLength, squaredLength, sineTerm);
+    }
+
+    /// <summary>
+    /// The half-space test with <c>pq</c>'s part computed once:
+    /// <paramref name="sineTerm"/> is <c>|pq|²·|pb|² − (pq·pb)²</c>, for a <c>pq</c> that passes P1.
+    /// A search keeps it while its steepest neighbor so far stays the same, since it depends
+    /// only on that neighbor and the beacon. Same answer as the other forms.
+    /// </summary>
+    public static bool HalfSpaceLessSteep<T>(T normalDot, T normalSquaredLength, T squaredLength, T sineTerm)
+        where T : IBinaryInteger<T>
+    {
         if (normalDot >= T.Zero)
         {
             return false;   // pb is in the half-space, or on its plane
@@ -188,7 +201,7 @@ internal static class Predicates
         // sin² of the angle from pb to the half-space against sin² of the angle from pb to pq,
         // both multiplied by |h|²·|pq|²·|pb|²: (h·pb)²·|pq|² > |h|²·(|pq|²·|pb|² − (pq·pb)²).
         var left = checked(checked(normalDot * normalDot) * squaredLength);
-        var right = checked(normalSquaredLength * checked(checked(squaredLength * beaconSquaredLength) - checked(dot * dot)));
+        var right = checked(normalSquaredLength * sineTerm);
         return left > right;
     }
 

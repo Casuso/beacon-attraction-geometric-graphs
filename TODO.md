@@ -17,9 +17,12 @@ definitions; ties and right angles follow R2, R3 and R9.
 - [ ] If backing up turns out to dominate a step of the cone k-d tree, consider the
       direction map (candidate lists per cell, decided when it is built); see
       `docs/research/neighbor-index-dimensions.md`.
-- [ ] The vertex-kernel bound `O(V²(1 + log(E/V)))` assumes a logarithmic step. The cone
-      k-d tree is logarithmic when directions are spread out, `O(deg u)` at worst: decide
-      whether MODEL.md §9 states a 3D bound.
+- [ ] Store `|uv|²` with each neighbor entry of the frozen copy, from 3D on: a step then
+      skips `d` multiplications for every neighbor that descends, in the cone k-d tree and
+      the scan alike (about 19% fewer multiplications per 3D step, by operation count). It
+      costs 16 bytes per link: a 3D graph of a million vertices and average degree 16 goes
+      from about 150 MB to about 400 MB (a `long` where the coordinates allow it would halve
+      that, with a second storage path). Only for users who need 3D speed more than memory.
 
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).

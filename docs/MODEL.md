@@ -601,15 +601,17 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 `V = |V|`, `E = |E|` (the number of arcs, in a directed graph), `Δ` = maximum out-degree.
 Circular sorting costs `O(E log Δ)` once.
 
-| Problem | Linear scan (any `d`) | 2D with circular sorting |
-|---|---|---|
-| `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` |
-| Vertex kernel | `O(VE)` | `O(V²(1 + log(E/V)))` |
-| Is `b` in the vertex kernel? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit |
+| Problem | Linear scan (any `d`) | 2D with circular sorting | From 3D with the cone k-d tree |
+|---|---|---|---|
+| `A_V(b)` | `O(E)` | `O(V(1 + log(E/V)))` | `O(E)`; typically `O(V(1 + log(E/V)))` |
+| Vertex kernel | `O(VE)` | `O(V²(1 + log(E/V)))` | `O(VE)`; typically `O(V²(1 + log(E/V)))` |
+| Is `b` in the vertex kernel? | `O(E)`, stops at the first failing vertex (§6, result 3) | `O(V(1 + log(E/V)))`, same early exit | `O(E)`; typically `O(V(1 + log(E/V)))`; same early exit |
 
 From 3D on, the cone k-d tree (§7) costs `O(E log² Δ)` to build once (a sort at every level
 of every vertex's tree). A step then costs about `O(log deg u)` when the neighbors'
-directions are spread out, and `O(deg u)` at worst, like the linear scan. The tree's
+directions are spread out, and `O(deg u)` at worst, like the linear scan. So the table's
+last column has the linear scan's worst cases, which are proven, and typical costs, which
+are measured, not proven. The tree's
 constant factor grows with the dimension, so it pays off only at larger degrees: about
 `d·(d + 1)` neighbors in the C# measurements (`docs/API.md`).
 

@@ -15,6 +15,8 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
 {
     private readonly T[] _uw = new T[graph.Dimension];   // w − u, for the neighbor a cut goes through
     private T _ubSquaredLength = T.Zero;                 // |ub|², for the half-space test
+    private T _sineTerm = T.Zero;                        // |uv|²·|ub|² − (uv·ub)² of the steepest so far
+    private bool _sineTermStale;                         // the steepest changed since _sineTerm was computed
 
     /// <inheritdoc/>
     protected override void FindSteepest(int u)
@@ -31,6 +33,7 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
         }
 
         _ubSquaredLength = VectorMath.Dot(UB, UB);
+        _sineTermStale = true;
         var faceStarts = index.FaceStarts(u);
 
         // The face of ub first: its neighbors are the closest to ub, so they give a steepest
@@ -60,7 +63,7 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
         {
             foreach (var v in part)
             {
-                Consider(v);
+                _sineTermStale |= Consider(v);
             }
 
             return;
@@ -71,7 +74,7 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
         // upper part, after w, in h·up ≥ 0 (KDTreeIndex arranged them so).
         var middle = part.Length / 2;
         var w = part[middle];
-        Consider(w);
+        _sineTermStale |= Consider(w);
 
         var j = KDTreeIndex.CutAxis(face, depth, Graph.Dimension);
         var i = face.Axis;
@@ -128,9 +131,22 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
     /// <summary>
     /// Whether the half-space <c>h·up ≥ 0</c>, given <c>h·ub</c> and <c>|h|²</c>, may hold a
     /// neighbor at least as steep as the steepest so far. Before any neighbor descends,
-    /// nothing is ruled out.
+    /// nothing is ruled out. The steepest neighbor's part of the test is computed once per
+    /// steepest neighbor, when a test first needs it, not in every test.
     /// </summary>
-    private bool MayHoldSteepest(T normalDot, T normalSquaredLength) =>
-        !HasSteepest
-        || !Predicates.HalfSpaceLessSteep(normalDot, normalSquaredLength, SteepestDot, SteepestSquaredLength, _ubSquaredLength);
+    private bool MayHoldSteepest(T normalDot, T normalSquaredLength)
+    {
+        if (!HasSteepest || normalDot >= T.Zero)
+        {
+            return true;   // nothing descends yet, or ub is in the half-space or on its plane
+        }
+
+        if (_sineTermStale)
+        {
+            _sineTerm = checked(checked(SteepestSquaredLength * _ubSquaredLength) - checked(SteepestDot * SteepestDot));
+            _sineTermStale = false;
+        }
+
+        return !Predicates.HalfSpaceLessSteep(normalDot, normalSquaredLength, SteepestSquaredLength, _sineTerm);
+    }
 }
