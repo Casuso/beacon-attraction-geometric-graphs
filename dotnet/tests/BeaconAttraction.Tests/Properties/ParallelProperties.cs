@@ -31,9 +31,9 @@ public class ParallelProperties
                 Assert.Equal(sequential.Neighbors(u), parallel.Neighbors(u));
             }
 
-            if (sequential.View.NeighborIndex is KDTreeIndex index)
+            if (sequential.Engine.NeighborIndex is KDTreeIndex index)
             {
-                var parallelIndex = Assert.IsType<KDTreeIndex>(parallel.View.NeighborIndex);
+                var parallelIndex = Assert.IsType<KDTreeIndex>(parallel.Engine.NeighborIndex);
                 for (var u = 0; u < g.VertexCount; u++)
                 {
                     Assert.Equal(index.FaceStarts(u).ToArray(), parallelIndex.FaceStarts(u).ToArray());

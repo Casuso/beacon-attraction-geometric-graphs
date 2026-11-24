@@ -25,8 +25,8 @@ public class NeighborIndexProperties
     {
         Gen.Select(GraphGen(), Gen.Int[0, 3]).Sample((g, scanOutDegree) =>
         {
-            var f = new FrozenGeometricGraph(g, scanOutDegree);
-            Assert.IsType<CircularIndex>(f.View.NeighborIndex);
+            var f = new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree));
+            Assert.IsType<CircularIndex>(f.Engine.NeighborIndex);
             AssertSameSteps(g, f, vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
@@ -42,8 +42,8 @@ public class NeighborIndexProperties
         Gen.Select(Gen.Bool, GraphGen(), GraphGen3D()).Sample((planar, g2, g3) =>
         {
             var g = planar ? g2 : g3;
-            var f = new FrozenGeometricGraph(g, index: NeighborIndexKind.Precomputed);
-            Assert.IsType<PrecomputedIndex>(f.View.NeighborIndex);
+            var f = new FrozenGeometricGraph(new FrozenGraph(g.Engine, index: NeighborIndexKind.Precomputed));
+            Assert.IsType<PrecomputedIndex>(f.Engine.NeighborIndex);
             AssertSameSteps(g, f, vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
@@ -79,7 +79,7 @@ public class NeighborIndexProperties
     {
         Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
-            AssertSameSteps(g, new FrozenGeometricGraph(g, scanOutDegree, leafSize), vertices: Enumerable.Range(0, g.VertexCount));
+            AssertSameSteps(g, new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree, leafSize)), vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
 
@@ -92,7 +92,7 @@ public class NeighborIndexProperties
     {
         Gen.Select(HubGen(), Gen.Int[1, 8]).Sample((g, leafSize) =>
         {
-            AssertSameSteps(g, new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize), vertices: [0]);
+            AssertSameSteps(g, new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree: 0, leafSize)), vertices: [0]);
         }, iter: Iterations);
     }
 
@@ -107,8 +107,8 @@ public class NeighborIndexProperties
     {
         Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
-            var f = new FrozenGeometricGraph(g, scanOutDegree, leafSize);
-            var index = Assert.IsType<KDTreeIndex>(f.View.NeighborIndex);
+            var f = new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree, leafSize));
+            var index = Assert.IsType<KDTreeIndex>(f.Engine.NeighborIndex);
             for (var u = 0; u < f.VertexCount; u++)
             {
                 var neighbors = f.Neighbors(u).ToArray();
@@ -132,8 +132,8 @@ public class NeighborIndexProperties
     /// <summary>The steps of a frozen copy against the linear scan of its source, in both arithmetics.</summary>
     private static void AssertSameSteps(GeometricGraph g, FrozenGeometricGraph f, IEnumerable<int> vertices)
     {
-        var linear = g.View;
-        var frozen = f.View;
+        var linear = g.Engine;
+        var frozen = f.Engine;
         for (var b = 0; b < g.VertexCount; b++)
         {
             var expected = linear.NeighborIndex.CreateSearch<BigInteger>(b);
@@ -180,7 +180,7 @@ public class NeighborIndexProperties
     private static BigInteger[] Direction(FrozenGeometricGraph f, int u, int v)
     {
         var uv = new BigInteger[f.Dimension];
-        VectorMath.Direction(f.View.ScaledCoordinates(u), f.View.ScaledCoordinates(v), uv.AsSpan());
+        VectorMath.Direction(f.Engine.ScaledCoordinates(u), f.Engine.ScaledCoordinates(v), uv.AsSpan());
         return uv;
     }
 

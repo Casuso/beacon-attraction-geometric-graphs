@@ -6,7 +6,7 @@ internal enum StepKind : byte
     /// <summary>The vertex is the beacon (R7).</summary>
     AtBeacon,
 
-    /// <summary>The object moves along the steepest edge and reaches <see cref="Step.Next"/>.</summary>
+    /// <summary>The object reaches <see cref="Step.Next"/>, its steepest neighbor.</summary>
     Moves,
 
     /// <summary>Two steepest directions tie (R2).</summary>
@@ -15,6 +15,6 @@ internal enum StepKind : byte
     /// <summary>No direction decreases the distance (R3).</summary>
     NoDescent,
 
-    /// <summary>The object leaves along the edge to <see cref="Step.Next"/> and stops inside it (P3).</summary>
+    /// <summary>The object leaves toward <see cref="Step.Next"/> and stops inside their segment (P3).</summary>
     DeadPoint,
 }

@@ -54,12 +54,12 @@ public class GeometricGraphTests
     public void AddEdge_ReturnsFalseWhenItAlreadyExists()
     {
         var g = Triangle();
-        var version = g.View.Version;
+        var version = g.Engine.Version;
 
         Assert.False(g.AddEdge(1, 0));
         Assert.False(g.AddEdge(0, 1));
         Assert.Equal(3, g.EdgeCount);
-        Assert.Equal(version, g.View.Version);
+        Assert.Equal(version, g.Engine.Version);
         Assert.True(g.RemoveEdge(0, 1));
         Assert.True(g.AddEdge(1, 0));
     }
@@ -108,26 +108,26 @@ public class GeometricGraphTests
     public void RejectedOperation_LeavesTheGraphUnchanged()
     {
         var g = Triangle();
-        var version = g.View.Version;
+        var version = g.Engine.Version;
 
         var e = Assert.Throws<GraphValidationException>(() => g.MoveVertex(2, 2, 0));   // onto edge 0–1
 
         Assert.Equal([new VertexInsideSegment(2, new Segment(0, 1))], e.Violations);
         Assert.Equal([2m, 3m], g.Coordinates(2));
-        Assert.Equal(version, g.View.Version);
+        Assert.Equal(version, g.Engine.Version);
     }
 
     [Fact]
     public void AcceptedOperations_ChangeTheVersion()
     {
         var g = Triangle();
-        var version = g.View.Version;
+        var version = g.Engine.Version;
 
         g.MoveVertex(2, 2, 5);
         g.RemoveEdge(0, 1);
         g.AddEdge(0, 1);
 
-        Assert.Equal(version + 3, g.View.Version);
+        Assert.Equal(version + 3, g.Engine.Version);
     }
 
     [Fact]

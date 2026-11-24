@@ -52,7 +52,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, scanOutDegree, leafSize)).CreateSearch<Int128>(6);
+        var search = Index(new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree, leafSize))).CreateSearch<Int128>(6);
 
         Assert.Equal(new Step(StepKind.Moves, 4), search.Steepest(0));
     }
@@ -80,7 +80,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize: 1)).CreateSearch<Int128>(7);
+        var search = Index(new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree: 0, leafSize: 1))).CreateSearch<Int128>(7);
 
         Assert.Equal(Step.Of(StepKind.Tie), search.Steepest(0));
     }
@@ -139,11 +139,11 @@ public class KDTreeIndexTests
         var g = new GeometricGraph(dimension: 3, decimals: 0);
         g.AddVertex(0, 0, 0);
         g.AddVertex(5, 5, 5);
-        var search = Index(new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize: 1)).CreateSearch<Int128>(1);
+        var search = Index(new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree: 0, leafSize: 1))).CreateSearch<Int128>(1);
 
         Assert.Equal(Step.Of(StepKind.NoDescent), search.Steepest(0));
         Assert.Equal(Step.Of(StepKind.AtBeacon), search.Steepest(1));
     }
 
-    private static KDTreeIndex Index(FrozenGeometricGraph f) => Assert.IsType<KDTreeIndex>(f.View.NeighborIndex);
+    private static KDTreeIndex Index(FrozenGeometricGraph f) => Assert.IsType<KDTreeIndex>(f.Engine.NeighborIndex);
 }

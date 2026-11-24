@@ -27,7 +27,7 @@ public class AttractionProperties
                 TreeOfEachVertexMatchesTheForest(g, forest);
                 PathsAreBranches(g, forest);
                 MovesGetCloser(g, forest, g.HasEdge);
-                ReferenceModeAgrees(g.View, forest);
+                ReferenceModeAgrees(g.Engine, forest);
             }
 
             KernelsMatchTheirDefinition(g, v => Component(v, g.Neighbors));
@@ -62,9 +62,9 @@ public class AttractionProperties
                     Assert.Equal(Describe(g.AttractionPath(b, v)), Describe(f.AttractionPath(b, v)));
                 }
 
-                f.View.ReferenceMode = true;
+                f.Engine.ReferenceMode = true;
                 Assert.Equal(Describe(forest), Describe(f.AttractionForest(b)));
-                f.View.ReferenceMode = false;
+                f.Engine.ReferenceMode = false;
 
                 Assert.Equal(g.IsInKernel(b), f.IsInKernel(b));
                 Assert.Equal(g.ComponentKernel(b), f.ComponentKernel(b));

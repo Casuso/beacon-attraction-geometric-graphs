@@ -57,7 +57,7 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
     public IEnumerable<Arc> Arcs => _graph.EnumerateArcs();
 
     /// <summary>The engine that stores the graph and runs its queries.</summary>
-    internal MutableGraph View => _graph;
+    internal MutableGraph Engine => _graph;
 
     /// <summary>Adds a vertex and returns its id (0, 1, 2, …).</summary>
     /// <remarks>
@@ -110,7 +110,7 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not a defined value.</exception>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     public FrozenDirectedGeometricGraph ToFrozen(NeighborIndexKind index = NeighborIndexKind.Automatic, ParallelOptions? parallel = null) =>
-        new(this, index: index, parallel: parallel);
+        new(new FrozenGraph(_graph, index: index, parallel: parallel));
 
     /// <inheritdoc/>
     public IReadOnlyList<decimal> Coordinates(int vertex) => _graph.DecimalCoordinates(vertex);

@@ -21,7 +21,7 @@ public sealed class AttractionPath : AttractionResult
 
     /// <summary>
     /// Where the object stops, after the last vertex: a <see cref="BeaconEnd"/> or
-    /// <see cref="DeadVertexEnd"/> at that vertex, or a <see cref="DeadPointEnd"/> on an edge
+    /// <see cref="DeadVertexEnd"/> at that vertex, or a <see cref="DeadPointEnd"/> on a segment
     /// from it.
     /// </summary>
     public AttractionEnd End { get; }

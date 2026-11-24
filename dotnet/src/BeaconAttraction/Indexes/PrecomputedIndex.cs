@@ -11,9 +11,9 @@ namespace BeaconAttraction.Indexes;
 /// </summary>
 /// <remarks>
 /// A step is stored as one <see cref="int"/>: the next vertex (≥ 0) for a move; −1 at the
-/// beacon, −2 a tie, −3 no descent; <c>−4 − next</c> for a dead point on the edge to
-/// <c>next</c>. One array per row keeps each array far below .NET's limit (about 2³¹
-/// entries) and lets the rows be built in parallel.
+/// beacon, −2 a tie, −3 no descent; <c>−4 − next</c> for a dead point on the segment
+/// toward <c>next</c>. One array per row keeps each array far below .NET's limit (about
+/// 2³¹ entries) and lets the rows be built in parallel.
 /// </remarks>
 internal sealed class PrecomputedIndex : NeighborIndex
 {

@@ -99,7 +99,7 @@ beacon-attraction-geometric-graphs/
       property tests (Int128 vs. BigInteger, tangent vs. cosine) and the predicate
       conformance cases.
 - [x] Graph construction and validation (precision, limits, general position): linear
-      scan with bounding-box filter, behind an internal validator interface.
+      scan with bounding-box filter, in an internal validator.
 - [x] Attraction paths, the attracted tree and the attraction forest (MODEL.md §6), on the
       mutable graph, with node results read from the root.
 - [x] Kernels: `Kernel()`, `IsInKernel(b)`, `ComponentKernel(v)`, `IsInComponentKernel(b)`:

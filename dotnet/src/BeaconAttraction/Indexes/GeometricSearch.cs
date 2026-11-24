@@ -56,8 +56,8 @@ internal abstract class GeometricSearch<T> : NeighborSearch<T>
 
     /// <summary>
     /// R1–R3 and P1–P3 at vertex <paramref name="u"/>: the steepest neighbor, a tie, or none;
-    /// then P3 on the chosen edge. Sealed: every geometric search decides the same way, and
-    /// differs only in <see cref="FindSteepest"/>.
+    /// then P3 toward the chosen neighbor. Sealed: every geometric search decides the same
+    /// way, and differs only in <see cref="FindSteepest"/>.
     /// </summary>
     public sealed override Step Steepest(int u)
     {
@@ -85,11 +85,11 @@ internal abstract class GeometricSearch<T> : NeighborSearch<T>
             return Step.Of(StepKind.Tie);
         }
 
-        // P3 on the chosen edge: n = ub·uv is the dot product of P1, m = |uv|².
+        // P3 toward the chosen neighbor: n = ub·uv is the dot product of P1, m = |uv|².
         // P1 gave n > 0, so P3 is Interior or ReachV, never ReachU.
         if (Predicates.P3(_steepestDot, _steepestSquaredLength) == P3Region.Interior)
         {
-            return new Step(StepKind.DeadPoint, _steepest);   // it stops inside the edge
+            return new Step(StepKind.DeadPoint, _steepest);   // it stops inside the segment
         }
 
         return new Step(StepKind.Moves, _steepest);           // it reaches the neighbor

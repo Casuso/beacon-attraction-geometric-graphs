@@ -79,8 +79,8 @@ public class FrozenGeometricGraphTests
         g.MoveVertex(2, 1, 1);
         var f = g.ToFrozen();
 
-        Assert.Equal(ArithmeticPath.BigInteger, g.View.QueryArithmetic);
-        Assert.Equal(ArithmeticPath.Int128, f.View.QueryArithmetic);
+        Assert.Equal(ArithmeticPath.BigInteger, g.Engine.QueryArithmetic);
+        Assert.Equal(ArithmeticPath.Int128, f.Engine.QueryArithmetic);
         Assert.Equal(g.Kernel(), f.Kernel());
     }
 
@@ -103,7 +103,7 @@ public class FrozenGeometricGraphTests
 
         g.AddEdge(1, 2);
 
-        foreach (IGraphView view in new IGraphView[] { g.View, g.ToFrozen().View, g.ToFrozen(NeighborIndexKind.Precomputed).View })
+        foreach (IGraphView view in new IGraphView[] { g.Engine, g.ToFrozen().Engine, g.ToFrozen(NeighborIndexKind.Precomputed).Engine })
         {
             var order = view.VerticesByOutDegree().ToArray();
             Assert.Equal(Enumerable.Range(0, 6), order.Order());

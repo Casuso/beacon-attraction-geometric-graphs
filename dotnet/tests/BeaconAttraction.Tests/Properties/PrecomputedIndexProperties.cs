@@ -31,7 +31,7 @@ public class PrecomputedIndexProperties
             Assert.Equal(expected, Answers(g.ToFrozen(NeighborIndexKind.Precomputed), parallel: null, picks));
             Assert.Equal(expected, Answers(g.ToFrozen(NeighborIndexKind.Precomputed, _parallel), _parallel, picks));
 
-            var tiny = new FrozenGeometricGraph(g, index: NeighborIndexKind.Precomputed, thresholds: _tiny, parallel: _parallel);
+            var tiny = new FrozenGeometricGraph(new FrozenGraph(g.Engine, index: NeighborIndexKind.Precomputed, thresholds: _tiny, parallel: _parallel));
             Assert.Equal(expected, Answers(tiny, parallel: null, picks));
             Assert.Equal(expected, Answers(tiny, _parallel, picks));
         }, iter: Iterations);
@@ -55,7 +55,7 @@ public class PrecomputedIndexProperties
             Assert.Equal(expected, Answers(d.ToFrozen(NeighborIndexKind.Precomputed), parallel: null, picks));
             Assert.Equal(expected, Answers(d.ToFrozen(NeighborIndexKind.Precomputed, _parallel), _parallel, picks));
 
-            var tiny = new FrozenDirectedGeometricGraph(d, index: NeighborIndexKind.Precomputed, thresholds: _tiny, parallel: _parallel);
+            var tiny = new FrozenDirectedGeometricGraph(new FrozenGraph(d.Engine, index: NeighborIndexKind.Precomputed, thresholds: _tiny, parallel: _parallel));
             Assert.Equal(expected, Answers(tiny, parallel: null, picks));
             Assert.Equal(expected, Answers(tiny, _parallel, picks));
         }, iter: Iterations);

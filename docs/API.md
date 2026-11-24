@@ -184,7 +184,7 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   C# structs cannot inherit, so an edge or an arc gives its segment rather than being one.
   `Edge` and `Arc` print only their ids, as `Edge { U = 1, V = 2 }`.
 - **Storage.** A vertex is its id: there are no vertex objects. Each public class forwards
-  every call to an internal engine, `MutableGraph` or `FrozenGraph` (folder `Graph/`),
+  every call to an internal engine, `MutableGraph` or `FrozenGraph` (folder `Graph/Engines/`),
   which stores the graph and runs its queries; the algorithms read the engines through
   the internal `IGraphView`. Coordinates live in one flat `Int128` array. Links are stored
   as arcs: one list of out-neighbors and one of in-neighbors per vertex. An undirected

@@ -1,5 +1,3 @@
-using BeaconAttraction.Parallelism;
-
 namespace BeaconAttraction;
 
 /// <summary>
@@ -18,15 +16,8 @@ public sealed class FrozenGeometricGraph : IGeometricGraph
 {
     private readonly FrozenGraph _graph;
 
-    /// <summary>A copy of <paramref name="source"/>; the other parameters are those of <see cref="FrozenGraph"/>.</summary>
-    internal FrozenGeometricGraph(
-        GeometricGraph source,
-        int? scanOutDegree = null,
-        int? leafSize = null,
-        NeighborIndexKind index = NeighborIndexKind.Automatic,
-        ParallelThresholds? thresholds = null,
-        ParallelOptions? parallel = null) =>
-        _graph = new FrozenGraph(source.View, scanOutDegree, leafSize, index, thresholds, parallel);
+    /// <summary>A graph over <paramref name="graph"/>, which must be undirected.</summary>
+    internal FrozenGeometricGraph(FrozenGraph graph) => _graph = graph;
 
     /// <inheritdoc/>
     public int Dimension => _graph.Dimension;
@@ -44,7 +35,7 @@ public sealed class FrozenGeometricGraph : IGeometricGraph
     public IEnumerable<Edge> Edges => _graph.EnumerateEdges();
 
     /// <summary>The engine that stores the copy and runs its queries.</summary>
-    internal FrozenGraph View => _graph;
+    internal FrozenGraph Engine => _graph;
 
     /// <inheritdoc/>
     public IReadOnlyList<decimal> Coordinates(int vertex) => _graph.DecimalCoordinates(vertex);

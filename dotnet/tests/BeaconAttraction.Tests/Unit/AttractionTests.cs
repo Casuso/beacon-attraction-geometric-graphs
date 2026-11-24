@@ -159,7 +159,7 @@ public class AttractionTests
     {
         var g = ThreeEnds();
         var fast = g.AttractionForest(0);
-        g.View.ReferenceMode = true;
+        g.Engine.ReferenceMode = true;
         var reference = g.AttractionForest(0);
 
         Assert.Equal(fast.Ends, reference.Ends);

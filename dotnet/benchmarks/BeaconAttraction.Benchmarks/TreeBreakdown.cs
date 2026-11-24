@@ -51,7 +51,7 @@ internal static class TreeBreakdown
                 Console.WriteLine(Invariant($"| {family} | {threads} | library | {library:F2} | | | | | | | | |"));
                 foreach (var (name, measure) in _variants)
                 {
-                    var runs = Enumerable.Range(0, 11).Select(_ => measure(graph.View, beacon, parallel)).ToList();
+                    var runs = Enumerable.Range(0, 11).Select(_ => measure(graph.Engine, beacon, parallel)).ToList();
                     if (runs.Any(r => !r.Vertices.SequenceEqual(reference.Vertices) || !r.Nexts.SequenceEqual(reference.Nexts)))
                     {
                         throw new InvalidOperationException($"Variant '{name}' gives another tree on {family}.");

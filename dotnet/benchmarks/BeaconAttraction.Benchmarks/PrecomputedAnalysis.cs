@@ -66,7 +66,7 @@ internal static class PrecomputedAnalysis
         foreach (var (family, size) in _small.Concat(_large).Concat(_largest))
         {
             var (frozen, beacon) = Precomputed(family, size);
-            var graph = frozen.View;
+            var graph = frozen.Engine;
             var n = graph.VertexCount;
 
             // StepLoop: the forest's loop of single steps, forced parallel (1) or sequential.
@@ -117,15 +117,15 @@ internal static class PrecomputedAnalysis
             var (source, beacon) = GraphFamilies.Mutable(family, size);
             var defaults = PrecomputedIndex.DefaultThresholds;
             var graphs = _handOffs
-                .Select(t => new FrozenGeometricGraph(source, index: NeighborIndexKind.Precomputed, thresholds: defaults with { TreeLevel = t }, parallel: _eight))
+                .Select(t => new FrozenGeometricGraph(new FrozenGraph(source.Engine, index: NeighborIndexKind.Precomputed, thresholds: defaults with { TreeLevel = t }, parallel: _eight)))
                 .ToList();
             Settle();
             var times = Compare([
                 () => graphs[0].AttractionBeaconTree(beacon),
                 .. graphs.Select(g => (Func<object>)(() => g.AttractionBeaconTree(beacon, _eight))),
                 () => graphs[^1].AttractionBeaconTree(beacon),
-                () => TreeKeepingSteps(graphs[0].View, beacon),
-                () => TreeReadingSteps(graphs[0].View, beacon)]);
+                () => TreeKeepingSteps(graphs[0].Engine, beacon),
+                () => TreeReadingSteps(graphs[0].Engine, beacon)]);
             Console.WriteLine(Invariant(
                 $"| {family} | {source.VertexCount:N0} | {WidestLevel(graphs[0].AttractionBeaconTree(beacon)):N0} | {Micro(times[0])} | {string.Join("; ", _handOffs.Select((t, i) => $"{t}: {Micro(times[i + 1])} ({times[0] / times[i + 1]:F2}×)"))} | {Micro(times[^3])} | {Micro(times[^2])} | {Micro(times[^1])} ({times[^2] / times[^1]:F2}×) |"));
         }
@@ -300,7 +300,7 @@ internal static class PrecomputedAnalysis
     {
         var (source, beacon) = GraphFamilies.Mutable(family, size);
         var graph = source.ToFrozen(NeighborIndexKind.Precomputed, _eight);
-        if (!TreeReadingSteps(graph.View, beacon).SequenceEqual(graph.AttractionBeaconTree(beacon).Vertices))
+        if (!TreeReadingSteps(graph.Engine, beacon).SequenceEqual(graph.AttractionBeaconTree(beacon).Vertices))
         {
             throw new InvalidOperationException($"The probe's tree differs from the library's on {family}.");
         }

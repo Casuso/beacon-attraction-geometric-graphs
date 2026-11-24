@@ -104,7 +104,7 @@ public class DirectedProperties
                 TreeOfEachVertexMatchesTheForest(d, forest);
                 PathsAreBranches(d, forest);
                 MovesGetCloser(d, forest, d.HasArc);
-                ReferenceModeAgrees(d.View, forest);
+                ReferenceModeAgrees(d.Engine, forest);
             }
 
             KernelsMatchTheirDefinition(d, v => Component(v, u => d.OutNeighbors(u).Concat(d.InNeighbors(u))));
@@ -159,9 +159,9 @@ public class DirectedProperties
             AssertSameResults(d, d.ToFrozen(NeighborIndexKind.Precomputed));
 
             // Every vertex searched through its index (in 3D, a cone k-d tree with one neighbor per leaf).
-            AssertSameResults(d, new FrozenDirectedGeometricGraph(d, scanOutDegree: 0, leafSize: 1));
+            AssertSameResults(d, new FrozenDirectedGeometricGraph(new FrozenGraph(d.Engine, scanOutDegree: 0, leafSize: 1)));
 
-            f.View.ReferenceMode = true;
+            f.Engine.ReferenceMode = true;
             for (var b = 0; b < d.VertexCount; b++)
             {
                 Assert.Equal(Describe(d.AttractionForest(b)), Describe(f.AttractionForest(b)));

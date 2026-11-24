@@ -33,11 +33,11 @@ public class DirectedGeometricGraphTests
     public void AddArc_ReturnsFalseWhenItAlreadyExists()
     {
         var g = OneWayTriangle();
-        var version = g.View.Version;
+        var version = g.Engine.Version;
 
         Assert.False(g.AddArc(0, 1));
         Assert.Equal(3, g.ArcCount);
-        Assert.Equal(version, g.View.Version);
+        Assert.Equal(version, g.Engine.Version);
     }
 
     [Fact]
@@ -143,13 +143,13 @@ public class DirectedGeometricGraphTests
     public void AcceptedOperations_ChangeTheVersion()
     {
         var g = OneWayTriangle();
-        var version = g.View.Version;
+        var version = g.Engine.Version;
 
         g.MoveVertex(2, 2, 5);
         g.RemoveArc(0, 1);
         g.AddArc(1, 0);
 
-        Assert.Equal(version + 3, g.View.Version);
+        Assert.Equal(version + 3, g.Engine.Version);
     }
 
     [Fact]

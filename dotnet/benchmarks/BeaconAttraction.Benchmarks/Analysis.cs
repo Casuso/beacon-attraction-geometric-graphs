@@ -37,7 +37,7 @@ internal static class Analysis
             var (graph, beacon) = GraphFamilies.Frozen(family);
             var tree = graph.AttractionBeaconTree(beacon);
             var widths = LevelWidths(tree);
-            var index = graph.View.NeighborIndex.GetType().Name;
+            var index = graph.Engine.NeighborIndex.GetType().Name;
             Console.WriteLine(Invariant(
                 $"| {family} | {graph.VertexCount:N0} | {graph.EdgeCount:N0} | {2.0 * graph.EdgeCount / graph.VertexCount:F1} | {index} | {tree.Vertices.Count:N0} | {widths.Count:N0} | {widths.DefaultIfEmpty(0).Max():N0} | {widths.Count(w => w >= 64):N0} |"));
         }
@@ -59,7 +59,7 @@ internal static class Analysis
         foreach (var family in new[] { "grid2d", "rgg-dense", "rgg-sparse", "cycle", "line" })
         {
             var (graph, _) = GraphFamilies.Frozen(family, size: family == "line" ? 1.0 : 0.02);
-            var view = graph.View;
+            var view = graph.Engine;
             var witnesses = Enumerable.Range(0, graph.VertexCount).OrderBy(v => view.OutNeighborSpan(v).Length).ToArray();
             var positions = new List<int>();
             var members = 0;
@@ -108,7 +108,7 @@ internal static class Analysis
             {
                 foreach (var segment in dead)
                 {
-                    DeadEdgePoint(graph.View, beacon, segment.U, segment.V);
+                    DeadEdgePoint(graph.Engine, beacon, segment.U, segment.V);
                 }
             });
             Console.WriteLine(Invariant(
@@ -133,7 +133,7 @@ internal static class Analysis
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle" })
         {
             var (graph, beacon) = GraphFamilies.Frozen(family);
-            var view = graph.View;
+            var view = graph.Engine;
             var steps = new Step[graph.VertexCount];
             var stepsSequential = Median(() =>
             {

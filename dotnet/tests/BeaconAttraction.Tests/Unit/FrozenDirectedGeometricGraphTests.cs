@@ -92,7 +92,7 @@ public class FrozenDirectedGeometricGraphTests
 
         g.AddArc(1, 2);
 
-        foreach (IGraphView view in new IGraphView[] { g.View, g.ToFrozen().View, g.ToFrozen(NeighborIndexKind.Precomputed).View })
+        foreach (IGraphView view in new IGraphView[] { g.Engine, g.ToFrozen().Engine, g.ToFrozen(NeighborIndexKind.Precomputed).Engine })
         {
             var order = view.VerticesByOutDegree().ToArray();
             Assert.Equal(Enumerable.Range(0, 6), order.Order());

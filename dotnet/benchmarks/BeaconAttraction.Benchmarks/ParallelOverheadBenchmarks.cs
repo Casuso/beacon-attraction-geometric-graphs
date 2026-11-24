@@ -31,7 +31,7 @@ public class ParallelOverheadBenchmarks
     public void Setup()
     {
         var (graph, beacon) = GraphFamilies.Frozen("grid2d");
-        _graph = graph.View;
+        _graph = graph.Engine;
         _beacon = beacon;
         _search = _graph.NeighborIndex.CreateSearch<Int128>(beacon);
         _results = new int[Count];

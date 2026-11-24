@@ -5,14 +5,26 @@ using BeaconAttraction.Numerics;
 namespace BeaconAttraction.Validation;
 
 /// <summary>
-/// The validator of a graph (MODEL.md §2, "Validation"). A hash set of the vertices by
-/// position finds a coincident vertex in expected <c>O(1)</c>, and with the lattice of the
-/// positions, the few vertices that can lie inside a segment: those at its lattice points.
-/// A vertex is checked against every segment, kept in a list of their own so that the scan
-/// visits only the segments; a bounding-box test (integer comparisons only) rejects most
-/// before the exact collinearity test. Every candidate gets the exact test.
+/// The geometric checks of a graph (MODEL.md §2, M2 and "Validation"): coincident positions
+/// and vertices inside segments. One per graph, created with it; it checks each operation
+/// against the graph's current state, and every decision is an exact integer test.
 /// </summary>
-internal sealed class GraphValidator : IGraphValidator
+/// <remarks>
+/// <para>
+/// It keeps structures of its own over the positions and the segments, so the graph tells it
+/// when a vertex is added or moves, and when a segment is added or removed. A segment is
+/// where an edge lies, or one arc or two opposite arcs: the graph adds it with its first
+/// link and removes it with its last.
+/// </para>
+/// <para>
+/// A hash set of the vertices by position finds a coincident vertex in expected
+/// <c>O(1)</c>, and with the lattice of the positions, the few vertices that can lie inside a
+/// segment: those at its lattice points. A vertex is checked against every segment, kept in
+/// a list of their own so that the scan visits only the segments; a bounding-box test
+/// (integer comparisons only) rejects most before the exact collinearity test.
+/// </para>
+/// </remarks>
+internal sealed class GraphValidator
 {
     private readonly MutableGraph _graph;
 
@@ -35,26 +47,31 @@ internal sealed class GraphValidator : IGraphValidator
         _lattice = new PositionLattice(graph.Dimension);
     }
 
+    /// <summary>The graph has stored a new vertex, at its position.</summary>
     public void VertexAdded(int vertex)
     {
         _positions.Add(vertex);
         _lattice.Extend(_graph.ScaledCoordinates(vertex));
     }
 
+    /// <summary>A vertex is about to move: the graph still holds its old position.</summary>
     public void VertexMoving(int vertex) => _positions.Remove(vertex);
 
+    /// <summary>A vertex has moved: the graph holds its new position.</summary>
     public void VertexMoved(int vertex)
     {
         _positions.Add(vertex);
         _lattice.Extend(_graph.ScaledCoordinates(vertex));
     }
 
+    /// <summary>The graph has stored the first link on a new segment.</summary>
     public void SegmentAdded(Segment segment)
     {
         _segmentPlaces.Add(segment, _segments.Count);
         _segments.Add(segment);
     }
 
+    /// <summary>The graph has removed the last link on a segment.</summary>
     public void SegmentRemoved(Segment segment)
     {
         var place = _segmentPlaces[segment];
@@ -65,6 +82,7 @@ internal sealed class GraphValidator : IGraphValidator
         _segmentPlaces.Remove(segment);
     }
 
+    /// <summary>Violations of adding a vertex at <paramref name="position"/>, with id <paramref name="newVertex"/>.</summary>
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
     {
         var violations = new List<Violation>();
@@ -85,6 +103,7 @@ internal sealed class GraphValidator : IGraphValidator
         return violations;
     }
 
+    /// <summary>Violations of adding the segment <c>u–v</c> (self-loops and existing links are handled by the graph).</summary>
     public IReadOnlyList<Violation> CheckAddSegment(int u, int v)
     {
         var violations = new List<Violation>();
@@ -102,6 +121,7 @@ internal sealed class GraphValidator : IGraphValidator
         return violations;
     }
 
+    /// <summary>Violations of moving <paramref name="vertex"/> to <paramref name="position"/>.</summary>
     public IReadOnlyList<Violation> CheckMoveVertex(int vertex, ReadOnlySpan<Int128> position)
     {
         var violations = new List<Violation>();
