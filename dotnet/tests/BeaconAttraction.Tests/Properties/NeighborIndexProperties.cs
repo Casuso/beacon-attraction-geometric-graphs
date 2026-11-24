@@ -6,10 +6,11 @@ using CsCheck;
 namespace BeaconAttraction.Tests.Properties;
 
 /// <summary>
-/// Every index gives the same steps (MODEL.md §7). Random 2D and 3D graphs on a small grid,
-/// with many edges per vertex (ties and right angles are frequent), at two scales: 1, where
-/// queries run in Int128, and 2^40, where they run in BigInteger (scaling changes no
-/// predicate result, MODEL.md §8.1).
+/// Every index gives the same steps (MODEL.md §7). Random graphs on a small grid, from 2D to
+/// 6D, with many edges per vertex (ties and right angles are frequent), at two scales: 1,
+/// where queries run in Int128, and 2^40, where they run in BigInteger (scaling changes no
+/// predicate result, MODEL.md §8.1). The cone k-d tree is checked in every dimension it
+/// serves up to 6D, the highest its thresholds were measured in.
 /// </summary>
 public class NeighborIndexProperties
 {
@@ -39,7 +40,7 @@ public class NeighborIndexProperties
     [Fact]
     public void PrecomputedIndex_GivesTheSameStepsAsTheLinearScan()
     {
-        Gen.Select(Gen.Bool, GraphGen(), GraphGen3D()).Sample((planar, g2, g3) =>
+        Gen.Select(Gen.Bool, GraphGen(), GridGraphGen(3)).Sample((planar, g2, g3) =>
         {
             var g = planar ? g2 : g3;
             var f = new FrozenGeometricGraph(new FrozenGraph(g.Engine, index: NeighborIndexKind.Precomputed));
@@ -70,14 +71,18 @@ public class NeighborIndexProperties
 
     /// <summary>
     /// The frozen copy's cone k-d tree against the mutable graph's linear scan, for every beacon
-    /// and vertex, with small scan out-degrees and small leaves so the trees are deep. 3D graphs on a
-    /// small grid: many neighbors share a face coordinate or lie on a face's boundary, and ties
-    /// are frequent.
+    /// and vertex, with small scan out-degrees and small leaves so the trees are deep. Graphs on
+    /// a small grid: many neighbors share a face coordinate or lie on a face's boundary, and
+    /// ties are frequent.
     /// </summary>
-    [Fact]
-    public void KDTree_GivesTheSameStepsAsTheLinearScan()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void KDTree_GivesTheSameStepsAsTheLinearScan(int dimension)
     {
-        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
+        Gen.Select(GridGraphGen(dimension), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
             AssertSameSteps(g, new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree, leafSize)), vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
@@ -87,25 +92,33 @@ public class NeighborIndexProperties
     /// The same at one vertex with many neighbors in random directions (deep trees, few ties),
     /// toward beacons in random directions.
     /// </summary>
-    [Fact]
-    public void KDTree_GivesTheSameStepsAsTheLinearScan_AtAHub()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void KDTree_GivesTheSameStepsAsTheLinearScan_AtAHub(int dimension)
     {
-        Gen.Select(HubGen(), Gen.Int[1, 8]).Sample((g, leafSize) =>
+        Gen.Select(HubGen(dimension), Gen.Int[1, 8]).Sample((g, leafSize) =>
         {
             AssertSameSteps(g, new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree: 0, leafSize)), vertices: [0]);
         }, iter: Iterations);
     }
 
     /// <summary>
-    /// In the 3D frozen copy, the run of every vertex with more than the scan out-degree is grouped
-    /// by face, and every cut splits its part as MODEL.md §7 says: the neighbors before the
-    /// middle one have face coordinates at most its own, and those after it at least. The other
-    /// runs keep the source's order.
+    /// In a frozen copy from 3D on, the run of every vertex with more than the scan out-degree
+    /// is grouped by face, and every cut splits its part as MODEL.md §7 says: the neighbors
+    /// before the middle one have face coordinates at most its own, and those after it at
+    /// least. The other runs keep the source's order.
     /// </summary>
-    [Fact]
-    public void FrozenNeighbors_AreArrangedAsTheConeKDTree()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void FrozenNeighbors_AreArrangedAsTheConeKDTree(int dimension)
     {
-        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
+        Gen.Select(GridGraphGen(dimension), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
             var f = new FrozenGeometricGraph(new FrozenGraph(g.Engine, scanOutDegree, leafSize));
             var index = Assert.IsType<KDTreeIndex>(f.Engine.NeighborIndex);
@@ -185,20 +198,20 @@ public class NeighborIndexProperties
     }
 
     /// <summary>
-    /// Up to 40 distinct points of a 7×7×7 grid, scaled by 1 or 2^40, and up to 300 random
-    /// edges; edges the graph rejects are skipped.
+    /// Up to 40 distinct points of a grid of side 7 in <paramref name="dimension"/> dimensions,
+    /// scaled by 1 or 2^40, and up to 300 random edges; edges the graph rejects are skipped.
     /// </summary>
-    private static Gen<GeometricGraph> GraphGen3D() =>
+    private static Gen<GeometricGraph> GridGraphGen(int dimension) =>
         Gen.Select(
-            Gen.Int[-3, 3].Array[3].Array[1, 40],
+            Gen.Int[-3, 3].Array[dimension].Array[1, 40],
             Gen.Select(Gen.Int[0, 39], Gen.Int[0, 39]).Array[0, 300],
             Gen.OneOf(Gen.Const(1L), Gen.Const(1L << 40)))
         .Select((points, edges, scale) =>
         {
-            var g = new GeometricGraph(dimension: 3, decimals: 0);
-            foreach (var p in points.DistinctBy(p => (p[0], p[1], p[2])))
+            var g = new GeometricGraph(dimension, decimals: 0);
+            foreach (var p in points.DistinctBy(p => string.Join(",", p)))
             {
-                g.AddVertex(p[0] * (decimal)scale, p[1] * (decimal)scale, p[2] * (decimal)scale);
+                g.AddVertex([.. p.Select(x => x * (decimal)scale)]);
             }
 
             foreach (var (u, v) in edges)
@@ -213,20 +226,20 @@ public class NeighborIndexProperties
         });
 
     /// <summary>
-    /// Vertex 0 at the origin with 20 to 80 neighbors at random points of [−1000, 1000]³, and
+    /// Vertex 0 at the origin with 20 to 80 neighbors at random points of [−1000, 1000]^d, and
     /// up to 20 more vertices as beacons. Points and edges the graph rejects are skipped.
     /// </summary>
-    private static Gen<GeometricGraph> HubGen() =>
-        Gen.Select(Gen.Int[-1000, 1000].Array[3].Array[20, 80], Gen.Int[-1000, 1000].Array[3].Array[1, 20])
+    private static Gen<GeometricGraph> HubGen(int dimension) =>
+        Gen.Select(Gen.Int[-1000, 1000].Array[dimension].Array[20, 80], Gen.Int[-1000, 1000].Array[dimension].Array[1, 20])
         .Select((neighbors, beacons) =>
         {
-            var g = new GeometricGraph(dimension: 3, decimals: 0);
-            g.AddVertex(0, 0, 0);
+            var g = new GeometricGraph(dimension, decimals: 0);
+            g.AddVertex(new decimal[dimension]);
             foreach (var p in neighbors.Concat(beacons))
             {
                 try
                 {
-                    g.AddVertex(p[0], p[1], p[2]);
+                    g.AddVertex([.. p.Select(x => (decimal)x)]);
                 }
                 catch (GraphValidationException)
                 {

@@ -1,8 +1,9 @@
 # Plan
 
 Library for **beacon attraction in geometric graphs**, based on the author's MSc thesis.
-Published on GitHub. C# is the first implementation; a pure Python implementation follows;
-Rust is a possible later addition.
+Published on GitHub. C# is the first implementation; a pure Python implementation and a Rust
+implementation follow. Every implementation passes the same conformance suite and is measured
+on the same benchmark scenarios.
 
 The model is specified in [`docs/MODEL.md`](docs/MODEL.md). Open questions are in
 [`TODO.md`](TODO.md).
@@ -15,6 +16,8 @@ The model is specified in [`docs/MODEL.md`](docs/MODEL.md). Open questions are i
    `conformance/`. Every implementation must pass all of them.
 4. **One implementation at a time.** Finish C# v1 before starting Python.
 5. **Discuss before coding.** Each phase starts with a design discussion.
+6. **Shared scenarios.** Tests and benchmarks use the same graphs in every language: the
+   conformance suite and its property list for correctness, `scenarios/` for performance.
 
 ## Repository layout
 
@@ -27,15 +30,19 @@ beacon-attraction-geometric-graphs/
 ├── docs/
 │   ├── MODEL.md               # the specification
 │   ├── API.md                 # the C# API design
+│   ├── PERFORMANCE.md         # measured numbers on the benchmark scenarios, for users
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
 ├── conformance/               # language-neutral JSON test cases
+│   ├── PROPERTIES.md          # the properties every implementation tests on random graphs
 │   ├── predicates/
 │   ├── validation/
 │   ├── attraction/
 │   └── kernels/
+├── scenarios/                 # language-neutral benchmark graphs: the catalog (graphs generated)
 ├── tools/
 │   ├── conformance/           # exact reference and generator of the JSON cases
+│   ├── scenarios/             # generator of the scenario graphs
 │   └── research/              # research prototypes and measurements
 ├── dotnet/                    # C# implementation (first)
 │   ├── BeaconAttraction.slnx
@@ -45,9 +52,9 @@ beacon-attraction-geometric-graphs/
 │   ├── .editorconfig
 │   ├── src/BeaconAttraction/
 │   ├── tests/BeaconAttraction.Tests/       # Unit/, Properties/, Conformance/
-│   └── benchmarks/BeaconAttraction.Benchmarks/
+│   └── benchmarks/BeaconAttraction.Benchmarks/  # Scenarios/, Queries/, Report/, Tuning/
 ├── python/                    # pure Python implementation (later)
-├── rust/                      # optional, later
+├── rust/                      # Rust implementation (later)
 ├── .github/workflows/         # one CI workflow per language
 └── beacon-attraction-geometric-graphs.code-workspace
 ```
@@ -159,7 +166,33 @@ beacon-attraction-geometric-graphs/
       - `Segment`, `Edge` and `Arc` values; conformance cases for arcs; property tests that
         an undirected graph and its directed copy give the same results.
 
-### Phase 3: Publishing
+### Phase 3: Shared tests and benchmarks
+Every implementation is tested and measured on the same graphs. Random graphs for property
+tests stay per language (each framework generates and shrinks its own); what is shared is the
+list of properties and the recipe for their graphs.
+- [x] Close the C# test gaps: the cone k-d tree against the linear scan from 3D to 6D (it was
+      checked in 3D only), and a frozen copy queried from many threads at once (documented,
+      not tested).
+- [ ] Shared correctness (`conformance/`):
+      - `conformance/PROPERTIES.md`: every property the implementations test on random
+        graphs, with its oracle and the recipe for its graphs.
+      - Structure cases: hubs from 2D to 6D with 64 neighbors, so every implementation's
+        indexes search rather than scan; random graphs of 80 to 300 vertices with their
+        attracted sets and kernels; directed versions.
+- [ ] Shared benchmarks (`scenarios/`):
+      - A catalog of scenario graphs (`scenarios/catalog.json`): the families of the C#
+        benchmarks, directed versions, and sizes up to about a million vertices, each with
+        its beacons and a checksum.
+      - One generator, `tools/scenarios/build.py`, in plain Python with its own seeded random
+        numbers. The graphs are generated on demand (too big to commit) and checked against
+        the checksums, so every language measures the same graphs.
+      - The C# query benchmarks read the scenarios. The tuning experiments behind
+        `docs/research/` keep their own graphs, so those notes stay reproducible.
+      - `docs/PERFORMANCE.md`: measured numbers on the big scenarios, for users.
+- [ ] Organize the C# tests (unit tests by library topic) and benchmarks (scenarios, query
+      benchmarks, the performance report, tuning experiments).
+
+### Phase 4: Publishing
 - [ ] README with examples, NuGet package.
 - [ ] CI on GitHub Actions: build, format check and tests on Linux, Windows and macOS;
       regenerate `conformance/` with Python and fail if it differs; coverage report.
@@ -167,7 +200,7 @@ beacon-attraction-geometric-graphs/
 - [ ] `CITATION.cff` (citable software referencing the thesis).
 - [ ] Publish the explainer as part of the documentation.
 
-### Phase 4: Coverage (later)
+### Phase 5: Coverage (later)
 - [ ] Coverage as set cover over precomputed `A_V(b)` sets.
 - [ ] Heuristics: greedy (`H(n)` approximation), the `⌊n/2⌋` spanning-tree 2-coloring
       construction for the vertex variant.
@@ -175,8 +208,13 @@ beacon-attraction-geometric-graphs/
 - [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
       reductions).
 
-### Phase 5: Python (later)
-- [ ] Pure Python implementation passing the conformance suite.
+### Phase 6: Python (later)
+- [ ] Pure Python implementation passing the conformance suite, testing the shared
+      properties, measured on the shared scenarios.
+
+### Phase 7: Rust (later)
+- [ ] Rust implementation passing the conformance suite, testing the shared properties,
+      measured on the shared scenarios.
 
 ### Later options
 - Attracted tree in parallel, for large narrow trees: direction-optimizing search (switch to
@@ -185,5 +223,5 @@ beacon-attraction-geometric-graphs/
   take a real share.
 - Floating-point filter in front of the exact predicates.
 - 3D direction map, if benchmarks show the k-d tree's backing up dominates.
-- Rust implementation or Rust core for Python.
+- A Rust core for the Python package.
 - Visualization helpers.

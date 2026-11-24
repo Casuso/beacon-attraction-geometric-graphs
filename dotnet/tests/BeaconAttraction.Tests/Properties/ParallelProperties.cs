@@ -61,6 +61,34 @@ public class ParallelProperties
     }
 
     /// <summary>
+    /// A frozen copy queried from many threads at once gives every query the result it gives
+    /// alone (docs/API.md: any number of threads can query a frozen copy). Each query here is
+    /// sequential; the threads are the callers', 8 of them sharing one copy, with every beacon
+    /// asked three times. The directed copy too: its in-arrays are read by the reverse search.
+    /// Fewer graphs than the other tests: what varies here is the threads, not the graph.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void FrozenCopy_QueriedFromManyThreads_GivesTheSameResults(int dimension)
+    {
+        Gen.Select(GraphGen(dimension), Gen.Int[0, 1_099].Array[8]).Sample((g, beacons) =>
+        {
+            foreach (IAttractionGraph frozen in new IAttractionGraph[] { g.ToFrozen(), g.ToDirected().ToFrozen() })
+            {
+                var alone = beacons.Select(b => Answers(frozen, b)).ToArray();
+                var together = new string[3 * beacons.Length];
+                Parallel.For(0, together.Length, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+                    together[i] = Answers(frozen, beacons[i % beacons.Length]));
+                for (var i = 0; i < together.Length; i++)
+                {
+                    Assert.Equal(alone[i % beacons.Length], together[i]);
+                }
+            }
+        }, iter: 8);
+    }
+
+    /// <summary>
     /// Vertices on a line, joined in order: every vertex is in the kernel, so every candidate
     /// tests every witness, and <c>IsInKernel</c> goes parallel after its first witnesses. The
     /// line is connected, so the component kernels are the same computation (the random graphs
@@ -299,6 +327,15 @@ public class ParallelProperties
 
         return cell;
     }
+
+    /// <summary>The answers of one beacon's queries, as text: its forest, its tree, a path toward it and the kernel test.</summary>
+    private static string Answers(IAttractionGraph g, int beacon) =>
+        string.Join(
+            " | ",
+            Describe(g.AttractionForest(beacon)),
+            Describe(g.AttractionBeaconTree(beacon)),
+            Describe(g.AttractionPath(beacon, (beacon + 1) % g.VertexCount)),
+            g.IsInKernel(beacon));
 
     /// <summary>Every kernel method, sequential against parallel, on each graph (a graph and its frozen copy).</summary>
     private static void AssertSameKernels(IAttractionGraph[] graphs, int[] beacons)
