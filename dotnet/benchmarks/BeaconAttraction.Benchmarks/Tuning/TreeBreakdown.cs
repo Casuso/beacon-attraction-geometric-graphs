@@ -40,7 +40,7 @@ internal static class TreeBreakdown
         Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var family in new[] { "grid2d", "grid3d", "cycle", "rgg-dense" })
         {
-            var (graph, beacon) = GraphFamilies.Frozen(family);
+            var (graph, beacon) = TuningGraphs.Frozen(family);
             var reference = graph.AttractionBeaconTree(beacon);
             var sequential = Median(() => graph.AttractionBeaconTree(beacon));
             Console.WriteLine(Invariant($"| {family} | — | library, sequential (null) | {sequential:F2} | | | | | | | | |"));

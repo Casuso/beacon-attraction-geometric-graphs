@@ -19,7 +19,7 @@ Section 8 (2026-11-22): the frozen graph keeps the kernel tests' witness order.
   configurations of one row are timed in interleaved rounds, with batches of the same number
   of calls (about 1 ms of the fastest), until each has 15 batches and 2 s have passed. Two
   full collections follow each table's build. Section 6 explains why each of these is needed.
-- **Graphs:** the benchmark families (`GraphFamilies`, `docs/research/parallel-benchmarks.md`,
+- **Graphs:** the benchmark families (`TuningGraphs`, `docs/research/parallel-benchmarks.md`,
   section 1) at sizes the table allows: about 2,000 vertices (`grid2d` 1,764, `grid3d`
   1,728, `rgg-dense`, `cycle`, `line` 2,000), about 8,000 (`grid2d` 8,100, the others
   8,000), and 16,000 (`grid2d` 16,129, `cycle` 16,000). The central beacon. Every family runs

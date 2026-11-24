@@ -30,7 +30,7 @@ public class ParallelOverheadBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var (graph, beacon) = GraphFamilies.Frozen("grid2d");
+        var (graph, beacon) = TuningGraphs.Frozen("grid2d");
         _graph = graph.Engine;
         _beacon = beacon;
         _search = _graph.NeighborIndex.CreateSearch<Int128>(beacon);

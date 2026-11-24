@@ -3,25 +3,28 @@ using BenchmarkDotNet.Attributes;
 namespace BeaconAttraction.Benchmarks;
 
 /// <summary>
-/// Phase 4: the attraction forest of the family's central beacon, sequentially
-/// (<see cref="Threads"/> 1) and on 2, 4 and 8 threads.
+/// The attraction forest of the scenario's central beacon (scenarios/README.md), on its frozen
+/// copy, sequentially (<see cref="Threads"/> 1) and on 2, 4 and 8 threads.
 /// </summary>
 public class ForestBenchmarks
 {
-    private FrozenGeometricGraph _graph = null!;
+    private IAttractionGraph _graph = null!;
     private int _beacon;
     private ParallelOptions? _parallel;
 
-    [Params("grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle")]
-    public string Family { get; set; } = "grid2d";
+    [ParamsSource(nameof(Scenarios))]
+    public string Scenario { get; set; } = "king-grid-90k";
 
     [Params(1, 2, 4, 8)]
     public int Threads { get; set; }
 
+    public static IEnumerable<string> Scenarios => QueryScenarios.Large;
+
     [GlobalSetup]
     public void Setup()
     {
-        (_graph, _beacon) = GraphFamilies.Frozen(Family);
+        _graph = Benchmarks.Scenario.Frozen(Scenario);
+        _beacon = Benchmarks.Scenario.Load(Scenario).Beacons[0];
         _parallel = Threads == 1 ? null : new ParallelOptions { MaxDegreeOfParallelism = Threads };
     }
 

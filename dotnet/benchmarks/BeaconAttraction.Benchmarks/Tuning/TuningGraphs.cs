@@ -1,12 +1,14 @@
 namespace BeaconAttraction.Benchmarks;
 
 /// <summary>
-/// The graph families the benchmarks use, built once per run (benchmarks run in one process)
-/// and frozen. Integer coordinates, no decimals; every family's coordinate spread stays below
+/// The graph families of the tuning experiments, the ones behind the numbers in
+/// docs/research/, built once per run (benchmarks run in one process) and frozen. The query
+/// benchmarks and the performance report use the shared scenarios instead (<see cref="Scenario"/>);
+/// these stay as they were, so those notes stay reproducible. Integer coordinates, no decimals; every family's coordinate spread stays below
 /// 2^20, so 2D and 3D queries run in Int128. Built without validation, for speed: the
 /// generators avoid the cases validation would reject where they can.
 /// </summary>
-internal static class GraphFamilies
+internal static class TuningGraphs
 {
     private static readonly Dictionary<(string, double), (FrozenGeometricGraph Graph, int Beacon)> _cache = [];
 

@@ -17,7 +17,7 @@ internal static class PrecomputedAnalysis
 {
     private static readonly ParallelOptions _eight = new() { MaxDegreeOfParallelism = 8 };
 
-    // About 2,000, 8,000 and 16,000 vertices per family (GraphFamilies' size factors).
+    // About 2,000, 8,000 and 16,000 vertices per family (TuningGraphs' size factors).
     private static readonly (string Family, double Size)[] _small =
         [("grid2d", 0.02), ("grid3d", 0.03), ("rgg-dense", 0.02), ("cycle", 0.02), ("line", 1.0)];
 
@@ -114,7 +114,7 @@ internal static class PrecomputedAnalysis
         Console.WriteLine("|---|---|---|---|---|---|---|---|");
         foreach (var (family, size) in _small.Concat(_large).Concat(_largest))
         {
-            var (source, beacon) = GraphFamilies.Mutable(family, size);
+            var (source, beacon) = TuningGraphs.Mutable(family, size);
             var defaults = PrecomputedIndex.DefaultThresholds;
             var graphs = _handOffs
                 .Select(t => new FrozenGeometricGraph(new FrozenGraph(source.Engine, index: NeighborIndexKind.Precomputed, thresholds: defaults with { TreeLevel = t }, parallel: _eight)))
@@ -157,7 +157,7 @@ internal static class PrecomputedAnalysis
         Console.WriteLine("|---|---|---|---|---|---|");
         foreach (var (family, size) in _small.Concat(_large))
         {
-            var (source, _) = GraphFamilies.Mutable(family, size);
+            var (source, _) = TuningGraphs.Mutable(family, size);
             var n = source.VertexCount;
             var small = size == _small.First(s => s.Family == family).Size;
             var automatic = Once(() => source.ToFrozen(parallel: _eight), runs: 5);
@@ -174,7 +174,7 @@ internal static class PrecomputedAnalysis
         Console.WriteLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var (family, size) in _small.Concat(_large))
         {
-            var (source, beacon) = GraphFamilies.Mutable(family, size);
+            var (source, beacon) = TuningGraphs.Mutable(family, size);
             var automatic = source.ToFrozen(parallel: _eight);
             var precomputed = source.ToFrozen(NeighborIndexKind.Precomputed, _eight);
             Settle();
@@ -298,7 +298,7 @@ internal static class PrecomputedAnalysis
 
     private static (FrozenGeometricGraph Graph, int Beacon) Precomputed(string family, double size)
     {
-        var (source, beacon) = GraphFamilies.Mutable(family, size);
+        var (source, beacon) = TuningGraphs.Mutable(family, size);
         var graph = source.ToFrozen(NeighborIndexKind.Precomputed, _eight);
         if (!TreeReadingSteps(graph.Engine, beacon).SequenceEqual(graph.AttractionBeaconTree(beacon).Vertices))
         {

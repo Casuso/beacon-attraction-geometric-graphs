@@ -34,7 +34,7 @@ internal static class Analysis
         Console.WriteLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle", "line" })
         {
-            var (graph, beacon) = GraphFamilies.Frozen(family);
+            var (graph, beacon) = TuningGraphs.Frozen(family);
             var tree = graph.AttractionBeaconTree(beacon);
             var widths = LevelWidths(tree);
             var index = graph.Engine.NeighborIndex.GetType().Name;
@@ -58,7 +58,7 @@ internal static class Analysis
         Console.WriteLine("|---|---|---|---|---|---|---|---|");
         foreach (var family in new[] { "grid2d", "rgg-dense", "rgg-sparse", "cycle", "line" })
         {
-            var (graph, _) = GraphFamilies.Frozen(family, size: family == "line" ? 1.0 : 0.02);
+            var (graph, _) = TuningGraphs.Frozen(family, size: family == "line" ? 1.0 : 0.02);
             var view = graph.Engine;
             var witnesses = Enumerable.Range(0, graph.VertexCount).OrderBy(v => view.OutNeighborSpan(v).Length).ToArray();
             var positions = new List<int>();
@@ -99,7 +99,7 @@ internal static class Analysis
         var eight = new ParallelOptions { MaxDegreeOfParallelism = 8 };
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle" })
         {
-            var (graph, beacon) = GraphFamilies.Frozen(family);
+            var (graph, beacon) = TuningGraphs.Frozen(family);
             var forest = graph.AttractionForest(beacon);
             var dead = forest.Ends.OfType<DeadPointEnd>().Select(d => d.Segment).ToList();
             var sequential = Median(() => graph.AttractionForest(beacon));
@@ -132,7 +132,7 @@ internal static class Analysis
         var eight = new ParallelOptions { MaxDegreeOfParallelism = 8 };
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle" })
         {
-            var (graph, beacon) = GraphFamilies.Frozen(family);
+            var (graph, beacon) = TuningGraphs.Frozen(family);
             var view = graph.Engine;
             var steps = new Step[graph.VertexCount];
             var stepsSequential = Median(() =>
@@ -176,7 +176,7 @@ internal static class Analysis
         var eight = new ParallelOptions { MaxDegreeOfParallelism = 8 };
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle" })
         {
-            var (graph, beacon) = GraphFamilies.Frozen(family);
+            var (graph, beacon) = TuningGraphs.Frozen(family);
             var sequential = Median(() => graph.AttractionBeaconTree(beacon));
             var parallel = Median(() => graph.AttractionBeaconTree(beacon, eight));
             Console.WriteLine(Invariant($"| {family} | {sequential:F2} ms | {parallel:F2} ms | {sequential / parallel:F2}× |"));

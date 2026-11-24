@@ -62,3 +62,5 @@ and discussion.
 - Tests run on Microsoft.Testing.Platform (opted in via `global.json`), so `dotnet test`
   takes `--solution` and xUnit's `--filter-trait`, not VSTest's `--filter`.
 - Regenerate conformance cases: `python3 tools/conformance/build.py` (repository root).
+- Generate the benchmark scenarios, needed before benchmarks: `python3 tools/scenarios/build.py`
+  (repository root; about 400 MB into `scenarios/graphs/`, not committed).

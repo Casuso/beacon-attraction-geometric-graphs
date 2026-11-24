@@ -16,10 +16,12 @@ Section 9 (2026-11-21) measures the parallel 2D tree; its three decisions are ap
 - **Arithmetic:** every family runs in `Int128`.
 - **Garbage collector:** BenchmarkDotNet's default, the workstation collector, except where
   section 5 says server GC.
-- **Code:** `dotnet/benchmarks/BeaconAttraction.Benchmarks` (`GraphFamilies`,
-  `ParallelOverheadBenchmarks`, `AttractionTreeBenchmarks`, `ForestBenchmarks`,
-  `ToFrozenBenchmarks`, `KernelBenchmarks`, `Analysis`). Graphs are built without
-  validation; the generators avoid what validation would reject (a vertex inside an edge).
+- **Code:** `dotnet/benchmarks/BeaconAttraction.Benchmarks/Tuning` (`TuningGraphs`,
+  `ParallelOverheadBenchmarks`, `Analysis`), and the query benchmarks
+  `AttractionTreeBenchmarks`, `ForestBenchmarks`, `ToFrozenBenchmarks` and
+  `KernelBenchmarks` as of commit `a3374b7`: they ran on these families then, and run on the
+  shared scenarios (`scenarios/`) now. Graphs are built without validation; the generators
+  avoid what validation would reject (a vertex inside an edge).
 
 **Graph families** (the beacon is the vertex nearest the middle):
 

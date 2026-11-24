@@ -17,7 +17,8 @@ the expected values. The behavior being tested is specified in
 These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
 including hubs of 64 neighbors from 2D to 6D, so that every implementation's neighbor index
 searches rather than scans. [`PROPERTIES.md`](PROPERTIES.md) lists what every implementation
-also checks on random graphs.
+also checks on random graphs, and [`scenarios/`](../scenarios/README.md) holds the graphs its
+benchmarks run on.
 
 ## File structure
 
