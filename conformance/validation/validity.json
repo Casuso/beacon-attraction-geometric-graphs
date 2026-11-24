@@ -49,7 +49,10 @@
       "description": "A new vertex inside edge 0–1.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["1", "3"]], "edges": [[0, 1]]},
       "operation": {"add_vertex": ["1", "0"]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 3, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}]
+      }
     },
     {
       "name": "vertex-at-crossing",
@@ -63,8 +66,8 @@
       "expected": {
         "accepted": false,
         "violations": [
-          {"kind": "vertex_inside_edge", "vertex": 4, "edge": [0, 1]},
-          {"kind": "vertex_inside_edge", "vertex": 4, "edge": [2, 3]}
+          {"kind": "vertex_inside_segment", "vertex": 4, "segment": [0, 1]},
+          {"kind": "vertex_inside_segment", "vertex": 4, "segment": [2, 3]}
         ]
       }
     },
@@ -73,7 +76,10 @@
       "description": "3D: (1,1,1) lies inside edge (0,0,0)–(2,2,2).",
       "graph": {"decimals": 0, "vertices": [["0", "0", "0"], ["2", "2", "2"]], "edges": [[0, 1]]},
       "operation": {"add_vertex": ["1", "1", "1"]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "path-on-line",
@@ -115,14 +121,30 @@
       "description": "Edge 0–2 would leave vertex 0 in the same direction as 0–1: vertex 1 lies inside it.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": [[0, 1]]},
       "operation": {"add_edge": [0, 2]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 1, "edge": [0, 2]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 1, "segment": [0, 2]}]
+      }
     },
     {
       "name": "edge-over-foreign-vertex",
       "description": "Edge 0–1 would pass through vertex 2, which is not its endpoint.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "0"], ["2", "3"]], "edges": [[2, 3]]},
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
+    },
+    {
+      "name": "edge-larger-id-first",
+      "description": "Edge 2–0, named larger id first, would pass through vertex 1: its segment is reported smaller id first.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "edges": []},
+      "operation": {"add_edge": [2, 0]},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 1, "segment": [0, 2]}]
+      }
     },
     {
       "name": "overlapping-edges",
@@ -132,8 +154,8 @@
       "expected": {
         "accepted": false,
         "violations": [
-          {"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]},
-          {"kind": "vertex_inside_edge", "vertex": 3, "edge": [0, 1]}
+          {"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]},
+          {"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}
         ]
       }
     },
@@ -156,7 +178,10 @@
       "description": "Edge 0–1 is (6,4), gcd 2: its only point with integer coordinates inside it is (3,2), vertex 2.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["6", "4"], ["3", "2"]], "edges": []},
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "edge-lattice-point-free",
@@ -170,7 +195,10 @@
       "description": "With one decimal, (3.5,2) is the midpoint of the edge from (0,0) to (7,4), which is (70,40) scaled.",
       "graph": {"decimals": 1, "vertices": [["0", "0"], ["7", "4"], ["3.5", "2"]], "edges": []},
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "edge-round-coordinates",
@@ -180,8 +208,8 @@
       "expected": {
         "accepted": false,
         "violations": [
-          {"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]},
-          {"kind": "vertex_inside_edge", "vertex": 3, "edge": [0, 1]}
+          {"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]},
+          {"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}
         ]
       }
     },
@@ -190,7 +218,10 @@
       "description": "The edge from (0,0) to (1000,0) has 999 integer points inside, more than the graph has vertices; vertex 3 is at one of them.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["1000", "0"], ["1", "1"], ["600", "0"]], "edges": []},
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 3, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}]
+      }
     },
     {
       "name": "3d-edge-lattice-point",
@@ -201,7 +232,10 @@
         "edges": []
       },
       "operation": {"add_edge": [0, 1]},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "move-ok",
@@ -236,21 +270,30 @@
       "description": "Moving vertex 2 inside edge 0–1.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1]]},
       "operation": {"move_vertex": {"vertex": 2, "to": ["2", "0"]}},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "move-edge-over-vertex",
       "description": "Moving vertex 1 makes its edge 0–1 pass through vertex 2.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "4"], ["2", "0"]], "edges": [[0, 1]]},
       "operation": {"move_vertex": {"vertex": 1, "to": ["4", "0"]}},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "move-off-lattice",
       "description": "Every coordinate is even until vertex 0 moves to (1,3): its edge to (4,0) then passes through vertex 2 at (2,2).",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "2"]], "edges": [[0, 1]]},
       "operation": {"move_vertex": {"vertex": 0, "to": ["1", "3"]}},
-      "expected": {"accepted": false, "violations": [{"kind": "vertex_inside_edge", "vertex": 2, "edge": [0, 1]}]}
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
     },
     {
       "name": "move-off-lattice-free",
@@ -271,6 +314,102 @@
       "description": "Removing an edge that does not exist: accepted, nothing changes.",
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [1, 2]]},
       "operation": {"remove_edge": [0, 2]},
+      "expected": {"accepted": true, "violations": [], "changed": false}
+    },
+    {
+      "name": "directed-add-arc",
+      "description": "Directed: an arc along a free segment.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1]]},
+      "operation": {"add_arc": [1, 2]},
+      "expected": {"accepted": true, "violations": [], "changed": true}
+    },
+    {
+      "name": "directed-opposite-arc",
+      "description": "Directed: the arc 1→0 lies on the segment of 0→1, which is already valid: accepted.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1]]},
+      "operation": {"add_arc": [1, 0]},
+      "expected": {"accepted": true, "violations": [], "changed": true}
+    },
+    {
+      "name": "directed-existing-arc",
+      "description": "Directed: the arc 0→1 again: accepted, nothing changes.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1]]},
+      "operation": {"add_arc": [0, 1]},
+      "expected": {"accepted": true, "violations": [], "changed": false}
+    },
+    {
+      "name": "directed-arc-over-foreign-vertex",
+      "description": "Directed: the arc 0→1 would pass through vertex 2.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "0"], ["2", "3"]], "arcs": [[2, 3]]},
+      "operation": {"add_arc": [0, 1]},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 2, "segment": [0, 1]}]
+      }
+    },
+    {
+      "name": "directed-arc-larger-id-first",
+      "description": "Directed: the arc 2→0 would pass through vertex 1: its segment is reported smaller id first.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["4", "0"]], "arcs": []},
+      "operation": {"add_arc": [2, 0]},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 1, "segment": [0, 2]}]
+      }
+    },
+    {
+      "name": "directed-self-loop",
+      "description": "Directed: an arc from a vertex to itself.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["1", "2"]], "arcs": [[0, 1]]},
+      "operation": {"add_arc": [1, 1]},
+      "expected": {"accepted": false, "violations": [{"kind": "self_loop", "edge": [1, 1]}]}
+    },
+    {
+      "name": "directed-vertex-inside-two-arcs",
+      "description": "Directed: a new vertex inside the segment of the arcs 0→1 and 1→0: reported once, for the segment.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["1", "3"]], "arcs": [[0, 1], [1, 0]]},
+      "operation": {"add_vertex": ["1", "0"]},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}]
+      }
+    },
+    {
+      "name": "directed-vertex-inside-one-arc",
+      "description": "Directed: a new vertex inside the segment of the single arc 1→0.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "0"], ["1", "3"]], "arcs": [[1, 0]]},
+      "operation": {"add_vertex": ["1", "0"]},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 1]}]
+      }
+    },
+    {
+      "name": "directed-move-arc-into-it",
+      "description": "Directed: moving vertex 0 to (2,2) makes the arc into it from vertex 2 (0,4) pass through vertex 3 (1,3).",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["0", "4"], ["1", "3"]],
+        "arcs": [[0, 1], [2, 0]]
+      },
+      "operation": {"move_vertex": {"vertex": 0, "to": ["2", "2"]}},
+      "expected": {
+        "accepted": false,
+        "violations": [{"kind": "vertex_inside_segment", "vertex": 3, "segment": [0, 2]}]
+      }
+    },
+    {
+      "name": "directed-remove-arc",
+      "description": "Directed: removing the arc 0→1 leaves 1→0, and its segment.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1], [1, 0]]},
+      "operation": {"remove_arc": [0, 1]},
+      "expected": {"accepted": true, "violations": [], "changed": true}
+    },
+    {
+      "name": "directed-remove-missing-arc",
+      "description": "Directed: removing 1→0 when only 0→1 exists: accepted, nothing changes.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1]]},
+      "operation": {"remove_arc": [1, 0]},
       "expected": {"accepted": true, "violations": [], "changed": false}
     }
   ]

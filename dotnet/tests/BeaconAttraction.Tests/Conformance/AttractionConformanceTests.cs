@@ -91,7 +91,7 @@ public class AttractionConformanceTests
     {
         BeaconEnd e => $"beacon {e.Vertex}",
         DeadVertexEnd e => $"dead_vertex {e.Vertex} {(e.Reason == StuckReason.Tie ? "tie" : "no_descent")}",
-        DeadPointEnd e => $"dead_point {e.Edge.U} {e.Edge.V} [{string.Join(", ", e.Point.Select(Text))}]",
+        DeadPointEnd e => $"dead_point {e.Segment.U} {e.Segment.V} [{string.Join(", ", e.Point.Select(Text))}]",
         _ => throw new InvalidOperationException($"Not an end: {end}"),
     };
 
@@ -102,7 +102,7 @@ public class AttractionConformanceTests
         {
             "beacon" => $"beacon {end.GetProperty("vertex").GetInt32()}",
             "dead_vertex" => $"dead_vertex {end.GetProperty("vertex").GetInt32()} {end.GetProperty("reason").GetString()}",
-            _ => $"dead_point {end.GetProperty("edge")[0].GetInt32()} {end.GetProperty("edge")[1].GetInt32()} "
+            _ => $"dead_point {end.GetProperty("segment")[0].GetInt32()} {end.GetProperty("segment")[1].GetInt32()} "
                 + $"[{string.Join(", ", end.GetProperty("point").EnumerateArray().Select(p => Text(Rational(p.GetString()!))))}]",
         };
     }

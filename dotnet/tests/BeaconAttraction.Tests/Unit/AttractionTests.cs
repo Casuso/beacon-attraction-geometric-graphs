@@ -4,7 +4,7 @@ namespace BeaconAttraction.Tests.Unit;
 public class AttractionTests
 {
     private static readonly BeaconEnd _beacon0 = new(0);
-    private static readonly DeadPointEnd _deadPoint34 = new(new Edge(3, 4), [0m, 4m]);
+    private static readonly DeadPointEnd _deadPoint34 = new(new Segment(3, 4), [0m, 4m]);
     private static readonly DeadVertexEnd _dead6 = new(6, StuckReason.NoDescent);
 
     [Fact]
@@ -22,27 +22,27 @@ public class AttractionTests
     }
 
     [Fact]
-    public void DeadPointEnd_HasItsEdgeAndPoint()
+    public void DeadPointEnd_HasItsSegmentAndPoint()
     {
         var end = Assert.IsType<DeadPointEnd>(ThreeEnds().AttractionPath(0, 5).End);
 
-        Assert.Equal(new Edge(3, 4), end.Edge);
+        Assert.Equal(new Segment(3, 4), end.Segment);
         Assert.Equal([0m, 4m], end.Point);
     }
 
-    /// <summary>Ends are records: equal by value (a dead point by its edge alone), and printed readably.</summary>
+    /// <summary>Ends are records: equal by value (a dead point by its segment alone), and printed readably.</summary>
     [Fact]
     public void Ends_CompareByValue_AndPrintReadably()
     {
         Assert.Equal(new BeaconEnd(0), _beacon0);
         Assert.NotEqual<AttractionEnd>(new BeaconEnd(0), new DeadVertexEnd(0, StuckReason.Tie));
-        Assert.Equal(new DeadPointEnd(new Edge(3, 4), [1m, 2m]), _deadPoint34);   // identified by its edge
-        Assert.NotEqual(new DeadPointEnd(new Edge(3, 5), [0m, 4m]), _deadPoint34);
-        Assert.Equal(_deadPoint34.GetHashCode(), new DeadPointEnd(new Edge(3, 4), []).GetHashCode());
+        Assert.Equal(new DeadPointEnd(new Segment(3, 4), [1m, 2m]), _deadPoint34);   // identified by its segment
+        Assert.NotEqual(new DeadPointEnd(new Segment(3, 5), [0m, 4m]), _deadPoint34);
+        Assert.Equal(_deadPoint34.GetHashCode(), new DeadPointEnd(new Segment(3, 4), []).GetHashCode());
 
         Assert.Equal("BeaconEnd { Vertex = 0 }", _beacon0.ToString());
         Assert.Equal("DeadVertexEnd { Vertex = 6, Reason = NoDescent }", _dead6.ToString());
-        Assert.Equal("DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }", _deadPoint34.ToString());
+        Assert.Equal("DeadPointEnd { Segment = {3, 4}, Point = [0, 4] }", _deadPoint34.ToString());
     }
 
     /// <summary>MODEL.md §6: the beacon's end first, then by their tree's smallest vertex (3, then 6).</summary>
@@ -159,7 +159,7 @@ public class AttractionTests
     {
         var g = ThreeEnds();
         var fast = g.AttractionForest(0);
-        g.ReferenceMode = true;
+        g.View.ReferenceMode = true;
         var reference = g.AttractionForest(0);
 
         Assert.Equal(fast.Ends, reference.Ends);

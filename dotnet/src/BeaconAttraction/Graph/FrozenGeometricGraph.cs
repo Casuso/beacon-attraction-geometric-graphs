@@ -1,6 +1,3 @@
-using System.Collections.ObjectModel;
-using BeaconAttraction.Indexes;
-using BeaconAttraction.Numerics;
 using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction;
@@ -17,204 +14,73 @@ namespace BeaconAttraction;
 /// for the circular index. From 3D on, the run of each vertex with many neighbors is arranged
 /// as its cone k-d tree (MODEL.md §7); the other runs keep the source's order.
 /// </remarks>
-public sealed class FrozenGeometricGraph : IGeometricGraph, IGraphView
+public sealed class FrozenGeometricGraph : IGeometricGraph
 {
-    private readonly Precision _precision;
-    private readonly Int128[] _coords;
+    private readonly FrozenGraph _graph;
 
-    // The neighbors of v are _neighbors[_start[v] .. _start[v + 1]].
-    private readonly int[] _start;
-    private readonly int[] _neighbors;
-
-    // From the exact bounding box, so it never overestimates.
-    private readonly ArithmeticPath _arithmetic;
-
-    private readonly NeighborIndex _neighborIndex;
-
-    // Every vertex, fewest edges first: the kernel tests' witness order, sorted once.
-    private readonly int[] _verticesByDegree;
-
-    /// <param name="source">The graph to copy.</param>
-    /// <param name="scanDegree">
-    /// The index's scan degree, or its default. Tests use 0, so every vertex is searched.
-    /// </param>
-    /// <param name="leafSize">The cone k-d tree's leaf size, or its default. Tests make it small to get deep trees.</param>
-    /// <param name="index">Whether the steps are computed by the index chosen by dimension, or precomputed with it.</param>
-    /// <param name="thresholds">The precomputed index's parallel thresholds, or its defaults. Benchmarks vary them.</param>
-    /// <param name="parallel">If given, the index is built in parallel.</param>
+    /// <summary>A copy of <paramref name="source"/>; the other parameters are those of <see cref="FrozenGraph"/>.</summary>
     internal FrozenGeometricGraph(
-        IGraphView source,
-        int? scanDegree = null,
+        GeometricGraph source,
+        int? scanOutDegree = null,
         int? leafSize = null,
         NeighborIndexKind index = NeighborIndexKind.Automatic,
         ParallelThresholds? thresholds = null,
-        ParallelOptions? parallel = null)
-    {
-        Dimension = source.Dimension;
-        _precision = source.Precision;
-
-        var n = source.VertexCount;
-        _coords = new Int128[n * Dimension];
-        _start = new int[n + 1];
-        for (var v = 0; v < n; v++)
-        {
-            source.ScaledCoordinates(v).CopyTo(_coords.AsSpan(v * Dimension, Dimension));
-            _start[v + 1] = _start[v] + source.NeighborSpan(v).Length;
-        }
-
-        _neighbors = new int[_start[n]];
-        for (var v = 0; v < n; v++)
-        {
-            source.NeighborSpan(v).CopyTo(_neighbors.AsSpan(_start[v]));
-        }
-
-        _arithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(Width()), Dimension, reference: false);
-
-        // The indexes search the neighbor array itself: Build reorders each vertex's run once.
-        // Each index scans the vertices with few neighbors.
-        NeighborIndex computed = Dimension switch
-        {
-            2 => CircularIndex.Build(this, _neighbors, _start, scanDegree, parallel),
-            >= 3 => KDTreeIndex.Build(this, _neighbors, _start, scanDegree, leafSize, parallel),
-            _ => new LinearIndex(this),
-        };
-
-        _verticesByDegree = this.SortByDegree([.. Enumerable.Range(0, n)]);
-
-        // The precomputed index keeps every step of the computed one, which is then dropped.
-        _neighborIndex = index switch
-        {
-            NeighborIndexKind.Automatic => computed,
-            NeighborIndexKind.Precomputed => PrecomputedIndex.Build(this, computed, thresholds, parallel),
-            _ => throw new ArgumentOutOfRangeException(nameof(index), index, "Unknown neighbor index kind."),
-        };
-    }
+        ParallelOptions? parallel = null) =>
+        _graph = new FrozenGraph(source.View, scanOutDegree, leafSize, index, thresholds, parallel);
 
     /// <inheritdoc/>
-    public int Dimension { get; }
+    public int Dimension => _graph.Dimension;
 
     /// <inheritdoc/>
-    public int Decimals => _precision.Decimals;
+    public int Decimals => _graph.Decimals;
 
     /// <inheritdoc/>
-    public int VertexCount => _start.Length - 1;
+    public int VertexCount => _graph.VertexCount;
 
     /// <inheritdoc/>
-    public int EdgeCount => _neighbors.Length / 2;   // each edge appears once per endpoint
+    public int EdgeCount => _graph.ArcCount / 2;   // an edge is two arcs, one each way
 
     /// <inheritdoc/>
-    public IEnumerable<Edge> Edges => this.EnumerateEdges();
+    public IEnumerable<Edge> Edges => _graph.EnumerateEdges();
 
-    /// <summary>Reference mode (tests only): every query computes with <see cref="System.Numerics.BigInteger"/>.</summary>
-    internal bool ReferenceMode { get; set; }
-
-    Precision IGraphView.Precision => _precision;
-
-    ArithmeticPath IGraphView.QueryArithmetic => ReferenceMode ? ArithmeticPath.BigInteger : _arithmetic;
+    /// <summary>The engine that stores the copy and runs its queries.</summary>
+    internal FrozenGraph View => _graph;
 
     /// <inheritdoc/>
-    public IReadOnlyList<decimal> Coordinates(int vertex) => this.DecimalCoordinates(vertex);
+    public IReadOnlyList<decimal> Coordinates(int vertex) => _graph.DecimalCoordinates(vertex);
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> Neighbors(int vertex)
-    {
-        this.CheckVertex(vertex);
-        return new ReadOnlyCollection<int>(new ArraySegment<int>(_neighbors, _start[vertex], Degree(vertex)));
-    }
+    public IReadOnlyList<int> Neighbors(int vertex) => _graph.OutNeighbors(vertex);
 
     /// <inheritdoc/>
-    public bool HasEdge(int u, int v) => this.ContainsEdge(u, v);
+    public bool HasEdge(int u, int v) => _graph.HasArc(u, v);
 
     /// <inheritdoc/>
-    public AttractionPath AttractionPath(int beacon, int vertex)
-    {
-        this.CheckVertex(beacon);
-        this.CheckVertex(vertex);
-        return Attraction.Path(this, beacon, vertex);
-    }
+    public AttractionPath AttractionPath(int beacon, int vertex) => _graph.AttractionPath(beacon, vertex);
 
     /// <inheritdoc/>
-    public AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(beacon);
-        this.CheckVertex(vertex);
-        return Attraction.Tree(this, beacon, vertex, parallel);
-    }
+    public AttractionTree AttractionTree(int beacon, int vertex, ParallelOptions? parallel = null) =>
+        _graph.AttractionTree(beacon, vertex, parallel);
 
     /// <inheritdoc/>
-    public AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(beacon);
-        return Attraction.BeaconTree(this, beacon, parallel);
-    }
+    public AttractionTree AttractionBeaconTree(int beacon, ParallelOptions? parallel = null) =>
+        _graph.AttractionBeaconTree(beacon, parallel);
 
     /// <inheritdoc/>
-    public AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(beacon);
-        return Attraction.Forest(this, beacon, parallel);
-    }
+    public AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null) =>
+        _graph.AttractionForest(beacon, parallel);
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> Kernel(ParallelOptions? parallel = null) => Kernels.Kernel(this, parallel);
+    public IReadOnlyList<int> Kernel(ParallelOptions? parallel = null) => _graph.Kernel(parallel);
 
     /// <inheritdoc/>
-    public bool IsInKernel(int beacon, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(beacon);
-        return Kernels.IsInKernel(this, beacon, parallel);
-    }
+    public bool IsInKernel(int beacon, ParallelOptions? parallel = null) => _graph.IsInKernel(beacon, parallel);
 
     /// <inheritdoc/>
-    public IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(vertex);
-        return Kernels.ComponentKernel(this, vertex, parallel);
-    }
+    public IReadOnlyList<int> ComponentKernel(int vertex, ParallelOptions? parallel = null) =>
+        _graph.ComponentKernel(vertex, parallel);
 
     /// <inheritdoc/>
-    public bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null)
-    {
-        this.CheckVertex(beacon);
-        return Kernels.IsInComponentKernel(this, beacon, parallel);
-    }
-
-    NeighborIndex IGraphView.NeighborIndex => _neighborIndex;
-
-    ReadOnlyMemory<int> IGraphView.VerticesByDegree() => _verticesByDegree;
-
-    ReadOnlySpan<int> IGraphView.NeighborSpan(int vertex) => NeighborSpan(vertex);
-
-    ReadOnlySpan<Int128> IGraphView.ScaledCoordinates(int vertex) => _coords.AsSpan(vertex * Dimension, Dimension);
-
-    private ReadOnlySpan<int> NeighborSpan(int vertex) => _neighbors.AsSpan(_start[vertex], Degree(vertex));
-
-    private int Degree(int vertex) => _start[vertex + 1] - _start[vertex];
-
-    /// <summary>The widest extent of the exact bounding box over the axes.</summary>
-    private Int128 Width()
-    {
-        if (VertexCount == 0)
-        {
-            return 0;
-        }
-
-        Int128 largest = 0;
-        for (var i = 0; i < Dimension; i++)
-        {
-            var lo = _coords[i];
-            var hi = lo;
-            for (var v = 1; v < VertexCount; v++)
-            {
-                var x = _coords[(v * Dimension) + i];
-                lo = Int128.Min(lo, x);
-                hi = Int128.Max(hi, x);
-            }
-
-            largest = Int128.Max(largest, hi - lo);
-        }
-
-        return largest;
-    }
-
+    public bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null) =>
+        _graph.IsInComponentKernel(beacon, parallel);
 }

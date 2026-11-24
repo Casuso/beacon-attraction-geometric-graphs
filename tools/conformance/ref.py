@@ -102,17 +102,45 @@ def p3(u, v, b):
 
 # ---------- graph ----------
 class Graph:
+    """A graph from its spec: undirected when it lists "edges", directed when it lists "arcs".
+
+    An arc u->v lets an object at u move toward v, not back. Validity is that of the
+    segments the links lie on (two opposite arcs lie on one), and attraction never leaves a
+    weakly connected component (the links taken either way).
+    """
+
     def __init__(self, spec):
         self.spec = spec
         self.k = spec["decimals"]
         self.raw = [tuple(Decimal(c) for c in p) for p in spec["vertices"]]
-        self.edges = [tuple(e) for e in spec["edges"]]
+        self.directed = "arcs" in spec
+        self.links = [tuple(e) for e in spec["arcs" if self.directed else "edges"]]
         self.P = [tuple(int(c.scaleb(self.k)) for c in p) for p in self.raw]  # valid only if precision ok
-        self.adj = [[] for _ in self.P]
-        for (u, v) in self.edges:
+        self.adj = [[] for _ in self.P]  # where an object at each vertex can move
+        self.joined = [set() for _ in self.P]  # the links taken either way
+        for (u, v) in self.links:
             if u != v:
                 self.adj[u].append(v)
-                self.adj[v].append(u)
+                if not self.directed:
+                    self.adj[v].append(u)
+                self.joined[u].add(v)
+                self.joined[v].add(u)
+
+    def segments(self):
+        """The segments the links lie on, each once, smaller id first, in the order of their
+        first link: an edge's, or that of one arc or two opposite arcs."""
+        seen = []
+        for (u, v) in self.links:
+            key = (min(u, v), max(u, v))
+            if u != v and key not in seen:
+                seen.append(key)
+        return seen
+
+    def has_link(self, u, v):
+        """Whether u-v is an edge (either order), or u->v an arc."""
+        if self.directed:
+            return (u, v) in self.links
+        return any(set(link) == {u, v} for link in self.links)
 
     def violations(self):
         out = []
@@ -125,20 +153,20 @@ class Graph:
                 if self.raw[i] == self.raw[j]:
                     out.append({"kind": "coincident_vertices", "vertices": [i, j]})
         seen = set()
-        for (u, v) in self.edges:
+        for (u, v) in self.links:
             if u == v:
                 out.append({"kind": "self_loop", "edge": [u, v]})
                 continue
-            key = frozenset((u, v))
+            key = (u, v) if self.directed else frozenset((u, v))
             if key in seen:
-                out.append({"kind": "duplicate_edge", "edge": [u, v]})
+                out.append({"kind": "duplicate_arc" if self.directed else "duplicate_edge", "edge": [u, v]})
             seen.add(key)
-        for (u, v) in self.edges:
+        for (u, v) in self.segments():
             if u == v:
                 continue
             for w in range(n):
                 if w not in (u, v) and self._inside(self.P[w], self.P[u], self.P[v]):
-                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]})
+                    out.append({"kind": "vertex_inside_segment", "vertex": w, "segment": [u, v]})
         return out
 
     # ---------- per-operation checks (MODEL.md section 2, M2) ----------
@@ -168,35 +196,37 @@ class Graph:
             for i, q in enumerate(self.P):
                 if i != w and q == p:
                     out.append({"kind": "coincident_vertices", "vertices": sorted([i, w])})
-            for (u, v) in self.edges:
+            for (u, v) in self.segments():
                 if w not in (u, v) and self._inside(p, self.P[u], self.P[v]):
-                    out.append({"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]})
+                    out.append({"kind": "vertex_inside_segment", "vertex": w, "segment": [u, v]})
             if kind == "move_vertex":
                 pos = list(self.P)
                 pos[w] = p
-                for (u, v) in self.edges:
+                for (u, v) in self.segments():
                     if w in (u, v):
                         for other in range(n):
                             if other not in (u, v) and self._inside(pos[other], pos[u], pos[v]):
-                                out.append({"kind": "vertex_inside_edge", "vertex": other, "edge": [u, v]})
+                                out.append({"kind": "vertex_inside_segment", "vertex": other, "segment": [u, v]})
             return out
-        if kind == "add_edge":
+        if kind == ("add_arc" if self.directed else "add_edge"):
             u, v = arg
             if u == v:
                 return [{"kind": "self_loop", "edge": [u, v]}]
-            if any(set(edge) == {u, v} for edge in self.edges):
+            if self.has_link(u, v):
                 return []  # already there: accepted, nothing changes
-            return [{"kind": "vertex_inside_edge", "vertex": w, "edge": [u, v]}
+            if self.directed and self.has_link(v, u):
+                return []  # the opposite arc's segment: already valid
+            return [{"kind": "vertex_inside_segment", "vertex": w, "segment": sorted([u, v])}
                     for w in range(n) if w not in (u, v) and self._inside(self.P[w], self.P[u], self.P[v])]
-        if kind == "remove_edge":
+        if kind == ("remove_arc" if self.directed else "remove_edge"):
             return []
         raise ValueError(kind)
 
     def changes(self, op):
-        """For add_edge and remove_edge: whether an accepted operation changes the graph."""
+        """For adding and removing an edge or arc: whether an accepted operation changes the graph."""
         (kind, (u, v)), = op.items()
-        exists = any(set(edge) == {u, v} for edge in self.edges)
-        return not exists if kind == "add_edge" else exists
+        exists = self.has_link(u, v)
+        return not exists if kind.startswith("add_") else exists
 
     def point(self, xs):  # scaled rational point -> original units, as strings
         return [rat(Fr(x) / 10 ** self.k) for x in xs]
@@ -220,7 +250,7 @@ class Graph:
 
     def _motion(self, u, b):
         """The vertices an object visits from u, in the order it moves, and its end.
-        A dead point's edge is given with the smaller id first."""
+        A dead point's segment is given with the smaller id first."""
         verts, cur = [u], u
         while True:
             if cur == b:
@@ -235,7 +265,7 @@ class Graph:
                 cur = v
                 continue
             pt = [Fr(start) + t * (end - start) for start, end in zip(self.P[cur], self.P[v])]
-            return verts, {"kind": "dead_point", "edge": sorted([cur, v]), "point": self.point(pt)}
+            return verts, {"kind": "dead_point", "segment": sorted([cur, v]), "point": self.point(pt)}
 
     def path(self, u, b):
         """The path of u under b, in travel order (MODEL.md section 6): the vertices the object
@@ -250,7 +280,7 @@ class Graph:
         motion = [self._motion(u, b) for u in range(len(self.P))]
         groups = {}
         for u, (verts, end) in enumerate(motion):
-            key = (end["kind"], tuple(end.get("edge", [end.get("vertex")])))
+            key = (end["kind"], tuple(end.get("segment", [end.get("vertex")])))
             groups.setdefault(key, (end, []))[1].append(u)
 
         def nxt(u):  # the next vertex in u's motion, or -1 where its path ends
@@ -296,22 +326,38 @@ class Graph:
         return True
 
     def components(self):
-        """Connected components, each ascending, listed by smallest vertex id."""
+        """Connected components (weakly connected, when directed), each ascending, listed by
+        smallest vertex id."""
         seen, out = set(), []
         for start in range(len(self.P)):
             if start in seen:
                 continue
-            comp, stack = [], [start]
             seen.add(start)
-            while stack:
-                u = stack.pop()
-                comp.append(u)
-                for w in self.adj[u]:
-                    if w not in seen:
-                        seen.add(w)
-                        stack.append(w)
+            comp = self._reach(start, self.joined, seen)
             out.append(sorted(comp))
         return out
+
+    @staticmethod
+    def _reach(start, adjacency, seen=None):
+        """Every vertex reachable from start through the adjacency, start included; with seen,
+        only through vertices not in it, which it then holds."""
+        seen = {start} if seen is None else seen
+        found, stack = [start], [start]
+        while stack:
+            u = stack.pop()
+            for w in adjacency[u]:
+                if w not in seen:
+                    seen.add(w)
+                    found.append(w)
+                    stack.append(w)
+        return found
+
+    def reached_by_all(self):
+        """The vertices that every vertex can reach by moving along links: only they can be in
+        the vertex kernel. Brute force, one search per vertex."""
+        n = len(self.P)
+        reach = [set(self._reach(v, self.adj)) for v in range(n)]
+        return [b for b in range(n) if all(b in reach[v] for v in range(n))]
 
     def in_component_kernel(self, b, comp):
         """Early-exit test restricted to b's component."""
@@ -338,4 +384,5 @@ class Graph:
             component_kernels.append({"component": comp, "kernel": defn})
         if len(component_kernels) == 1:
             assert component_kernels[0]["kernel"] == by_definition
+        assert set(by_definition) <= set(self.reached_by_all())
         return {"vertex_kernel": by_definition, "component_kernels": component_kernels}

@@ -9,7 +9,7 @@ internal sealed class LinearSearch<T>(IGraphView graph, int beacon) : GeometricS
     /// <inheritdoc/>
     protected override void FindSteepest(int u)
     {
-        foreach (var v in Graph.NeighborSpan(u))
+        foreach (var v in Graph.OutNeighborSpan(u))
         {
             Consider(v);
         }

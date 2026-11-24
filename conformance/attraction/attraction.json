@@ -119,14 +119,17 @@
           "expected": {
             "attracted_vertices": [1, 3],
             "paths": [
-              {"vertices": [0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]}},
+              {"vertices": [0], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["1", "0"]}},
               {"vertices": [1, 3], "end": {"kind": "beacon", "vertex": 3}},
-              {"vertices": [2, 0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]}},
+              {"vertices": [2, 0], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["1", "0"]}},
               {"vertices": [3], "end": {"kind": "beacon", "vertex": 3}}
             ],
             "trees": [
               {"end": {"kind": "beacon", "vertex": 3}, "vertices": [[1, 3], [3, -1]]},
-              {"end": {"kind": "dead_point", "edge": [0, 1], "point": ["1", "0"]}, "vertices": [[0, -1], [2, 0]]}
+              {
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["1", "0"]},
+                "vertices": [[0, -1], [2, 0]]
+              }
             ]
           }
         }
@@ -142,14 +145,14 @@
           "expected": {
             "attracted_vertices": [2],
             "paths": [
-              {"vertices": [0], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]}},
-              {"vertices": [1], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [0], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [1], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]}},
               {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
             ],
             "trees": [
               {"end": {"kind": "beacon", "vertex": 2}, "vertices": [[2, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 1], "point": ["16/17", "4/17"]},
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]},
                 "vertices": [[0, -1], [1, -1]]
               }
             ]
@@ -174,16 +177,16 @@
               {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
               {"vertices": [1, 0], "end": {"kind": "beacon", "vertex": 0}},
               {"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}},
-              {"vertices": [3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}},
-              {"vertices": [4], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}},
-              {"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}},
+              {"vertices": [3], "end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]}},
+              {"vertices": [4], "end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]}},
+              {"vertices": [5, 3], "end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]}},
               {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
               {"vertices": [7, 6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}}
             ],
             "trees": [
               {"end": {"kind": "beacon", "vertex": 0}, "vertices": [[0, -1], [1, 0], [2, 1]]},
               {
-                "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},
+                "end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]},
                 "vertices": [[3, -1], [4, -1], [5, 3]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1], [7, 6]]}
@@ -239,12 +242,12 @@
             "paths": [
               {"vertices": [0, 1], "end": {"kind": "beacon", "vertex": 1}},
               {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
-              {"vertices": [2], "end": {"kind": "dead_point", "edge": [2, 3], "point": ["2", "2"]}},
+              {"vertices": [2], "end": {"kind": "dead_point", "segment": [2, 3], "point": ["2", "2"]}},
               {"vertices": [3, 1], "end": {"kind": "beacon", "vertex": 1}}
             ],
             "trees": [
               {"end": {"kind": "beacon", "vertex": 1}, "vertices": [[0, 1], [1, -1], [3, 1]]},
-              {"end": {"kind": "dead_point", "edge": [2, 3], "point": ["2", "2"]}, "vertices": [[2, -1]]}
+              {"end": {"kind": "dead_point", "segment": [2, 3], "point": ["2", "2"]}, "vertices": [[2, -1]]}
             ]
           }
         }
@@ -404,9 +407,9 @@
               {"vertices": [3, 4], "end": {"kind": "beacon", "vertex": 4}},
               {"vertices": [4], "end": {"kind": "beacon", "vertex": 4}},
               {"vertices": [5, 4], "end": {"kind": "beacon", "vertex": 4}},
-              {"vertices": [6], "end": {"kind": "dead_point", "edge": [5, 6], "point": ["42/5", "34/5"]}},
-              {"vertices": [7], "end": {"kind": "dead_point", "edge": [5, 7], "point": ["57/5", "31/5"]}},
-              {"vertices": [8, 6], "end": {"kind": "dead_point", "edge": [5, 6], "point": ["42/5", "34/5"]}}
+              {"vertices": [6], "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]}},
+              {"vertices": [7], "end": {"kind": "dead_point", "segment": [5, 7], "point": ["57/5", "31/5"]}},
+              {"vertices": [8, 6], "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]}}
             ],
             "trees": [
               {
@@ -414,10 +417,10 @@
                 "vertices": [[0, 3], [1, 4], [2, 4], [3, 4], [4, -1], [5, 4]]
               },
               {
-                "end": {"kind": "dead_point", "edge": [5, 6], "point": ["42/5", "34/5"]},
+                "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]},
                 "vertices": [[6, -1], [8, 6]]
               },
-              {"end": {"kind": "dead_point", "edge": [5, 7], "point": ["57/5", "31/5"]}, "vertices": [[7, -1]]}
+              {"end": {"kind": "dead_point", "segment": [5, 7], "point": ["57/5", "31/5"]}, "vertices": [[7, -1]]}
             ]
           }
         }
@@ -537,17 +540,17 @@
               {"vertices": [6, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [7, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [8, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
-              {"vertices": [9], "end": {"kind": "dead_point", "edge": [0, 9], "point": ["-1/3", "1/3", "1/3"]}},
+              {"vertices": [9], "end": {"kind": "dead_point", "segment": [0, 9], "point": ["-1/3", "1/3", "1/3"]}},
               {"vertices": [10, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [11, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [12, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [13, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
-              {"vertices": [15], "end": {"kind": "dead_point", "edge": [0, 15], "point": ["0", "1/2", "-1/2"]}},
+              {"vertices": [15], "end": {"kind": "dead_point", "segment": [0, 15], "point": ["0", "1/2", "-1/2"]}},
               {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
               {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
               {"vertices": [18, 0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
-              {"vertices": [19], "end": {"kind": "dead_point", "edge": [0, 19], "point": ["1/2", "-1/2", "0"]}},
+              {"vertices": [19], "end": {"kind": "dead_point", "segment": [0, 19], "point": ["1/2", "-1/2", "0"]}},
               {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
               {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
               {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
@@ -585,18 +588,18 @@
                 ]
               },
               {
-                "end": {"kind": "dead_point", "edge": [0, 9], "point": ["-1/3", "1/3", "1/3"]},
+                "end": {"kind": "dead_point", "segment": [0, 9], "point": ["-1/3", "1/3", "1/3"]},
                 "vertices": [[9, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 15], "point": ["0", "1/2", "-1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 15], "point": ["0", "1/2", "-1/2"]},
                 "vertices": [[15, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 19], "point": ["1/2", "-1/2", "0"]},
+                "end": {"kind": "dead_point", "segment": [0, 19], "point": ["1/2", "-1/2", "0"]},
                 "vertices": [[19, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
@@ -625,7 +628,10 @@
               {"vertices": [4, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [5, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [6, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
-              {"vertices": [7], "end": {"kind": "dead_point", "edge": [0, 7], "point": ["-1/3", "1/3", "-1/3"]}},
+              {
+                "vertices": [7],
+                "end": {"kind": "dead_point", "segment": [0, 7], "point": ["-1/3", "1/3", "-1/3"]}
+              },
               {"vertices": [8, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [9, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [10, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
@@ -635,13 +641,16 @@
               {"vertices": [14, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
               {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
-              {"vertices": [17], "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]}},
-              {"vertices": [18], "end": {"kind": "dead_point", "edge": [0, 18], "point": ["1/3", "-1/3", "-1/3"]}},
+              {"vertices": [17], "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]}},
+              {
+                "vertices": [18],
+                "end": {"kind": "dead_point", "segment": [0, 18], "point": ["1/3", "-1/3", "-1/3"]}
+              },
               {"vertices": [19, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [20, 0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
               {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
-              {"vertices": [23], "end": {"kind": "dead_point", "edge": [0, 23], "point": ["1/2", "0", "1/2"]}},
+              {"vertices": [23], "end": {"kind": "dead_point", "segment": [0, 23], "point": ["1/2", "0", "1/2"]}},
               {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
               {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
               {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
@@ -676,24 +685,24 @@
                 ]
               },
               {
-                "end": {"kind": "dead_point", "edge": [0, 7], "point": ["-1/3", "1/3", "-1/3"]},
+                "end": {"kind": "dead_point", "segment": [0, 7], "point": ["-1/3", "1/3", "-1/3"]},
                 "vertices": [[7, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]},
                 "vertices": [[17, -1]]
               },
               {
-                "end": {"kind": "dead_point", "edge": [0, 18], "point": ["1/3", "-1/3", "-1/3"]},
+                "end": {"kind": "dead_point", "segment": [0, 18], "point": ["1/3", "-1/3", "-1/3"]},
                 "vertices": [[18, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 23], "point": ["1/2", "0", "1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 23], "point": ["1/2", "0", "1/2"]},
                 "vertices": [[23, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
@@ -715,7 +724,7 @@
               {"vertices": [1, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
               {"vertices": [2, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
               {"vertices": [3, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
-              {"vertices": [4], "end": {"kind": "dead_point", "edge": [0, 4], "point": ["-1/2", "0", "-1/2"]}},
+              {"vertices": [4], "end": {"kind": "dead_point", "segment": [0, 4], "point": ["-1/2", "0", "-1/2"]}},
               {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
               {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
               {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
@@ -735,7 +744,10 @@
               {"vertices": [21, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
               {"vertices": [22, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
               {"vertices": [23, 0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
-              {"vertices": [24], "end": {"kind": "dead_point", "edge": [0, 24], "point": ["2/3", "2/3", "-2/3"]}},
+              {
+                "vertices": [24],
+                "end": {"kind": "dead_point", "segment": [0, 24], "point": ["2/3", "2/3", "-2/3"]}
+              },
               {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
               {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
               {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
@@ -768,7 +780,7 @@
                 ]
               },
               {
-                "end": {"kind": "dead_point", "edge": [0, 4], "point": ["-1/2", "0", "-1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 4], "point": ["-1/2", "0", "-1/2"]},
                 "vertices": [[4, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
@@ -780,7 +792,7 @@
               {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 24], "point": ["2/3", "2/3", "-2/3"]},
+                "end": {"kind": "dead_point", "segment": [0, 24], "point": ["2/3", "2/3", "-2/3"]},
                 "vertices": [[24, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
@@ -896,7 +908,7 @@
               {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
               {"vertices": [15, 0, 20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
               {"vertices": [16, 0, 20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
-              {"vertices": [17], "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]}},
+              {"vertices": [17], "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]}},
               {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
               {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
               {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
@@ -940,7 +952,7 @@
               {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]},
                 "vertices": [[17, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
@@ -964,7 +976,10 @@
             "attracted_vertices": [32],
             "paths": [
               {"vertices": [0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
-              {"vertices": [1], "end": {"kind": "dead_point", "edge": [0, 1], "point": ["-2/3", "-2/3", "-2/3"]}},
+              {
+                "vertices": [1],
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["-2/3", "-2/3", "-2/3"]}
+              },
               {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
               {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [4, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
@@ -980,13 +995,13 @@
               {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
               {"vertices": [15, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [16, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
-              {"vertices": [17], "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]}},
+              {"vertices": [17], "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]}},
               {"vertices": [18, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [19, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
               {"vertices": [21, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [22, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
-              {"vertices": [23], "end": {"kind": "dead_point", "edge": [0, 23], "point": ["1/2", "0", "1/2"]}},
+              {"vertices": [23], "end": {"kind": "dead_point", "segment": [0, 23], "point": ["1/2", "0", "1/2"]}},
               {"vertices": [24, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [25, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
               {"vertices": [26, 0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
@@ -1021,7 +1036,7 @@
                 ]
               },
               {
-                "end": {"kind": "dead_point", "edge": [0, 1], "point": ["-2/3", "-2/3", "-2/3"]},
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["-2/3", "-2/3", "-2/3"]},
                 "vertices": [[1, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
@@ -1032,14 +1047,797 @@
               {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 17], "point": ["0", "1/2", "1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 17], "point": ["0", "1/2", "1/2"]},
                 "vertices": [[17, -1]]
               },
               {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
               {
-                "end": {"kind": "dead_point", "edge": [0, 23], "point": ["1/2", "0", "1/2"]},
+                "end": {"kind": "dead_point", "segment": [0, 23], "point": ["1/2", "0", "1/2"]},
                 "vertices": [[23, -1]]
               },
+              {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}, "vertices": [[30, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}, "vertices": [[31, -1]]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-one-way-street",
+      "description": "Directed: the arcs 0→1, 1→2 and 2→1 on a line. Beacons 1 and 2 attract everything. Under beacon 0, vertex 1's only arc points away from it, so vertex 1 stays: an arc into a vertex does not move it.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["8", "0"]], "arcs": [[0, 1], [1, 2], [2, 1]]},
+      "queries": [
+        {
+          "beacon": 0,
+          "expected": {
+            "attracted_vertices": [0],
+            "paths": [
+              {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2, 1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 0}, "vertices": [[0, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1], [2, 1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 1,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "paths": [
+              {"vertices": [0, 1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [1], "end": {"kind": "beacon", "vertex": 1}},
+              {"vertices": [2, 1], "end": {"kind": "beacon", "vertex": 1}}
+            ],
+            "trees": [{"end": {"kind": "beacon", "vertex": 1}, "vertices": [[0, 1], [1, -1], [2, 1]]}]
+          }
+        },
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [0, 1, 2],
+            "paths": [
+              {"vertices": [0, 1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [1, 2], "end": {"kind": "beacon", "vertex": 2}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [{"end": {"kind": "beacon", "vertex": 2}, "vertices": [[0, 1], [1, 2], [2, -1]]}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-dead-point-two-arcs",
+      "description": "Directed: both arcs between 0 (0,0) and 1 (4,1). Under beacon 2 (1,0) both endpoints stop at the dead point (16/17, 4/17), one end named by the segment.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "1"], ["1", "0"]], "arcs": [[0, 1], [1, 0]]},
+      "queries": [
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [2],
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [1], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 2}, "vertices": [[2, -1]]},
+              {
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]},
+                "vertices": [[0, -1], [1, -1]]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-dead-point-one-arc",
+      "description": "Directed: only the arc 0→1. Vertex 0 stops at the dead point; vertex 1 has no arc, so it stays.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "1"], ["1", "0"]], "arcs": [[0, 1]]},
+      "queries": [
+        {
+          "beacon": 2,
+          "expected": {
+            "attracted_vertices": [2],
+            "paths": [
+              {"vertices": [0], "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "beacon", "vertex": 2}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 2}, "vertices": [[2, -1]]},
+              {
+                "end": {"kind": "dead_point", "segment": [0, 1], "point": ["16/17", "4/17"]},
+                "vertices": [[0, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-playground-two-ways",
+      "description": "Directed: the playground graph with both arcs of every edge gives the undirected results.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "arcs": [
+          [1, 2],
+          [2, 1],
+          [0, 3],
+          [3, 0],
+          [1, 4],
+          [4, 1],
+          [2, 5],
+          [5, 2],
+          [4, 5],
+          [5, 4],
+          [3, 4],
+          [4, 3],
+          [6, 7],
+          [7, 6],
+          [5, 7],
+          [7, 5],
+          [3, 8],
+          [8, 3],
+          [8, 6],
+          [6, 8],
+          [2, 4],
+          [4, 2],
+          [6, 5],
+          [5, 6]
+        ]
+      },
+      "queries": [
+        {
+          "beacon": 4,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5],
+            "paths": [
+              {"vertices": [0, 3, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [1, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [2, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [3, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [5, 4], "end": {"kind": "beacon", "vertex": 4}},
+              {"vertices": [6], "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]}},
+              {"vertices": [7], "end": {"kind": "dead_point", "segment": [5, 7], "point": ["57/5", "31/5"]}},
+              {"vertices": [8, 6], "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 4},
+                "vertices": [[0, 3], [1, 4], [2, 4], [3, 4], [4, -1], [5, 4]]
+              },
+              {
+                "end": {"kind": "dead_point", "segment": [5, 6], "point": ["42/5", "34/5"]},
+                "vertices": [[6, -1], [8, 6]]
+              },
+              {"end": {"kind": "dead_point", "segment": [5, 7], "point": ["57/5", "31/5"]}, "vertices": [[7, -1]]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-playground-one-way",
+      "description": "Directed: the playground graph with each edge as one arc, as listed: full fates for beacon 5.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "arcs": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+      },
+      "queries": [
+        {
+          "beacon": 5,
+          "expected": {
+            "attracted_vertices": [0, 1, 2, 3, 4, 5, 6, 8],
+            "paths": [
+              {"vertices": [0, 3, 4, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [1, 4, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [2, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [3, 4, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [4, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [6, 5], "end": {"kind": "beacon", "vertex": 5}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8, 6, 5], "end": {"kind": "beacon", "vertex": 5}}
+            ],
+            "trees": [
+              {
+                "end": {"kind": "beacon", "vertex": 5},
+                "vertices": [[0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [5, -1], [6, 5], [8, 6]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "directed-playground-one-way-sets",
+      "description": "Directed: the playground graph with each edge as one arc, as listed: attracted sets for every beacon.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "arcs": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+      },
+      "queries": [
+        {"beacon": 0, "expected": {"attracted_vertices": [0]}},
+        {"beacon": 1, "expected": {"attracted_vertices": [1]}},
+        {"beacon": 2, "expected": {"attracted_vertices": [1, 2]}},
+        {"beacon": 3, "expected": {"attracted_vertices": [0, 3]}},
+        {"beacon": 4, "expected": {"attracted_vertices": [0, 1, 2, 3, 4]}},
+        {"beacon": 5, "expected": {"attracted_vertices": [0, 1, 2, 3, 4, 5, 6, 8]}},
+        {"beacon": 6, "expected": {"attracted_vertices": [6, 8]}},
+        {"beacon": 7, "expected": {"attracted_vertices": [2, 5, 6, 7, 8]}},
+        {"beacon": 8, "expected": {"attracted_vertices": [0, 3, 8]}}
+      ]
+    },
+    {
+      "name": "directed-3d-hub-out",
+      "description": "Directed 3D: the hub's 26 arcs leave it, so a frozen copy steps from the hub through its cone k-d tree; the cube points have no arcs and stay.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0", "0"],
+          ["-1", "-1", "-1"],
+          ["-1", "-1", "0"],
+          ["-1", "-1", "1"],
+          ["-1", "0", "-1"],
+          ["-1", "0", "0"],
+          ["-1", "0", "1"],
+          ["-1", "1", "-1"],
+          ["-1", "1", "0"],
+          ["-1", "1", "1"],
+          ["0", "-1", "-1"],
+          ["0", "-1", "0"],
+          ["0", "-1", "1"],
+          ["0", "0", "-1"],
+          ["0", "0", "1"],
+          ["0", "1", "-1"],
+          ["0", "1", "0"],
+          ["0", "1", "1"],
+          ["1", "-1", "-1"],
+          ["1", "-1", "0"],
+          ["1", "-1", "1"],
+          ["1", "0", "-1"],
+          ["1", "0", "0"],
+          ["1", "0", "1"],
+          ["1", "1", "-1"],
+          ["1", "1", "0"],
+          ["1", "1", "1"],
+          ["4", "3", "2"],
+          ["2", "2", "-1"],
+          ["-2", "5", "1"],
+          ["0", "0", "-7"],
+          ["5", "-2", "3"],
+          ["-3", "-3", "4"]
+        ],
+        "arcs": [
+          [0, 1],
+          [0, 2],
+          [0, 3],
+          [0, 4],
+          [0, 5],
+          [0, 6],
+          [0, 7],
+          [0, 8],
+          [0, 9],
+          [0, 10],
+          [0, 11],
+          [0, 12],
+          [0, 13],
+          [0, 14],
+          [0, 15],
+          [0, 16],
+          [0, 17],
+          [0, 18],
+          [0, 19],
+          [0, 20],
+          [0, 21],
+          [0, 22],
+          [0, 23],
+          [0, 24],
+          [0, 25],
+          [0, 26]
+        ]
+      },
+      "queries": [
+        {
+          "beacon": 27,
+          "expected": {
+            "attracted_vertices": [27],
+            "paths": [
+              {"vertices": [0, 26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "beacon", "vertex": 27}},
+              {"vertices": [28], "end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}},
+              {"vertices": [29], "end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}},
+              {"vertices": [30], "end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}},
+              {"vertices": [31], "end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}},
+              {"vertices": [32], "end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 27}, "vertices": [[27, -1]]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"},
+                "vertices": [[0, 26], [26, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}, "vertices": [[24, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}, "vertices": [[30, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}, "vertices": [[31, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}, "vertices": [[32, -1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 28,
+          "expected": {
+            "attracted_vertices": [28],
+            "paths": [
+              {"vertices": [0, 24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
+              {"vertices": [28], "end": {"kind": "beacon", "vertex": 28}},
+              {"vertices": [29], "end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}},
+              {"vertices": [30], "end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}},
+              {"vertices": [31], "end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}},
+              {"vertices": [32], "end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 28}, "vertices": [[28, -1]]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"},
+                "vertices": [[0, 24], [24, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}, "vertices": [[26, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}, "vertices": [[30, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}, "vertices": [[31, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}, "vertices": [[32, -1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 29,
+          "expected": {
+            "attracted_vertices": [29],
+            "paths": [
+              {"vertices": [0, 16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
+              {"vertices": [28], "end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}},
+              {"vertices": [29], "end": {"kind": "beacon", "vertex": 29}},
+              {"vertices": [30], "end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}},
+              {"vertices": [31], "end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}},
+              {"vertices": [32], "end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 29}, "vertices": [[29, -1]]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"},
+                "vertices": [[0, 16], [16, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}, "vertices": [[24, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}, "vertices": [[26, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}, "vertices": [[30, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}, "vertices": [[31, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}, "vertices": [[32, -1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 30,
+          "expected": {
+            "attracted_vertices": [30],
+            "paths": [
+              {"vertices": [0, 13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
+              {"vertices": [28], "end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}},
+              {"vertices": [29], "end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}},
+              {"vertices": [30], "end": {"kind": "beacon", "vertex": 30}},
+              {"vertices": [31], "end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}},
+              {"vertices": [32], "end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 30}, "vertices": [[30, -1]]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"},
+                "vertices": [[0, 13], [13, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}, "vertices": [[24, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}, "vertices": [[26, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}, "vertices": [[31, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}, "vertices": [[32, -1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 31,
+          "expected": {
+            "attracted_vertices": [31],
+            "paths": [
+              {"vertices": [0, 20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
+              {"vertices": [28], "end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}},
+              {"vertices": [29], "end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}},
+              {"vertices": [30], "end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}},
+              {"vertices": [31], "end": {"kind": "beacon", "vertex": 31}},
+              {"vertices": [32], "end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 31}, "vertices": [[31, -1]]},
+              {
+                "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"},
+                "vertices": [[0, 20], [20, -1]]
+              },
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}, "vertices": [[24, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}, "vertices": [[26, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}, "vertices": [[30, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 32, "reason": "no_descent"}, "vertices": [[32, -1]]}
+            ]
+          }
+        },
+        {
+          "beacon": 32,
+          "expected": {
+            "attracted_vertices": [32],
+            "paths": [
+              {"vertices": [0, 3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [1], "end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}},
+              {"vertices": [2], "end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}},
+              {"vertices": [3], "end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}},
+              {"vertices": [4], "end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}},
+              {"vertices": [5], "end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}},
+              {"vertices": [6], "end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}},
+              {"vertices": [7], "end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}},
+              {"vertices": [8], "end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}},
+              {"vertices": [9], "end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}},
+              {"vertices": [10], "end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}},
+              {"vertices": [11], "end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}},
+              {"vertices": [12], "end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}},
+              {"vertices": [13], "end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}},
+              {"vertices": [14], "end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}},
+              {"vertices": [15], "end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}},
+              {"vertices": [16], "end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}},
+              {"vertices": [17], "end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}},
+              {"vertices": [18], "end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}},
+              {"vertices": [19], "end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}},
+              {"vertices": [20], "end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}},
+              {"vertices": [21], "end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}},
+              {"vertices": [22], "end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}},
+              {"vertices": [23], "end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}},
+              {"vertices": [24], "end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}},
+              {"vertices": [25], "end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}},
+              {"vertices": [26], "end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}},
+              {"vertices": [27], "end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}},
+              {"vertices": [28], "end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}},
+              {"vertices": [29], "end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}},
+              {"vertices": [30], "end": {"kind": "dead_vertex", "vertex": 30, "reason": "no_descent"}},
+              {"vertices": [31], "end": {"kind": "dead_vertex", "vertex": 31, "reason": "no_descent"}},
+              {"vertices": [32], "end": {"kind": "beacon", "vertex": 32}}
+            ],
+            "trees": [
+              {"end": {"kind": "beacon", "vertex": 32}, "vertices": [[32, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 3, "reason": "no_descent"}, "vertices": [[0, 3], [3, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 1, "reason": "no_descent"}, "vertices": [[1, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 2, "reason": "no_descent"}, "vertices": [[2, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 4, "reason": "no_descent"}, "vertices": [[4, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 5, "reason": "no_descent"}, "vertices": [[5, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 6, "reason": "no_descent"}, "vertices": [[6, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 7, "reason": "no_descent"}, "vertices": [[7, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 8, "reason": "no_descent"}, "vertices": [[8, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 9, "reason": "no_descent"}, "vertices": [[9, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 10, "reason": "no_descent"}, "vertices": [[10, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 11, "reason": "no_descent"}, "vertices": [[11, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 12, "reason": "no_descent"}, "vertices": [[12, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 13, "reason": "no_descent"}, "vertices": [[13, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 14, "reason": "no_descent"}, "vertices": [[14, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 15, "reason": "no_descent"}, "vertices": [[15, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 16, "reason": "no_descent"}, "vertices": [[16, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 17, "reason": "no_descent"}, "vertices": [[17, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 18, "reason": "no_descent"}, "vertices": [[18, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 19, "reason": "no_descent"}, "vertices": [[19, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 20, "reason": "no_descent"}, "vertices": [[20, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 21, "reason": "no_descent"}, "vertices": [[21, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 22, "reason": "no_descent"}, "vertices": [[22, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 23, "reason": "no_descent"}, "vertices": [[23, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 24, "reason": "no_descent"}, "vertices": [[24, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 25, "reason": "no_descent"}, "vertices": [[25, -1]]},
+              {"end": {"kind": "dead_vertex", "vertex": 26, "reason": "no_descent"}, "vertices": [[26, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 27, "reason": "no_descent"}, "vertices": [[27, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 28, "reason": "no_descent"}, "vertices": [[28, -1]]},
               {"end": {"kind": "dead_vertex", "vertex": 29, "reason": "no_descent"}, "vertices": [[29, -1]]},

@@ -36,8 +36,8 @@ public class PrecomputedIndexTests
         var automatic = g.ToFrozen();
         var precomputed = g.ToFrozen(NeighborIndexKind.Precomputed);
 
-        Assert.IsType<CircularIndex>(((IGraphView)automatic).NeighborIndex);
-        Assert.IsType<PrecomputedIndex>(((IGraphView)precomputed).NeighborIndex);
+        Assert.IsType<CircularIndex>(automatic.View.NeighborIndex);
+        Assert.IsType<PrecomputedIndex>(precomputed.View.NeighborIndex);
         for (var u = 0; u < g.VertexCount; u++)
         {
             Assert.Equal(automatic.Neighbors(u), precomputed.Neighbors(u));   // the angular order of 2D copies

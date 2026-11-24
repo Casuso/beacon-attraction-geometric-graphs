@@ -15,8 +15,8 @@ public class NeighborIndexTests
     [InlineData(4, -1, 1)]
     public void CircularSearch_FindsTheSteepestNeighborOfTheExample(int bx, int by, int steepest)
     {
-        var f = new FrozenGeometricGraph(Example(bx, by), scanDegree: 0);   // searched, not scanned
-        var search = ((IGraphView)f).NeighborIndex.CreateSearch<Int128>(5);
+        var f = new FrozenGeometricGraph(Example(bx, by), scanOutDegree: 0);   // searched, not scanned
+        var search = f.View.NeighborIndex.CreateSearch<Int128>(5);
 
         Assert.Equal(new Step(StepKind.Moves, steepest), search.Steepest(0));
     }
@@ -29,16 +29,16 @@ public class NeighborIndexTests
 
         Assert.Equal([3, 1, 4, 2], g.Neighbors(0));   // insertion order
         Assert.Equal([1, 2, 3, 4], f.Neighbors(0));   // (3, 0), (2, 2), (0, 2), (−2, 1)
-        Assert.IsType<CircularIndex>(((IGraphView)f).NeighborIndex);
+        Assert.IsType<CircularIndex>(f.View.NeighborIndex);
     }
 
-    /// <summary>The measured scan degree (docs/API.md): up to 4 neighbors, the scan is faster.</summary>
+    /// <summary>The measured scan out-degree (docs/API.md): up to 4 neighbors, the scan is faster.</summary>
     [Fact]
     public void ToFrozen_ScansUpToFourNeighbors_In2D()
     {
-        var index = Assert.IsType<CircularIndex>(((IGraphView)Example(4, 3).ToFrozen()).NeighborIndex);
+        var index = Assert.IsType<CircularIndex>(Example(4, 3).ToFrozen().View.NeighborIndex);
 
-        Assert.Equal(4, index.ScanDegree);
+        Assert.Equal(4, index.ScanOutDegree);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class NeighborIndexTests
         g.AddVertex(2);
         g.AddEdge(0, 1);
 
-        Assert.IsType<LinearIndex>(((IGraphView)g.ToFrozen()).NeighborIndex);
+        Assert.IsType<LinearIndex>(g.ToFrozen().View.NeighborIndex);
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public class NeighborIndexTests
         g.AddVertex(1, 0);
         g.AddVertex(5, 5);
         g.AddEdge(0, 1);
-        var search = ((IGraphView)new FrozenGeometricGraph(g, scanDegree: 0)).NeighborIndex.CreateSearch<Int128>(1);
+        var search = new FrozenGeometricGraph(g, scanOutDegree: 0).View.NeighborIndex.CreateSearch<Int128>(1);
 
         Assert.Equal(new Step(StepKind.Moves, 1), search.Steepest(0));
         Assert.Equal(Step.Of(StepKind.NoDescent), search.Steepest(2));

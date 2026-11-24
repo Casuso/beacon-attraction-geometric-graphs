@@ -14,7 +14,7 @@ public class KDTreeIndexTests
     [InlineData(4, 20, 8)]
     [InlineData(5, 30, 8)]
     [InlineData(6, 42, 8)]
-    public void ToFrozen_UsesTheConeKDTree_FromThreeDimensions(int dimension, int scanDegree, int leafSize)
+    public void ToFrozen_UsesTheConeKDTree_FromThreeDimensions(int dimension, int scanOutDegree, int leafSize)
     {
         var g = new GeometricGraph(dimension, decimals: 0);
         g.AddVertex(new decimal[dimension]);
@@ -23,7 +23,7 @@ public class KDTreeIndexTests
 
         var index = Index(g.ToFrozen());
 
-        Assert.Equal(scanDegree, index.ScanDegree);
+        Assert.Equal(scanOutDegree, index.ScanOutDegree);
         Assert.Equal(leafSize, index.LeafSize);
     }
 
@@ -37,7 +37,7 @@ public class KDTreeIndexTests
     [InlineData(0, 1)]
     [InlineData(0, 8)]
     [InlineData(null, null)]
-    public void Search_FindsTheSteepestNeighborOfTheExample(int? scanDegree, int? leafSize)
+    public void Search_FindsTheSteepestNeighborOfTheExample(int? scanOutDegree, int? leafSize)
     {
         var g = new GeometricGraph(dimension: 3, decimals: 0);
         g.AddVertex(0, 0, 0);
@@ -52,7 +52,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, scanDegree, leafSize)).CreateSearch<Int128>(6);
+        var search = Index(new FrozenGeometricGraph(g, scanOutDegree, leafSize)).CreateSearch<Int128>(6);
 
         Assert.Equal(new Step(StepKind.Moves, 4), search.Steepest(0));
     }
@@ -80,7 +80,7 @@ public class KDTreeIndexTests
             g.AddEdge(0, v);
         }
 
-        var search = Index(new FrozenGeometricGraph(g, scanDegree: 0, leafSize: 1)).CreateSearch<Int128>(7);
+        var search = Index(new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize: 1)).CreateSearch<Int128>(7);
 
         Assert.Equal(Step.Of(StepKind.Tie), search.Steepest(0));
     }
@@ -114,7 +114,7 @@ public class KDTreeIndexTests
         Assert.Equal([0, 9, 18, 21, 24, 25, 26], index.FaceStarts(0).ToArray());
     }
 
-    /// <summary>A vertex with at most the scan degree (12 in 3D) has no tree: its neighbors keep the source's order.</summary>
+    /// <summary>A vertex with at most the scan out-degree (12 in 3D) has no tree: its neighbors keep the source's order.</summary>
     [Fact]
     public void Build_LeavesScannedVerticesAsTheyAre()
     {
@@ -139,11 +139,11 @@ public class KDTreeIndexTests
         var g = new GeometricGraph(dimension: 3, decimals: 0);
         g.AddVertex(0, 0, 0);
         g.AddVertex(5, 5, 5);
-        var search = Index(new FrozenGeometricGraph(g, scanDegree: 0, leafSize: 1)).CreateSearch<Int128>(1);
+        var search = Index(new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize: 1)).CreateSearch<Int128>(1);
 
         Assert.Equal(Step.Of(StepKind.NoDescent), search.Steepest(0));
         Assert.Equal(Step.Of(StepKind.AtBeacon), search.Steepest(1));
     }
 
-    private static KDTreeIndex Index(FrozenGeometricGraph f) => Assert.IsType<KDTreeIndex>(((IGraphView)f).NeighborIndex);
+    private static KDTreeIndex Index(FrozenGeometricGraph f) => Assert.IsType<KDTreeIndex>(f.View.NeighborIndex);
 }

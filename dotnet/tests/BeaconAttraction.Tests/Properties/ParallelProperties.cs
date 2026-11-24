@@ -31,9 +31,9 @@ public class ParallelProperties
                 Assert.Equal(sequential.Neighbors(u), parallel.Neighbors(u));
             }
 
-            if (((IGraphView)sequential).NeighborIndex is KDTreeIndex index)
+            if (sequential.View.NeighborIndex is KDTreeIndex index)
             {
-                var parallelIndex = Assert.IsType<KDTreeIndex>(((IGraphView)parallel).NeighborIndex);
+                var parallelIndex = Assert.IsType<KDTreeIndex>(parallel.View.NeighborIndex);
                 for (var u = 0; u < g.VertexCount; u++)
                 {
                     Assert.Equal(index.FaceStarts(u).ToArray(), parallelIndex.FaceStarts(u).ToArray());
@@ -64,7 +64,7 @@ public class ParallelProperties
     /// Vertices on a line, joined in order: every vertex is in the kernel, so every candidate
     /// tests every witness, and <c>IsInKernel</c> goes parallel after its first witnesses. The
     /// line is connected, so the component kernels are the same computation (the random graphs
-    /// test them).
+    /// test them). Its directed copy, two arcs per edge, is the same on the directed path.
     /// </summary>
     [Theory]
     [InlineData(2)]
@@ -73,7 +73,8 @@ public class ParallelProperties
     {
         Gen.Select(LineGen(dimension), Gen.Int[0, 199].Array[2]).Sample((g, beacons) =>
         {
-            foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen() })
+            var d = g.ToDirected();
+            foreach (IAttractionGraph graph in new IAttractionGraph[] { g, g.ToFrozen(), d, d.ToFrozen() })
             {
                 var kernel = graph.Kernel();
                 Assert.Equal(g.VertexCount, kernel.Count);   // the worst case, as intended
@@ -102,7 +103,29 @@ public class ParallelProperties
                 g.AddEdge(v - 1, v);
             }
 
-            AssertSameKernels(g, beacons);
+            AssertSameKernels([g, g.ToFrozen()], beacons);
+        }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// The same graphs as directed graphs, with up to a third of their arcs removed. With none
+    /// removed, the component of the path has every vertex as a candidate; with some removed,
+    /// the candidates are those every vertex reaches, often none.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Kernels_InParallel_AreTheSame_OnRandomDirectedGraphs(int dimension)
+    {
+        Gen.Select(GraphGen(dimension), Gen.UInt, Gen.Int[0, 3], Gen.Int[0, 1_099].Array[2]).Sample((g, seed, removed, beacons) =>
+        {
+            for (var v = 1; v < 1_100; v++)
+            {
+                g.AddEdge(v - 1, v);
+            }
+
+            var d = RandomGraphs.WithoutSomeArcs(g.ToDirected(), (int)seed, removed / 10.0);
+            AssertSameKernels([d, d.ToFrozen()], beacons);
         }, iter: Iterations);
     }
 
@@ -130,6 +153,37 @@ public class ParallelProperties
             }
 
             foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen() })
+            {
+                Assert.Equal(Describe(graph.AttractionBeaconTree(center)), Describe(graph.AttractionBeaconTree(center, _parallel)));
+                Assert.Equal(Describe(graph.AttractionBeaconTree(beacon)), Describe(graph.AttractionBeaconTree(beacon, _parallel)));
+                Assert.Equal(Describe(graph.AttractionTree(beacon, vertex)), Describe(graph.AttractionTree(beacon, vertex, _parallel)));
+            }
+        }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// The same grids as directed graphs, with up to a third of their arcs removed. With none
+    /// removed, the exact 2D grid's center tree is the undirected one, levels past 256
+    /// included, so the parallel phase runs over the in-neighbors, kept apart from the
+    /// out-neighbors. Each graph is compared with itself.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void AttractionTrees_InParallel_AreTheSame_Directed(int dimension)
+    {
+        Gen.Select(Gen.Bool, Gen.UInt, Gen.Int[0, 3], Gen.Int[0, 1_000_000].Array[2]).Sample((jitter, seed, removed, picks) =>
+        {
+            var (g, center) = Grid(dimension, jitter, seed);
+            var d = RandomGraphs.WithoutSomeArcs(g.ToDirected(), (int)seed, removed / 10.0);
+            var beacon = picks[0] % d.VertexCount;
+            var vertex = picks[1] % d.VertexCount;
+            if (dimension == 2 && !jitter && removed == 0)
+            {
+                Assert.True(WidestLevel(d.AttractionBeaconTree(center)) >= 256);   // the parallel phase runs, as intended
+            }
+
+            foreach (IDirectedGeometricGraph graph in new IDirectedGeometricGraph[] { d, d.ToFrozen() })
             {
                 Assert.Equal(Describe(graph.AttractionBeaconTree(center)), Describe(graph.AttractionBeaconTree(center, _parallel)));
                 Assert.Equal(Describe(graph.AttractionBeaconTree(beacon)), Describe(graph.AttractionBeaconTree(beacon, _parallel)));
@@ -246,10 +300,10 @@ public class ParallelProperties
         return cell;
     }
 
-    /// <summary>Every kernel method, sequential against parallel, on the graph and its frozen copy.</summary>
-    private static void AssertSameKernels(GeometricGraph g, int[] beacons)
+    /// <summary>Every kernel method, sequential against parallel, on each graph (a graph and its frozen copy).</summary>
+    private static void AssertSameKernels(IAttractionGraph[] graphs, int[] beacons)
     {
-        foreach (IGeometricGraph graph in new IGeometricGraph[] { g, g.ToFrozen() })
+        foreach (var graph in graphs)
         {
             Assert.Equal(graph.Kernel(), graph.Kernel(_parallel));
             Assert.Equal(graph.ComponentKernel(0), graph.ComponentKernel(0, _parallel));

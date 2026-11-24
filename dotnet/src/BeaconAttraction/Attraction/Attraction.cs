@@ -96,8 +96,9 @@ internal static class Attraction
 
     /// <summary>
     /// Every vertex that ends at <paramref name="end"/>, with its next vertex: a reverse search,
-    /// level by level (a level is the tree vertices at one depth). A neighbor v of a tree vertex
-    /// u joins the tree with next vertex u when its step moves to u. A vertex's step never
+    /// level by level (a level is the tree vertices at one depth). An in-neighbor v of a tree
+    /// vertex u (a neighbor, in an undirected graph; the tail of an arc into u, in a directed
+    /// one) joins the tree with next vertex u when its step moves to u. A vertex's step never
     /// changes, so it joins at most once. <paramref name="known"/> holds the steps already
     /// computed, and the search adds the ones it computes, so each step is computed once. It is
     /// <see langword="null"/> when the index stores its steps: they are read again instead.
@@ -151,7 +152,7 @@ internal static class Attraction
             var children = new List<int>();
             foreach (var u in level)
             {
-                foreach (var v in graph.NeighborSpan(u))
+                foreach (var v in graph.InNeighborSpan(u))
                 {
                     if (MovesTo(StepOf(v), u))
                     {
@@ -194,7 +195,7 @@ internal static class Attraction
         }
 
         var under = new List<int>();
-        foreach (var (p, q) in new[] { (dead.Edge.U, dead.Edge.V), (dead.Edge.V, dead.Edge.U) })
+        foreach (var (p, q) in new[] { (dead.Segment.U, dead.Segment.V), (dead.Segment.V, dead.Segment.U) })
         {
             var step = stepOf(p);
             if (step.Kind == StepKind.DeadPoint && step.Next == q)
@@ -215,14 +216,15 @@ internal static class Attraction
     /// </summary>
     /// <remarks>
     /// <para>
-    /// In the pass, each vertex of the level claims the steps of its neighbors that no thread
-    /// has claimed yet, and computes them. A claimed vertex whose step moves into the current
-    /// level joins the next one, added by the thread that claimed it. A vertex claimed in an
-    /// earlier level already has its step, written before that level's pass ended; it joins
-    /// when the vertex it moves to is in the current level, added by that vertex's thread. A
-    /// vertex claimed in this level by another thread is left to that thread. Claims record
-    /// their level, so each thread knows which case it is in, and each vertex joins exactly
-    /// once: its next vertex is unique, and its claim is taken once. Nothing needs a lock.
+    /// In the pass, each vertex of the level claims the steps of its in-neighbors that no
+    /// thread has claimed yet, and computes them. A claimed vertex whose step moves into the
+    /// current level joins the next one, added by the thread that claimed it. A vertex claimed
+    /// in an earlier level already has its step, written before that level's pass ended; it
+    /// joins when the vertex it moves to is in the current level, added by that vertex's
+    /// thread. A vertex claimed in this level by another thread is left to that thread. Claims
+    /// record their level, so each thread knows which case it is in, and each vertex joins
+    /// exactly once: its next vertex is unique, and its claim is taken once. Nothing needs a
+    /// lock.
     /// </para>
     /// <para>
     /// The order in which the threads collect a level does not change the tree, which is read
@@ -277,7 +279,7 @@ internal static class Attraction
                 (i, local) =>
                 {
                     var u = current[i];
-                    foreach (var v in graph.NeighborSpan(u))
+                    foreach (var v in graph.InNeighborSpan(u))
                     {
                         var claimed = Volatile.Read(ref claimedAt[v]);
                         if (claimed == 0)
@@ -320,7 +322,7 @@ internal static class Attraction
     /// level takes one parallel pass, and the tree is read off the array in vertex order.
     /// </summary>
     /// <remarks>
-    /// Each vertex of the level reads its neighbors' steps, and a neighbor whose step moves to it
+    /// Each vertex of the level reads its in-neighbors' steps, and one whose step moves to it
     /// joins the next level. A vertex has one next vertex, which is in one level at most, so
     /// only the thread expanding that vertex adds it or writes its entry: each vertex joins
     /// exactly once, with no claims, no atomics and no lock. A vertex already in the tree moves
@@ -350,7 +352,7 @@ internal static class Attraction
                 (i, local) =>
                 {
                     var u = current[i];
-                    foreach (var v in graph.NeighborSpan(u))
+                    foreach (var v in graph.InNeighborSpan(u))
                     {
                         if (MovesTo(local.Search.Steepest(v), u))
                         {
@@ -456,7 +458,7 @@ internal static class Attraction
         var endIndex = new int[n];
         Array.Fill(endIndex, -1);
         endIndex[beacon] = 0;
-        var deadPoints = new Dictionary<Edge, int>();   // the two endpoints of an edge share its dead point
+        var deadPoints = new Dictionary<Segment, int>();   // the two endpoints of a segment share its dead point
         var passed = new List<int>();
         for (var v = 0; v < n; v++)
         {
@@ -491,13 +493,13 @@ internal static class Attraction
             var step = steps[u];
             if (step.Kind == StepKind.DeadPoint)
             {
-                var edge = new Edge(u, step.Next).Normalized();
-                if (deadPoints.TryGetValue(edge, out var shared))
+                var segment = new Segment(u, step.Next);
+                if (deadPoints.TryGetValue(segment, out var shared))
                 {
                     return shared;
                 }
 
-                deadPoints[edge] = ends.Count;
+                deadPoints[segment] = ends.Count;
             }
 
             ends.Add(EndFor(graph, beacon, u, step));
@@ -505,7 +507,10 @@ internal static class Attraction
         }
     }
 
-    /// <summary>The dead point on the edge from <paramref name="u"/> toward <paramref name="v"/>.</summary>
+    /// <summary>
+    /// The dead point on the segment from <paramref name="u"/> toward <paramref name="v"/>,
+    /// named by the segment: both its endpoints can slide into it.
+    /// </summary>
     private static DeadPointEnd DeadPointEndFor(IGraphView graph, int beacon, int u, int v)
     {
         var pu = graph.ScaledCoordinates(u);
@@ -519,6 +524,6 @@ internal static class Attraction
         var n = VectorMath.Dot<BigInteger>(ub, uv);
         var m = VectorMath.Dot<BigInteger>(uv, uv);
         var point = DeadPoint.Coordinates(pu, pv, n, m, graph.Precision);
-        return new DeadPointEnd(new Edge(u, v).Normalized(), Array.AsReadOnly(point));
+        return new DeadPointEnd(new Segment(u, v), Array.AsReadOnly(point));
     }
 }

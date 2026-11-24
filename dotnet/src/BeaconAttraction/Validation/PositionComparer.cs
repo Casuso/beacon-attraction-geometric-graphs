@@ -7,7 +7,7 @@ namespace BeaconAttraction.Validation;
 /// coordinates. A vertex's hash is that of its current position: it must leave the set
 /// before it moves.
 /// </summary>
-internal sealed class PositionComparer(GeometricGraph graph) : IEqualityComparer<int>, IAlternateEqualityComparer<ReadOnlySpan<Int128>, int>
+internal sealed class PositionComparer(MutableGraph graph) : IEqualityComparer<int>, IAlternateEqualityComparer<ReadOnlySpan<Int128>, int>
 {
     public bool Equals(int u, int v) => graph.ScaledCoordinates(u).SequenceEqual(graph.ScaledCoordinates(v));
 

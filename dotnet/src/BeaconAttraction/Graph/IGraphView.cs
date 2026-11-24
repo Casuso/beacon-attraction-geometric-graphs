@@ -4,12 +4,19 @@ using BeaconAttraction.Numerics;
 
 namespace BeaconAttraction;
 
-/// <summary>What the attraction algorithms read from a graph (mutable or frozen).</summary>
+/// <summary>
+/// What the attraction algorithms read from a graph (mutable or frozen, undirected or
+/// directed). They work on arcs: a step from <c>u</c> follows an arc <c>u→v</c>. An undirected
+/// graph has both arcs of every edge, and its in-neighbors are its out-neighbors.
+/// </summary>
 internal interface IGraphView
 {
     int Dimension { get; }
 
     int VertexCount { get; }
+
+    /// <summary>Whether the links are edges or arcs: only arcs let a vertex's in-neighbors differ from its out-neighbors.</summary>
+    GraphKind Kind { get; }
 
     Precision Precision { get; }
 
@@ -19,21 +26,30 @@ internal interface IGraphView
     /// <summary>The coordinates of a vertex as stored, <c>value · 10^k</c> (no copy).</summary>
     ReadOnlySpan<Int128> ScaledCoordinates(int vertex);
 
-    /// <summary>The neighbors of a vertex (no copy).</summary>
-    ReadOnlySpan<int> NeighborSpan(int vertex);
+    /// <summary>
+    /// The vertices a step from <paramref name="vertex"/> can move to: the heads of its arcs,
+    /// its neighbors in an undirected graph (no copy).
+    /// </summary>
+    ReadOnlySpan<int> OutNeighborSpan(int vertex);
+
+    /// <summary>
+    /// The vertices that can step to <paramref name="vertex"/>: the tails of the arcs into it,
+    /// its neighbors in an undirected graph, the same span as <see cref="OutNeighborSpan"/> (no copy).
+    /// </summary>
+    ReadOnlySpan<int> InNeighborSpan(int vertex);
 
     /// <summary>How the steepest neighbor is found (MODEL.md §7).</summary>
     NeighborIndex NeighborIndex { get; }
 
     /// <summary>
-    /// Every vertex, fewest edges first (ties in no particular order): the witness order of the
-    /// kernel tests. A frozen graph keeps it; the mutable graph sorts on each call.
+    /// Every vertex, fewest out-neighbors first (ties in no particular order): the witness order
+    /// of the kernel tests. A frozen graph keeps it; the mutable graph sorts on each call.
     /// </summary>
-    ReadOnlyMemory<int> VerticesByDegree();
+    ReadOnlyMemory<int> VerticesByOutDegree();
 }
 
 /// <summary>
-/// What both graphs compute the same way from an <see cref="IGraphView"/>. The names differ
+/// What every graph computes the same way from an <see cref="IGraphView"/>. The names differ
 /// from the public members that call them (an instance member always wins over an
 /// extension of the same name, so it would call itself).
 /// </summary>
@@ -64,42 +80,59 @@ internal static class GraphViewExtensions
         return result;
     }
 
-    /// <summary>Whether <c>u–v</c> is an edge, by searching the shorter neighbor list.</summary>
-    public static bool ContainsEdge(this IGraphView graph, int u, int v)
+    /// <summary>
+    /// Whether <c>u→v</c> is an arc (in an undirected graph, whether <c>u–v</c> is an edge), by
+    /// searching the shorter list: the out-neighbors of <paramref name="u"/> or the in-neighbors
+    /// of <paramref name="v"/>.
+    /// </summary>
+    public static bool ContainsArc(this IGraphView graph, int u, int v)
     {
         graph.CheckVertex(u);
         graph.CheckVertex(v);
-        var (shorter, other) = graph.NeighborSpan(u).Length <= graph.NeighborSpan(v).Length ? (u, v) : (v, u);
-        return graph.NeighborSpan(shorter).Contains(other);
+        var outOfU = graph.OutNeighborSpan(u);
+        var intoV = graph.InNeighborSpan(v);
+        return outOfU.Length <= intoV.Length ? outOfU.Contains(v) : intoV.Contains(u);
     }
 
-    /// <summary><paramref name="vertices"/> by number of edges, fewest first, ties in no particular order.</summary>
-    public static int[] SortByDegree(this IGraphView graph, ReadOnlySpan<int> vertices)
+    /// <summary><paramref name="vertices"/> by number of out-neighbors, fewest first, ties in no particular order.</summary>
+    public static int[] SortByOutDegree(this IGraphView graph, ReadOnlySpan<int> vertices)
     {
         int[] sorted = [.. vertices];
-        var degrees = new int[sorted.Length];
+        var outDegrees = new int[sorted.Length];
         for (var i = 0; i < sorted.Length; i++)
         {
-            degrees[i] = graph.NeighborSpan(sorted[i]).Length;
+            outDegrees[i] = graph.OutNeighborSpan(sorted[i]).Length;
         }
 
-        Array.Sort(degrees, sorted);
+        Array.Sort(outDegrees, sorted);
         return sorted;
     }
 
-    /// <summary>Every edge once, smaller id first.</summary>
+    /// <summary>Every edge of an undirected graph once, smaller id first.</summary>
     public static IEnumerable<Edge> EnumerateEdges(this IGraphView graph)
     {
         for (var u = 0; u < graph.VertexCount; u++)
         {
             // A span cannot live across a yield, so the neighbors are read again each time.
-            for (var i = 0; i < graph.NeighborSpan(u).Length; i++)
+            for (var i = 0; i < graph.OutNeighborSpan(u).Length; i++)
             {
-                var v = graph.NeighborSpan(u)[i];
+                var v = graph.OutNeighborSpan(u)[i];
                 if (u < v)
                 {
                     yield return new Edge(u, v);
                 }
+            }
+        }
+    }
+
+    /// <summary>Every arc of a directed graph once, by tail.</summary>
+    public static IEnumerable<Arc> EnumerateArcs(this IGraphView graph)
+    {
+        for (var u = 0; u < graph.VertexCount; u++)
+        {
+            for (var i = 0; i < graph.OutNeighborSpan(u).Length; i++)
+            {
+                yield return new Arc(u, graph.OutNeighborSpan(u)[i]);
             }
         }
     }

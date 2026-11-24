@@ -55,33 +55,45 @@ public class ValidationConformanceTests
         }
     }
 
-    /// <summary>Applies the operation. For edge operations, returns whether the graph changed.</summary>
-    private static bool? Apply(GeometricGraph graph, JsonElement operation)
+    /// <summary>
+    /// Applies the operation: edge operations on an undirected graph, arc operations on a
+    /// directed one. For both, returns whether the graph changed.
+    /// </summary>
+    private static bool? Apply(IAttractionGraph graph, JsonElement operation)
     {
         var property = operation.EnumerateObject().Single();
         var arg = property.Value;
-        switch (property.Name)
+        switch (property.Name, graph)
         {
-            case "add_vertex":
-                graph.AddVertex(ConformanceGraphs.Decimals(arg));
+            case ("add_vertex", GeometricGraph g):
+                g.AddVertex(ConformanceGraphs.Decimals(arg));
                 return null;
-            case "add_edge":
-                return graph.AddEdge(arg[0].GetInt32(), arg[1].GetInt32());
-            case "move_vertex":
-                graph.MoveVertex(arg.GetProperty("vertex").GetInt32(), ConformanceGraphs.Decimals(arg.GetProperty("to")));
+            case ("add_vertex", DirectedGeometricGraph d):
+                d.AddVertex(ConformanceGraphs.Decimals(arg));
                 return null;
-            case "remove_edge":
-                return graph.RemoveEdge(arg[0].GetInt32(), arg[1].GetInt32());
+            case ("move_vertex", GeometricGraph g):
+                g.MoveVertex(arg.GetProperty("vertex").GetInt32(), ConformanceGraphs.Decimals(arg.GetProperty("to")));
+                return null;
+            case ("move_vertex", DirectedGeometricGraph d):
+                d.MoveVertex(arg.GetProperty("vertex").GetInt32(), ConformanceGraphs.Decimals(arg.GetProperty("to")));
+                return null;
+            case ("add_edge", GeometricGraph g):
+                return g.AddEdge(arg[0].GetInt32(), arg[1].GetInt32());
+            case ("remove_edge", GeometricGraph g):
+                return g.RemoveEdge(arg[0].GetInt32(), arg[1].GetInt32());
+            case ("add_arc", DirectedGeometricGraph d):
+                return d.AddArc(arg[0].GetInt32(), arg[1].GetInt32());
+            case ("remove_arc", DirectedGeometricGraph d):
+                return d.RemoveArc(arg[0].GetInt32(), arg[1].GetInt32());
             default:
-                throw new InvalidOperationException($"Unknown operation '{property.Name}'.");
+                throw new InvalidOperationException($"Unknown operation '{property.Name}' for this graph.");
         }
     }
 
-    // vertex_inside_edge edges are compared without order.
     private static string Canonical(Violation v) => v switch
     {
         CoincidentVertices c => $"coincident_vertices {Math.Min(c.First, c.Second)} {Math.Max(c.First, c.Second)}",
-        VertexInsideEdge i => $"vertex_inside_edge {i.Vertex} {i.Edge.Normalized().U} {i.Edge.Normalized().V}",
+        VertexInsideSegment i => $"vertex_inside_segment {i.Vertex} {i.Segment.U} {i.Segment.V}",
         PrecisionExceeded p => $"precision_exceeded {p.Vertex}",
         SelfLoop s => $"self_loop {s.Vertex} {s.Vertex}",
         _ => v.ToString(),
@@ -93,13 +105,18 @@ public class ValidationConformanceTests
         return kind switch
         {
             "coincident_vertices" => $"{kind} {v.GetProperty("vertices")[0].GetInt32()} {v.GetProperty("vertices")[1].GetInt32()}",
-            "vertex_inside_edge" => $"{kind} {v.GetProperty("vertex").GetInt32()} {new Edge(v.GetProperty("edge")[0].GetInt32(), v.GetProperty("edge")[1].GetInt32()).Normalized().U} {new Edge(v.GetProperty("edge")[0].GetInt32(), v.GetProperty("edge")[1].GetInt32()).Normalized().V}",
+            "vertex_inside_segment" => $"{kind} {v.GetProperty("vertex").GetInt32()} {v.GetProperty("segment")[0].GetInt32()} {v.GetProperty("segment")[1].GetInt32()}",
             "precision_exceeded" => $"{kind} {v.GetProperty("vertex").GetInt32()}",
             _ => $"{kind} {v.GetProperty("edge")[0].GetInt32()} {v.GetProperty("edge")[1].GetInt32()}",
         };
     }
 
-    private static string Snapshot(GeometricGraph g) =>
+    private static string Snapshot(IAttractionGraph g) =>
         string.Join(" | ", Enumerable.Range(0, g.VertexCount).Select(v => string.Join(",", g.Coordinates(v))))
-        + " # " + string.Join(" ", g.Edges.Select(e => $"{e.U}-{e.V}"));
+        + " # " + g switch
+        {
+            GeometricGraph u => string.Join(" ", u.Edges.Select(e => $"{e.U}-{e.V}")),
+            DirectedGeometricGraph d => string.Join(" ", d.Arcs.Select(a => $"{a.U}>{a.V}")),
+            _ => throw new InvalidOperationException($"Not a mutable graph: {g}."),
+        };
 }

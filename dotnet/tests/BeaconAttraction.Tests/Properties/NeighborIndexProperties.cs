@@ -17,16 +17,16 @@ public class NeighborIndexProperties
 
     /// <summary>
     /// The frozen copy's circular index against the mutable graph's linear scan (neighbors in
-    /// insertion order), for every beacon and vertex. Small scan degrees, so most vertices are
+    /// insertion order), for every beacon and vertex. Small scan out-degrees, so most vertices are
     /// searched and some are scanned.
     /// </summary>
     [Fact]
     public void CircularIndex_GivesTheSameStepsAsTheLinearScan()
     {
-        Gen.Select(GraphGen(), Gen.Int[0, 3]).Sample((g, scanDegree) =>
+        Gen.Select(GraphGen(), Gen.Int[0, 3]).Sample((g, scanOutDegree) =>
         {
-            var f = new FrozenGeometricGraph(g, scanDegree);
-            Assert.IsType<CircularIndex>(((IGraphView)f).NeighborIndex);
+            var f = new FrozenGeometricGraph(g, scanOutDegree);
+            Assert.IsType<CircularIndex>(f.View.NeighborIndex);
             AssertSameSteps(g, f, vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
@@ -43,7 +43,7 @@ public class NeighborIndexProperties
         {
             var g = planar ? g2 : g3;
             var f = new FrozenGeometricGraph(g, index: NeighborIndexKind.Precomputed);
-            Assert.IsType<PrecomputedIndex>(((IGraphView)f).NeighborIndex);
+            Assert.IsType<PrecomputedIndex>(f.View.NeighborIndex);
             AssertSameSteps(g, f, vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
@@ -70,16 +70,16 @@ public class NeighborIndexProperties
 
     /// <summary>
     /// The frozen copy's cone k-d tree against the mutable graph's linear scan, for every beacon
-    /// and vertex, with small scan degrees and small leaves so the trees are deep. 3D graphs on a
+    /// and vertex, with small scan out-degrees and small leaves so the trees are deep. 3D graphs on a
     /// small grid: many neighbors share a face coordinate or lie on a face's boundary, and ties
     /// are frequent.
     /// </summary>
     [Fact]
     public void KDTree_GivesTheSameStepsAsTheLinearScan()
     {
-        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanDegree, leafSize) =>
+        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
-            AssertSameSteps(g, new FrozenGeometricGraph(g, scanDegree, leafSize), vertices: Enumerable.Range(0, g.VertexCount));
+            AssertSameSteps(g, new FrozenGeometricGraph(g, scanOutDegree, leafSize), vertices: Enumerable.Range(0, g.VertexCount));
         }, iter: Iterations);
     }
 
@@ -92,12 +92,12 @@ public class NeighborIndexProperties
     {
         Gen.Select(HubGen(), Gen.Int[1, 8]).Sample((g, leafSize) =>
         {
-            AssertSameSteps(g, new FrozenGeometricGraph(g, scanDegree: 0, leafSize), vertices: [0]);
+            AssertSameSteps(g, new FrozenGeometricGraph(g, scanOutDegree: 0, leafSize), vertices: [0]);
         }, iter: Iterations);
     }
 
     /// <summary>
-    /// In the 3D frozen copy, the run of every vertex with more than the scan degree is grouped
+    /// In the 3D frozen copy, the run of every vertex with more than the scan out-degree is grouped
     /// by face, and every cut splits its part as MODEL.md §7 says: the neighbors before the
     /// middle one have face coordinates at most its own, and those after it at least. The other
     /// runs keep the source's order.
@@ -105,14 +105,14 @@ public class NeighborIndexProperties
     [Fact]
     public void FrozenNeighbors_AreArrangedAsTheConeKDTree()
     {
-        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanDegree, leafSize) =>
+        Gen.Select(GraphGen3D(), Gen.Int[0, 3], Gen.Int[1, 4]).Sample((g, scanOutDegree, leafSize) =>
         {
-            var f = new FrozenGeometricGraph(g, scanDegree, leafSize);
-            var index = Assert.IsType<KDTreeIndex>(((IGraphView)f).NeighborIndex);
+            var f = new FrozenGeometricGraph(g, scanOutDegree, leafSize);
+            var index = Assert.IsType<KDTreeIndex>(f.View.NeighborIndex);
             for (var u = 0; u < f.VertexCount; u++)
             {
                 var neighbors = f.Neighbors(u).ToArray();
-                if (neighbors.Length <= scanDegree)
+                if (neighbors.Length <= scanOutDegree)
                 {
                     Assert.Equal(g.Neighbors(u), neighbors);
                     continue;
@@ -132,8 +132,8 @@ public class NeighborIndexProperties
     /// <summary>The steps of a frozen copy against the linear scan of its source, in both arithmetics.</summary>
     private static void AssertSameSteps(GeometricGraph g, FrozenGeometricGraph f, IEnumerable<int> vertices)
     {
-        IGraphView linear = g;
-        IGraphView frozen = f;
+        var linear = g.View;
+        var frozen = f.View;
         for (var b = 0; b < g.VertexCount; b++)
         {
             var expected = linear.NeighborIndex.CreateSearch<BigInteger>(b);
@@ -180,7 +180,7 @@ public class NeighborIndexProperties
     private static BigInteger[] Direction(FrozenGeometricGraph f, int u, int v)
     {
         var uv = new BigInteger[f.Dimension];
-        VectorMath.Direction(((IGraphView)f).ScaledCoordinates(u), ((IGraphView)f).ScaledCoordinates(v), uv.AsSpan());
+        VectorMath.Direction(f.View.ScaledCoordinates(u), f.View.ScaledCoordinates(v), uv.AsSpan());
         return uv;
     }
 

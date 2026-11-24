@@ -37,8 +37,32 @@ public class PrecomputedIndexProperties
         }, iter: Iterations);
     }
 
+    /// <summary>
+    /// The same graphs as directed graphs, with a quarter of their arcs removed, so most of
+    /// their links are one-way and the trees grow along in-neighbors that differ from the
+    /// out-neighbors.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EveryQuery_IsThatOfTheComputedSteps_Directed(int dimension)
+    {
+        Gen.Select(GraphGen(dimension), Gen.UInt, Gen.Int[0, 1_000_000].Array[2]).Sample((g, seed, picks) =>
+        {
+            var d = RandomGraphs.WithoutSomeArcs(g.ToDirected(), (int)seed, chance: 0.25);
+            var expected = Answers(d.ToFrozen(), parallel: null, picks);
+            Assert.Equal(expected, Answers(d.ToFrozen(NeighborIndexKind.Precomputed), parallel: null, picks));
+            Assert.Equal(expected, Answers(d.ToFrozen(NeighborIndexKind.Precomputed, _parallel), _parallel, picks));
+
+            var tiny = new FrozenDirectedGeometricGraph(d, index: NeighborIndexKind.Precomputed, thresholds: _tiny, parallel: _parallel);
+            Assert.Equal(expected, Answers(tiny, parallel: null, picks));
+            Assert.Equal(expected, Answers(tiny, _parallel, picks));
+        }, iter: Iterations);
+    }
+
     /// <summary>The kernels, and for every beacon its forest, its tree, a vertex's tree and path, and both kernel tests.</summary>
-    private static List<string> Answers(FrozenGeometricGraph graph, ParallelOptions? parallel, int[] picks)
+    private static List<string> Answers(IAttractionGraph graph, ParallelOptions? parallel, int[] picks)
     {
         var answers = new List<string>
         {

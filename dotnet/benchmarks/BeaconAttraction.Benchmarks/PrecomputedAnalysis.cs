@@ -65,7 +65,8 @@ internal static class PrecomputedAnalysis
         Console.WriteLine("|---|---|---|---|---|");
         foreach (var (family, size) in _small.Concat(_large).Concat(_largest))
         {
-            var (graph, beacon) = Precomputed(family, size);
+            var (frozen, beacon) = Precomputed(family, size);
+            var graph = frozen.View;
             var n = graph.VertexCount;
 
             // StepLoop: the forest's loop of single steps, forced parallel (1) or sequential.
@@ -88,7 +89,7 @@ internal static class PrecomputedAnalysis
             Row(family, n, "IsInKernel (SequentialWitnesses)",
                 () => Kernels.IsInKernel(graph, beacon, parallel: null),
                 [.. _sequentialWitnesses.Select(t => ($"{t}", (Func<object>)(() => Kernels.IsInKernel(View(graph, sequentialWitnesses: t), beacon, _eight)))),
-                 ("probe: the witness sort alone", () => SortedByDegree(graph))]);
+                 ("probe: the witness sort alone", () => SortedByOutDegree(graph))]);
             Row(family, n, "IsInKernel (KernelLoop, after 128)",
                 () => Kernels.IsInKernel(graph, beacon, parallel: null),
                 [.. _witnessLoops.Select(t => ($"{t}", (Func<object>)(() => Kernels.IsInKernel(View(graph, kernelLoop: t), beacon, _eight))))]);
@@ -123,8 +124,8 @@ internal static class PrecomputedAnalysis
                 () => graphs[0].AttractionBeaconTree(beacon),
                 .. graphs.Select(g => (Func<object>)(() => g.AttractionBeaconTree(beacon, _eight))),
                 () => graphs[^1].AttractionBeaconTree(beacon),
-                () => TreeKeepingSteps(graphs[0], beacon),
-                () => TreeReadingSteps(graphs[0], beacon)]);
+                () => TreeKeepingSteps(graphs[0].View, beacon),
+                () => TreeReadingSteps(graphs[0].View, beacon)]);
             Console.WriteLine(Invariant(
                 $"| {family} | {source.VertexCount:N0} | {WidestLevel(graphs[0].AttractionBeaconTree(beacon)):N0} | {Micro(times[0])} | {string.Join("; ", _handOffs.Select((t, i) => $"{t}: {Micro(times[i + 1])} ({times[0] / times[i + 1]:F2}×)"))} | {Micro(times[^3])} | {Micro(times[^2])} | {Micro(times[^1])} ({times[^2] / times[^1]:F2}×) |"));
         }
@@ -207,7 +208,7 @@ internal static class PrecomputedAnalysis
     /// dictionary that caches them: what the tree would cost if it skipped its cache when the
     /// steps are stored. Checked against the library's tree.
     /// </summary>
-    private static int[] TreeReadingSteps(IGraphView graph, int beacon)
+    private static int[] TreeReadingSteps(FrozenGraph graph, int beacon)
     {
         var search = graph.NeighborIndex.CreateSearch<Int128>(beacon);
         var level = new List<int> { beacon };
@@ -218,7 +219,7 @@ internal static class PrecomputedAnalysis
             var children = new List<int>();
             foreach (var u in level)
             {
-                foreach (var v in graph.NeighborSpan(u))
+                foreach (var v in graph.InNeighborSpan(u))
                 {
                     var step = search.Steepest(v);
                     if (step.Kind == StepKind.Moves && step.Next == u)
@@ -243,7 +244,7 @@ internal static class PrecomputedAnalysis
     /// The same search as <see cref="TreeReadingSteps"/>, but keeping each step in a dictionary
     /// as the library does for computed steps: the pair measures what the dictionary costs.
     /// </summary>
-    private static int[] TreeKeepingSteps(IGraphView graph, int beacon)
+    private static int[] TreeKeepingSteps(FrozenGraph graph, int beacon)
     {
         var search = graph.NeighborIndex.CreateSearch<Int128>(beacon);
         var known = new Dictionary<int, Step>();
@@ -255,7 +256,7 @@ internal static class PrecomputedAnalysis
             var children = new List<int>();
             foreach (var u in level)
             {
-                foreach (var v in graph.NeighborSpan(u))
+                foreach (var v in graph.InNeighborSpan(u))
                 {
                     if (!known.TryGetValue(v, out var step))
                     {
@@ -282,16 +283,16 @@ internal static class PrecomputedAnalysis
     }
 
     /// <summary>The witness order of <c>IsInKernel</c>: every vertex, fewest edges first.</summary>
-    private static int[] SortedByDegree(IGraphView graph)
+    private static int[] SortedByOutDegree(FrozenGraph graph)
     {
         int[] sorted = [.. Enumerable.Range(0, graph.VertexCount)];
-        var degrees = new int[sorted.Length];
+        var outDegrees = new int[sorted.Length];
         for (var v = 0; v < sorted.Length; v++)
         {
-            degrees[v] = graph.NeighborSpan(v).Length;
+            outDegrees[v] = graph.OutNeighborSpan(v).Length;
         }
 
-        Array.Sort(degrees, sorted);
+        Array.Sort(outDegrees, sorted);
         return sorted;
     }
 
@@ -299,7 +300,7 @@ internal static class PrecomputedAnalysis
     {
         var (source, beacon) = GraphFamilies.Mutable(family, size);
         var graph = source.ToFrozen(NeighborIndexKind.Precomputed, _eight);
-        if (!TreeReadingSteps(graph, beacon).SequenceEqual(graph.AttractionBeaconTree(beacon).Vertices))
+        if (!TreeReadingSteps(graph.View, beacon).SequenceEqual(graph.AttractionBeaconTree(beacon).Vertices))
         {
             throw new InvalidOperationException($"The probe's tree differs from the library's on {family}.");
         }
@@ -321,7 +322,7 @@ internal static class PrecomputedAnalysis
 
     /// <summary>The graph, with its index's thresholds changed where given (the defaults elsewhere).</summary>
     private static ThresholdView View(
-        IGraphView graph, int? stepLoop = null, int? treeLevel = null, int? kernelLoop = null, int? sequentialWitnesses = null)
+        FrozenGraph graph, int? stepLoop = null, int? treeLevel = null, int? kernelLoop = null, int? sequentialWitnesses = null)
     {
         var defaults = graph.NeighborIndex.Thresholds;
         return new ThresholdView(graph, new ParallelThresholds(
@@ -438,17 +439,21 @@ internal static class PrecomputedAnalysis
 
         public int VertexCount => graph.VertexCount;
 
+        public GraphKind Kind => graph.Kind;
+
         public Precision Precision => graph.Precision;
 
         public ArithmeticPath QueryArithmetic => graph.QueryArithmetic;
 
         public NeighborIndex NeighborIndex => _index;
 
-        public ReadOnlyMemory<int> VerticesByDegree() => graph.VerticesByDegree();
+        public ReadOnlyMemory<int> VerticesByOutDegree() => graph.VerticesByOutDegree();
 
         public ReadOnlySpan<Int128> ScaledCoordinates(int vertex) => graph.ScaledCoordinates(vertex);
 
-        public ReadOnlySpan<int> NeighborSpan(int vertex) => graph.NeighborSpan(vertex);
+        public ReadOnlySpan<int> OutNeighborSpan(int vertex) => graph.OutNeighborSpan(vertex);
+
+        public ReadOnlySpan<int> InNeighborSpan(int vertex) => graph.InNeighborSpan(vertex);
 
         private sealed class ThresholdIndex(IGraphView graph, ParallelThresholds thresholds) : NeighborIndex(graph)
         {

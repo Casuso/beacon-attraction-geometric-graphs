@@ -48,20 +48,22 @@ internal sealed class HubGraph : IGraphView
 
     public int VertexCount => _start.Length - 1;
 
+    public GraphKind Kind => GraphKind.Undirected;
+
     public Precision Precision { get; } = Precision.Create(0);
 
     public ArithmeticPath QueryArithmetic => ArithmeticPath.Int128;
 
     public NeighborIndex NeighborIndex => _index ?? throw new InvalidOperationException("Call UseIndex first.");
 
-    public ReadOnlyMemory<int> VerticesByDegree() => this.SortByDegree([.. Enumerable.Range(0, VertexCount)]);
+    public ReadOnlyMemory<int> VerticesByOutDegree() => this.SortByOutDegree([.. Enumerable.Range(0, VertexCount)]);
 
     /// <summary>The first beacon; the beacons are the last vertices.</summary>
     public int FirstBeacon { get; }
 
     /// <summary>
     /// Builds the index: <c>Linear</c>, <c>Circular</c> (2D) or <c>KDTree</c> with the given
-    /// leaf size. The circular index and the tree never scan (scan degree 0), so the benchmark
+    /// leaf size. The circular index and the tree never scan (scan out-degree 0), so the benchmark
     /// times their structures against the linear scan at every degree.
     /// </summary>
     public void UseIndex(string kind, int leafSize)
@@ -69,15 +71,17 @@ internal sealed class HubGraph : IGraphView
         _index = kind switch
         {
             "Linear" => new LinearIndex(this),
-            "Circular" => CircularIndex.Build(this, _neighbors, _start, scanDegree: 0),
-            "KDTree" => KDTreeIndex.Build(this, _neighbors, _start, scanDegree: 0, leafSize),
+            "Circular" => CircularIndex.Build(this, _neighbors, _start, scanOutDegree: 0),
+            "KDTree" => KDTreeIndex.Build(this, _neighbors, _start, scanOutDegree: 0, leafSize),
             _ => throw new ArgumentException($"Unknown index '{kind}'.", nameof(kind)),
         };
     }
 
     public ReadOnlySpan<Int128> ScaledCoordinates(int vertex) => _coords.AsSpan(vertex * Dimension, Dimension);
 
-    public ReadOnlySpan<int> NeighborSpan(int vertex) => _neighbors.AsSpan(_start[vertex], _start[vertex + 1] - _start[vertex]);
+    public ReadOnlySpan<int> OutNeighborSpan(int vertex) => _neighbors.AsSpan(_start[vertex], _start[vertex + 1] - _start[vertex]);
+
+    public ReadOnlySpan<int> InNeighborSpan(int vertex) => OutNeighborSpan(vertex);
 
     /// <summary>A nonzero integer point, uniform in the ball of the given radius (so its direction is uniform).</summary>
     private static Int128[] RandomPoint(Random random, int dimension, int radius)

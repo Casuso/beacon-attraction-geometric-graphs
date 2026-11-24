@@ -173,6 +173,16 @@ def gspec(decimals, verts, edges):
     return {"decimals": decimals, "vertices": V(*verts), "edges": [list(e) for e in edges]}
 
 
+def dspec(decimals, verts, arcs):
+    """A directed graph: it lists arcs [u, v], from u to v, instead of edges."""
+    return {"decimals": decimals, "vertices": V(*verts), "arcs": [list(a) for a in arcs]}
+
+
+def two_ways(edges):
+    """Both arcs of every edge."""
+    return [arc for (u, v) in edges for arc in ((u, v), (v, u))]
+
+
 grid = [(x, y) for y in range(3) for x in range(3)]
 grid_edges = [(i, i + 1) for i in range(9) if i % 3 != 2] + [(i, i + 3) for i in range(6)]
 val_cases = []
@@ -205,6 +215,8 @@ for name, desc, spec, op in [
      gspec(0, LINE2, [(0, 1)]), {"add_edge": [0, 2]}),
     ("edge-over-foreign-vertex", "Edge 0–1 would pass through vertex 2, which is not its endpoint.",
      gspec(0, [(0, 0), (4, 0), (2, 0), (2, 3)], [(2, 3)]), {"add_edge": [0, 1]}),
+    ("edge-larger-id-first", "Edge 2–0, named larger id first, would pass through vertex 1: its segment is reported smaller id first.",
+     gspec(0, LINE2, []), {"add_edge": [2, 0]}),
     ("overlapping-edges", "Edge 0–1 would overlap edge 2–3: vertices 2 and 3 lie inside it.",
      gspec(0, [(0, 0), (4, 0), (1, 0), (3, 0)], [(2, 3)]), {"add_edge": [0, 1]}),
     ("self-loop", "An edge from a vertex to itself.", gspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_edge": [1, 1]}),
@@ -240,12 +252,31 @@ for name, desc, spec, op in [
     # remove_edge
     ("remove-edge", "Removing an edge never creates a violation.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [2, 1]}),
     ("remove-missing-edge", "Removing an edge that does not exist: accepted, nothing changes.", gspec(0, TRI, [(0, 1), (1, 2)]), {"remove_edge": [0, 2]}),
+    # directed graphs: validity is that of the segments the arcs lie on
+    ("directed-add-arc", "Directed: an arc along a free segment.", dspec(0, TRI, [(0, 1)]), {"add_arc": [1, 2]}),
+    ("directed-opposite-arc", "Directed: the arc 1→0 lies on the segment of 0→1, which is already valid: accepted.",
+     dspec(0, TRI, [(0, 1)]), {"add_arc": [1, 0]}),
+    ("directed-existing-arc", "Directed: the arc 0→1 again: accepted, nothing changes.", dspec(0, TRI, [(0, 1)]), {"add_arc": [0, 1]}),
+    ("directed-arc-over-foreign-vertex", "Directed: the arc 0→1 would pass through vertex 2.",
+     dspec(0, [(0, 0), (4, 0), (2, 0), (2, 3)], [(2, 3)]), {"add_arc": [0, 1]}),
+    ("directed-arc-larger-id-first", "Directed: the arc 2→0 would pass through vertex 1: its segment is reported smaller id first.",
+     dspec(0, LINE2, []), {"add_arc": [2, 0]}),
+    ("directed-self-loop", "Directed: an arc from a vertex to itself.", dspec(0, [(0, 0), (1, 2)], [(0, 1)]), {"add_arc": [1, 1]}),
+    ("directed-vertex-inside-two-arcs", "Directed: a new vertex inside the segment of the arcs 0→1 and 1→0: reported once, for the segment.",
+     dspec(0, LINE2[:2] + [(1, 3)], [(0, 1), (1, 0)]), {"add_vertex": ["1", "0"]}),
+    ("directed-vertex-inside-one-arc", "Directed: a new vertex inside the segment of the single arc 1→0.",
+     dspec(0, LINE2[:2] + [(1, 3)], [(1, 0)]), {"add_vertex": ["1", "0"]}),
+    ("directed-move-arc-into-it", "Directed: moving vertex 0 to (2,2) makes the arc into it from vertex 2 (0,4) pass through vertex 3 (1,3).",
+     dspec(0, [(0, 0), (4, 0), (0, 4), (1, 3)], [(0, 1), (2, 0)]), {"move_vertex": {"vertex": 0, "to": ["2", "2"]}}),
+    ("directed-remove-arc", "Directed: removing the arc 0→1 leaves 1→0, and its segment.", dspec(0, TRI, [(0, 1), (1, 0)]), {"remove_arc": [0, 1]}),
+    ("directed-remove-missing-arc", "Directed: removing 1→0 when only 0→1 exists: accepted, nothing changes.",
+     dspec(0, TRI, [(0, 1)]), {"remove_arc": [1, 0]}),
 ]:
     G = Graph(spec)
     assert not G.violations(), name
     viol = G.check(op)
     expected = {"accepted": not viol, "violations": viol}
-    if not viol and next(iter(op)) in ("add_edge", "remove_edge"):
+    if not viol and next(iter(op)) in ("add_edge", "remove_edge", "add_arc", "remove_arc"):
         expected["changed"] = G.changes(op)
     val_cases.append({"name": name, "description": desc, "graph": spec, "operation": op, "expected": expected})
 write("validation/validity.json", "Per-operation validity checks (MODEL.md §2, M2).", val_cases)
@@ -301,6 +332,26 @@ HUB_BEACONS = [(4, 3, 2), (2, 2, -1), (-2, 5, 1), (0, 0, -7), (5, -2, 3), (-3, -
 HUB = gspec(0, [(0, 0, 0)] + CUBE + HUB_BEACONS, [(0, k) for k in range(1, len(CUBE) + 1)])
 hub_beacons = list(range(len(CUBE) + 1, len(CUBE) + 1 + len(HUB_BEACONS)))
 att("3d-hub", "3D hub with 26 neighbors and beacons in six directions: full fates.", HUB, hub_beacons)
+
+# Directed graphs: an object at a vertex moves only along the arcs that leave it.
+STREET = [(0, 0), (4, 0), (8, 0)]
+att("directed-one-way-street", "Directed: the arcs 0→1, 1→2 and 2→1 on a line. Beacons 1 and 2 attract everything. Under beacon 0, "
+    "vertex 1's only arc points away from it, so vertex 1 stays: an arc into a vertex does not move it.",
+    dspec(0, STREET, [(0, 1), (1, 2), (2, 1)]), [0, 1, 2])
+att("directed-dead-point-two-arcs", "Directed: both arcs between 0 (0,0) and 1 (4,1). Under beacon 2 (1,0) both endpoints stop at the "
+    "dead point (16/17, 4/17), one end named by the segment.",
+    dspec(0, [(0, 0), (4, 1), (1, 0)], [(0, 1), (1, 0)]), [2])
+att("directed-dead-point-one-arc", "Directed: only the arc 0→1. Vertex 0 stops at the dead point; vertex 1 has no arc, so it stays.",
+    dspec(0, [(0, 0), (4, 1), (1, 0)], [(0, 1)]), [2])
+att("directed-playground-two-ways", "Directed: the playground graph with both arcs of every edge gives the undirected results.",
+    dspec(0, PG, two_ways(PGE)), [4])
+att("directed-playground-one-way", "Directed: the playground graph with each edge as one arc, as listed: full fates for beacon 5.",
+    dspec(0, PG, PGE), [5])
+att("directed-playground-one-way-sets", "Directed: the playground graph with each edge as one arc, as listed: attracted sets for every beacon.",
+    dspec(0, PG, PGE), list(range(9)), full=False)
+HUB_OUT = dspec(0, [(0, 0, 0)] + CUBE + HUB_BEACONS, [(0, k) for k in range(1, len(CUBE) + 1)])
+att("directed-3d-hub-out", "Directed 3D: the hub's 26 arcs leave it, so a frozen copy steps from the hub through its cone k-d tree; "
+    "the cube points have no arcs and stay.", HUB_OUT, hub_beacons)
 write("attraction/attraction.json", "Paths, attraction forests and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
 
 # ---------------- kernels ----------------
@@ -318,6 +369,22 @@ for name, desc, spec in [
      gspec(0, [(0, 0), (4, 0), (2, 3), (10, 0), (14, 0), (12, 3)], [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])),
     ("components-mixed", "Three components: the playground graph (kernel {5, 8}), an isolated vertex, and a three-vertex path whose kernel is only its middle vertex.",
      gspec(0, PG + [(30, 30), (40, 0), (42, 3), (44, 0)], PGE + [(10, 11), (11, 12)])),
+    # directed graphs: a kernel vertex is reached from every vertex; components are weakly connected
+    ("directed-one-way-street", "Directed: the arcs 0→1, 1→2 and 2→1 on a line: the kernel is {1, 2}, the part that no arc leaves.",
+     dspec(0, STREET, [(0, 1), (1, 2), (2, 1)])),
+    ("directed-single-arc", "Directed: a single arc: its head is the kernel.", dspec(0, [(0, 0), (3, 1)], [(0, 1)])),
+    ("directed-two-sinks", "Directed: vertex 1 sends arcs to 0 and 2, which send none: no vertex is reached from every vertex, "
+     "so the kernel is empty although the graph is weakly connected.", dspec(0, [(0, 0), (2, 1), (4, 0)], [(1, 0), (1, 2)])),
+    ("directed-components", "Directed: two weakly connected components, the arc 0→1 and an acute triangle with both arcs on each side: "
+     "the vertex kernel is empty; the component kernels are {1} and the whole triangle.",
+     dspec(0, [(0, 0), (3, 1), (10, 0), (14, 0), (12, 3)], [(0, 1)] + two_ways([(2, 3), (3, 4), (4, 2)]))),
+    ("directed-one-way-triangle", "Directed: an acute triangle with one arc per side, one way around. It is strongly connected, "
+     "but each vertex stops the others at dead points.", dspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
+    ("directed-playground-two-ways", "Directed: the playground graph with both arcs of every edge keeps its kernel {5, 8}.",
+     dspec(0, PG, two_ways(PGE))),
+    ("directed-playground-one-way", "Directed: the playground graph with each edge as one arc, as listed.", dspec(0, PG, PGE)),
+    ("directed-empty", "Directed: the empty graph has an empty kernel.", dspec(0, [], [])),
+    ("directed-single-vertex", "Directed: a single vertex is its own kernel.", dspec(0, [(3, 3)], [])),
 ]:
     G = Graph(spec)
     assert not G.violations(), name

@@ -37,7 +37,7 @@ internal static class Analysis
             var (graph, beacon) = GraphFamilies.Frozen(family);
             var tree = graph.AttractionBeaconTree(beacon);
             var widths = LevelWidths(tree);
-            var index = ((IGraphView)graph).NeighborIndex.GetType().Name;
+            var index = graph.View.NeighborIndex.GetType().Name;
             Console.WriteLine(Invariant(
                 $"| {family} | {graph.VertexCount:N0} | {graph.EdgeCount:N0} | {2.0 * graph.EdgeCount / graph.VertexCount:F1} | {index} | {tree.Vertices.Count:N0} | {widths.Count:N0} | {widths.DefaultIfEmpty(0).Max():N0} | {widths.Count(w => w >= 64):N0} |"));
         }
@@ -59,8 +59,8 @@ internal static class Analysis
         foreach (var family in new[] { "grid2d", "rgg-dense", "rgg-sparse", "cycle", "line" })
         {
             var (graph, _) = GraphFamilies.Frozen(family, size: family == "line" ? 1.0 : 0.02);
-            IGraphView view = graph;
-            var witnesses = Enumerable.Range(0, graph.VertexCount).OrderBy(v => view.NeighborSpan(v).Length).ToArray();
+            var view = graph.View;
+            var witnesses = Enumerable.Range(0, graph.VertexCount).OrderBy(v => view.OutNeighborSpan(v).Length).ToArray();
             var positions = new List<int>();
             var members = 0;
             foreach (var b in Enumerable.Range(0, graph.VertexCount))
@@ -101,14 +101,14 @@ internal static class Analysis
         {
             var (graph, beacon) = GraphFamilies.Frozen(family);
             var forest = graph.AttractionForest(beacon);
-            var dead = forest.Ends.OfType<DeadPointEnd>().Select(d => d.Edge).ToList();
+            var dead = forest.Ends.OfType<DeadPointEnd>().Select(d => d.Segment).ToList();
             var sequential = Median(() => graph.AttractionForest(beacon));
             var parallel = Median(() => graph.AttractionForest(beacon, eight));
             var points = Median(() =>
             {
-                foreach (var edge in dead)
+                foreach (var segment in dead)
                 {
-                    DeadEdgePoint(graph, beacon, edge.U, edge.V);
+                    DeadEdgePoint(graph.View, beacon, segment.U, segment.V);
                 }
             });
             Console.WriteLine(Invariant(
@@ -133,7 +133,7 @@ internal static class Analysis
         foreach (var family in new[] { "grid2d", "grid3d", "rgg-dense", "rgg-sparse", "cycle" })
         {
             var (graph, beacon) = GraphFamilies.Frozen(family);
-            IGraphView view = graph;
+            var view = graph.View;
             var steps = new Step[graph.VertexCount];
             var stepsSequential = Median(() =>
             {
@@ -186,7 +186,7 @@ internal static class Analysis
     }
 
     /// <summary>The dead point on edge u–v, computed as the forest computes it.</summary>
-    private static decimal[] DeadEdgePoint(IGraphView graph, int beacon, int u, int v)
+    private static decimal[] DeadEdgePoint(FrozenGraph graph, int beacon, int u, int v)
     {
         var pu = graph.ScaledCoordinates(u);
         var pv = graph.ScaledCoordinates(v);

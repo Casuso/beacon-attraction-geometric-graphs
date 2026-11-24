@@ -153,6 +153,126 @@
           {"component": [10, 11, 12], "kernel": [11]}
         ]
       }
+    },
+    {
+      "name": "directed-one-way-street",
+      "description": "Directed: the arcs 0→1, 1→2 and 2→1 on a line: the kernel is {1, 2}, the part that no arc leaves.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["8", "0"]], "arcs": [[0, 1], [1, 2], [2, 1]]},
+      "expected": {"vertex_kernel": [1, 2], "component_kernels": [{"component": [0, 1, 2], "kernel": [1, 2]}]}
+    },
+    {
+      "name": "directed-single-arc",
+      "description": "Directed: a single arc: its head is the kernel.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["3", "1"]], "arcs": [[0, 1]]},
+      "expected": {"vertex_kernel": [1], "component_kernels": [{"component": [0, 1], "kernel": [1]}]}
+    },
+    {
+      "name": "directed-two-sinks",
+      "description": "Directed: vertex 1 sends arcs to 0 and 2, which send none: no vertex is reached from every vertex, so the kernel is empty although the graph is weakly connected.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "1"], ["4", "0"]], "arcs": [[1, 0], [1, 2]]},
+      "expected": {"vertex_kernel": [], "component_kernels": [{"component": [0, 1, 2], "kernel": []}]}
+    },
+    {
+      "name": "directed-components",
+      "description": "Directed: two weakly connected components, the arc 0→1 and an acute triangle with both arcs on each side: the vertex kernel is empty; the component kernels are {1} and the whole triangle.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["3", "1"], ["10", "0"], ["14", "0"], ["12", "3"]],
+        "arcs": [[0, 1], [2, 3], [3, 2], [3, 4], [4, 3], [4, 2], [2, 4]]
+      },
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [{"component": [0, 1], "kernel": [1]}, {"component": [2, 3, 4], "kernel": [2, 3, 4]}]
+      }
+    },
+    {
+      "name": "directed-one-way-triangle",
+      "description": "Directed: an acute triangle with one arc per side, one way around. It is strongly connected, but each vertex stops the others at dead points.",
+      "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1], [1, 2], [2, 0]]},
+      "expected": {"vertex_kernel": [], "component_kernels": [{"component": [0, 1, 2], "kernel": []}]}
+    },
+    {
+      "name": "directed-playground-two-ways",
+      "description": "Directed: the playground graph with both arcs of every edge keeps its kernel {5, 8}.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "arcs": [
+          [1, 2],
+          [2, 1],
+          [0, 3],
+          [3, 0],
+          [1, 4],
+          [4, 1],
+          [2, 5],
+          [5, 2],
+          [4, 5],
+          [5, 4],
+          [3, 4],
+          [4, 3],
+          [6, 7],
+          [7, 6],
+          [5, 7],
+          [7, 5],
+          [3, 8],
+          [8, 3],
+          [8, 6],
+          [6, 8],
+          [2, 4],
+          [4, 2],
+          [6, 5],
+          [5, 6]
+        ]
+      },
+      "expected": {
+        "vertex_kernel": [5, 8],
+        "component_kernels": [{"component": [0, 1, 2, 3, 4, 5, 6, 7, 8], "kernel": [5, 8]}]
+      }
+    },
+    {
+      "name": "directed-playground-one-way",
+      "description": "Directed: the playground graph with each edge as one arc, as listed.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [
+          ["0", "0"],
+          ["5", "1"],
+          ["10", "0"],
+          ["2", "5"],
+          ["7", "4"],
+          ["12", "5"],
+          ["4", "9"],
+          ["10", "9"],
+          ["0", "10"]
+        ],
+        "arcs": [[1, 2], [0, 3], [1, 4], [2, 5], [4, 5], [3, 4], [6, 7], [5, 7], [3, 8], [8, 6], [2, 4], [6, 5]]
+      },
+      "expected": {
+        "vertex_kernel": [],
+        "component_kernels": [{"component": [0, 1, 2, 3, 4, 5, 6, 7, 8], "kernel": []}]
+      }
+    },
+    {
+      "name": "directed-empty",
+      "description": "Directed: the empty graph has an empty kernel.",
+      "graph": {"decimals": 0, "vertices": [], "arcs": []},
+      "expected": {"vertex_kernel": [], "component_kernels": []}
+    },
+    {
+      "name": "directed-single-vertex",
+      "description": "Directed: a single vertex is its own kernel.",
+      "graph": {"decimals": 0, "vertices": [["3", "3"]], "arcs": []},
+      "expected": {"vertex_kernel": [0], "component_kernels": [{"component": [0], "kernel": [0]}]}
     }
   ]
 }

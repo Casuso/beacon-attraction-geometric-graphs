@@ -8,7 +8,7 @@ namespace BeaconAttraction.Indexes;
 /// The cone k-d tree (MODEL.md §7), for any dimension from 3. Each vertex's neighbors are
 /// grouped by the face of the cube their direction points through, and each face's neighbors
 /// are arranged as a k-d tree on their face coordinates. A vertex with at most
-/// <see cref="ScanDegree"/> neighbors is scanned instead: below that, the scan is faster
+/// <see cref="ScanOutDegree"/> out-neighbors is scanned instead: below that, the scan is faster
 /// (docs/API.md, "Neighbor indexes").
 /// </summary>
 /// <remarks>
@@ -21,20 +21,20 @@ namespace BeaconAttraction.Indexes;
 internal sealed class KDTreeIndex : NeighborIndex
 {
     // Per vertex, FaceCount + 1 offsets into its run: face f's neighbors are
-    // [starts[f], starts[f + 1]), and the last offset is the vertex's degree. Zero for a
+    // [starts[f], starts[f + 1]), and the last offset is the vertex's out-degree. Zero for a
     // vertex that is scanned.
     private readonly int[] _faceStarts;
 
-    private KDTreeIndex(IGraphView graph, int[] faceStarts, int scanDegree, int leafSize)
+    private KDTreeIndex(IGraphView graph, int[] faceStarts, int scanOutDegree, int leafSize)
         : base(graph)
     {
         _faceStarts = faceStarts;
-        ScanDegree = scanDegree;
+        ScanOutDegree = scanOutDegree;
         LeafSize = leafSize;
     }
 
-    /// <summary>A vertex with at most this many neighbors is scanned instead of searched; it has no tree.</summary>
-    public int ScanDegree { get; }
+    /// <summary>A vertex with at most this many out-neighbors is scanned instead of searched; it has no tree.</summary>
+    public int ScanOutDegree { get; }
 
     /// <summary>A part with at most this many neighbors is a leaf: its neighbors are considered one by one.</summary>
     public int LeafSize { get; }
@@ -42,8 +42,8 @@ internal sealed class KDTreeIndex : NeighborIndex
     /// <summary>The number of faces of the cube: <c>2d</c>.</summary>
     public int FaceCount => 2 * Graph.Dimension;
 
-    /// <summary>The measured degree up to which scanning beats the tree: about <c>d·(d + 1)</c> from 3D to 6D.</summary>
-    public static int DefaultScanDegree(int dimension) => dimension * (dimension + 1);
+    /// <summary>The measured out-degree up to which scanning beats the tree: about <c>d·(d + 1)</c> from 3D to 6D.</summary>
+    public static int DefaultScanOutDegree(int dimension) => dimension * (dimension + 1);
 
     /// <summary>The measured best leaf size: 4 in 3D, 8 above.</summary>
     public static int DefaultLeafSize(int dimension) => dimension == 3 ? 4 : 8;
@@ -59,22 +59,22 @@ internal sealed class KDTreeIndex : NeighborIndex
     }
 
     /// <summary>
-    /// Arranges the neighbors of every vertex with more than the scan degree, in place, as its
-    /// cone k-d tree, and returns the index over them. The other runs are left as they are. It
-    /// computes in the arithmetic of the graph's queries, which the face coordinate order's
-    /// bound always allows (MODEL.md §8.2).
+    /// Arranges the out-neighbors of every vertex with more than the scan out-degree, in place,
+    /// as its cone k-d tree, and returns the index over them. The other runs are left as they
+    /// are. It computes in the arithmetic of the graph's queries, which the face coordinate
+    /// order's bound always allows (MODEL.md §8.2).
     /// </summary>
     /// <param name="graph">A graph of dimension 3 or more whose neighbor array is <paramref name="neighbors"/>.</param>
     /// <param name="neighbors">The neighbors of <c>v</c> are <c>neighbors[start[v] .. start[v + 1]]</c>.</param>
     /// <param name="start">Where each vertex's neighbors start, then their total.</param>
-    /// <param name="scanDegree">Defaults to <see cref="DefaultScanDegree"/>; tests use 0 to search every vertex.</param>
+    /// <param name="scanOutDegree">Defaults to <see cref="DefaultScanOutDegree"/>; tests use 0 to search every vertex.</param>
     /// <param name="leafSize">The most neighbors a leaf holds, at least 1. Defaults to <see cref="DefaultLeafSize"/>.</param>
     /// <param name="parallel">If given, the vertices are arranged in parallel (<see cref="ParallelLoop"/>).</param>
     public static KDTreeIndex Build(
         IGraphView graph,
         int[] neighbors,
         int[] start,
-        int? scanDegree = null,
+        int? scanOutDegree = null,
         int? leafSize = null,
         ParallelOptions? parallel = null)
     {
@@ -83,9 +83,9 @@ internal sealed class KDTreeIndex : NeighborIndex
             throw new ArgumentException("The cone k-d tree is for graphs of dimension 3 or more.", nameof(graph));
         }
 
-        var scan = scanDegree ?? DefaultScanDegree(graph.Dimension);
+        var scan = scanOutDegree ?? DefaultScanOutDegree(graph.Dimension);
         var leaf = leafSize ?? DefaultLeafSize(graph.Dimension);
-        ArgumentOutOfRangeException.ThrowIfNegative(scan, nameof(scanDegree));
+        ArgumentOutOfRangeException.ThrowIfNegative(scan, nameof(scanOutDegree));
         ArgumentOutOfRangeException.ThrowIfLessThan(leaf, 1, nameof(leafSize));
 
         var vertexCount = start.Length - 1;
@@ -119,7 +119,7 @@ internal sealed class KDTreeIndex : NeighborIndex
 
     /// <summary>
     /// Where each face's neighbors start in the run of <paramref name="u"/>: face <c>f</c> is
-    /// <c>[starts[f], starts[f + 1])</c>, and the last entry is the degree.
+    /// <c>[starts[f], starts[f + 1])</c>, and the last entry is the out-degree.
     /// </summary>
     public ReadOnlySpan<int> FaceStarts(int u) => _faceStarts.AsSpan(u * (FaceCount + 1), FaceCount + 1);
 

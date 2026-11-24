@@ -54,22 +54,30 @@ public class GeometricGraphTests
     public void AddEdge_ReturnsFalseWhenItAlreadyExists()
     {
         var g = Triangle();
-        var version = g.Version;
+        var version = g.View.Version;
 
         Assert.False(g.AddEdge(1, 0));
         Assert.False(g.AddEdge(0, 1));
         Assert.Equal(3, g.EdgeCount);
-        Assert.Equal(version, g.Version);
+        Assert.Equal(version, g.View.Version);
         Assert.True(g.RemoveEdge(0, 1));
         Assert.True(g.AddEdge(1, 0));
     }
 
+    /// <summary>A rejected edge named larger id first is reported by its segment, smaller id first.</summary>
     [Fact]
-    public void Edge_Normalized()
+    public void AddEdge_LargerIdFirst_ReportsItsSegment()
     {
-        Assert.Equal(new Edge(1, 4), new Edge(4, 1).Normalized());
-        Assert.Equal(new Edge(1, 4), new Edge(1, 4).Normalized());
-        Assert.NotEqual(new Edge(1, 4), new Edge(4, 1));
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(2, 0);
+        g.AddVertex(4, 0);
+
+        var e = Assert.Throws<GraphValidationException>(() => g.AddEdge(2, 0));
+
+        var inside = Assert.IsType<VertexInsideSegment>(Assert.Single(e.Violations));
+        Assert.Equal(1, inside.Vertex);
+        Assert.Equal((0, 2), (inside.Segment.U, inside.Segment.V));
     }
 
     [Fact]
@@ -100,26 +108,26 @@ public class GeometricGraphTests
     public void RejectedOperation_LeavesTheGraphUnchanged()
     {
         var g = Triangle();
-        var version = g.Version;
+        var version = g.View.Version;
 
         var e = Assert.Throws<GraphValidationException>(() => g.MoveVertex(2, 2, 0));   // onto edge 0–1
 
-        Assert.Equal([new VertexInsideEdge(2, new Edge(0, 1))], e.Violations);
+        Assert.Equal([new VertexInsideSegment(2, new Segment(0, 1))], e.Violations);
         Assert.Equal([2m, 3m], g.Coordinates(2));
-        Assert.Equal(version, g.Version);
+        Assert.Equal(version, g.View.Version);
     }
 
     [Fact]
     public void AcceptedOperations_ChangeTheVersion()
     {
         var g = Triangle();
-        var version = g.Version;
+        var version = g.View.Version;
 
         g.MoveVertex(2, 2, 5);
         g.RemoveEdge(0, 1);
         g.AddEdge(0, 1);
 
-        Assert.Equal(version + 3, g.Version);
+        Assert.Equal(version + 3, g.View.Version);
     }
 
     [Fact]
@@ -164,7 +172,7 @@ public class GeometricGraphTests
         g.MoveVertex(2, 1, 1);
 
         var e = Assert.Throws<GraphValidationException>(() => g.AddEdge(0, 1));
-        Assert.Equal([new VertexInsideEdge(2, new Edge(0, 1))], e.Violations);
+        Assert.Equal([new VertexInsideSegment(2, new Segment(0, 1))], e.Violations);
     }
 
     [Fact]
@@ -184,13 +192,13 @@ public class GeometricGraphTests
 
         Assert.Equal(4, g.AddVertex(2, 0));    // inside the removed side
         var left = Assert.Throws<GraphValidationException>(() => g.AddVertex(0, 2));
-        Assert.Equal([new VertexInsideEdge(5, new Edge(0, 2))], left.Violations);
+        Assert.Equal([new VertexInsideSegment(5, new Segment(0, 2))], left.Violations);
 
         g.RemoveEdge(2, 0);    // the left side, from its new place; the top side takes it
 
         Assert.Equal(5, g.AddVertex(0, 2));
         var top = Assert.Throws<GraphValidationException>(() => g.AddVertex(2, 4));
-        Assert.Equal([new VertexInsideEdge(6, new Edge(2, 3))], top.Violations);
+        Assert.Equal([new VertexInsideSegment(6, new Segment(2, 3))], top.Violations);
     }
 
     [Fact]

@@ -7,14 +7,14 @@ namespace BeaconAttraction.Validation;
 /// <summary>
 /// The validator of a graph (MODEL.md §2, "Validation"). A hash set of the vertices by
 /// position finds a coincident vertex in expected <c>O(1)</c>, and with the lattice of the
-/// positions, the few vertices that can lie inside an edge: those at its lattice points.
-/// A vertex is checked against every edge, kept in a list of their own so that the scan
-/// visits only the edges; a bounding-box test (integer comparisons only) rejects most before
-/// the exact collinearity test. Every candidate gets the exact test.
+/// positions, the few vertices that can lie inside a segment: those at its lattice points.
+/// A vertex is checked against every segment, kept in a list of their own so that the scan
+/// visits only the segments; a bounding-box test (integer comparisons only) rejects most
+/// before the exact collinearity test. Every candidate gets the exact test.
 /// </summary>
 internal sealed class GraphValidator : IGraphValidator
 {
-    private readonly GeometricGraph _graph;
+    private readonly MutableGraph _graph;
 
     // Vertex ids, hashed and compared by position, and the same set searched by a position.
     private readonly HashSet<int> _positions;
@@ -22,12 +22,12 @@ internal sealed class GraphValidator : IGraphValidator
 
     private readonly PositionLattice _lattice;
 
-    // Every edge, in no particular order, and the place of each one in that list, so that an
-    // edge is removed in O(1): the last edge takes its place.
-    private readonly List<Edge> _edges = [];
-    private readonly Dictionary<Edge, int> _edgePlaces = [];
+    // Every segment, in no particular order, and the place of each one in that list, so that
+    // a segment is removed in O(1): the last segment takes its place.
+    private readonly List<Segment> _segments = [];
+    private readonly Dictionary<Segment, int> _segmentPlaces = [];
 
-    public GraphValidator(GeometricGraph graph)
+    public GraphValidator(MutableGraph graph)
     {
         _graph = graph;
         _positions = new HashSet<int>(new PositionComparer(graph));
@@ -49,20 +49,20 @@ internal sealed class GraphValidator : IGraphValidator
         _lattice.Extend(_graph.ScaledCoordinates(vertex));
     }
 
-    public void EdgeAdded(Edge edge)
+    public void SegmentAdded(Segment segment)
     {
-        _edgePlaces.Add(edge, _edges.Count);
-        _edges.Add(edge);
+        _segmentPlaces.Add(segment, _segments.Count);
+        _segments.Add(segment);
     }
 
-    public void EdgeRemoved(Edge edge)
+    public void SegmentRemoved(Segment segment)
     {
-        var place = _edgePlaces[edge];
-        var last = _edges[^1];
-        _edges[place] = last;
-        _edgePlaces[last] = place;
-        _edges.RemoveAt(_edges.Count - 1);
-        _edgePlaces.Remove(edge);
+        var place = _segmentPlaces[segment];
+        var last = _segments[^1];
+        _segments[place] = last;
+        _segmentPlaces[last] = place;
+        _segments.RemoveAt(_segments.Count - 1);
+        _segmentPlaces.Remove(segment);
     }
 
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)
@@ -74,18 +74,18 @@ internal sealed class GraphValidator : IGraphValidator
             violations.Add(new CoincidentVertices(other, newVertex));
         }
 
-        foreach (var edge in CollectionsMarshal.AsSpan(_edges))
+        foreach (var segment in CollectionsMarshal.AsSpan(_segments))
         {
-            if (Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))
+            if (Inside(position, _graph.ScaledCoordinates(segment.U), _graph.ScaledCoordinates(segment.V), path))
             {
-                violations.Add(new VertexInsideEdge(newVertex, edge));
+                violations.Add(new VertexInsideSegment(newVertex, segment));
             }
         }
 
         return violations;
     }
 
-    public IReadOnlyList<Violation> CheckAddEdge(int u, int v)
+    public IReadOnlyList<Violation> CheckAddSegment(int u, int v)
     {
         var violations = new List<Violation>();
         var path = _graph.ValidationArithmetic([]);
@@ -95,7 +95,7 @@ internal sealed class GraphValidator : IGraphValidator
         {
             if (w != u && w != v && Inside(_graph.ScaledCoordinates(w), pu, pv, path))
             {
-                violations.Add(new VertexInsideEdge(w, new Edge(u, v)));
+                violations.Add(new VertexInsideSegment(w, new Segment(u, v)));
             }
         }
 
@@ -111,26 +111,26 @@ internal sealed class GraphValidator : IGraphValidator
             violations.Add(new CoincidentVertices(Math.Min(other, vertex), Math.Max(other, vertex)));
         }
 
-        // The moved vertex against the edges it is not an endpoint of.
-        foreach (var edge in CollectionsMarshal.AsSpan(_edges))
+        // The moved vertex against the segments it is not an endpoint of.
+        foreach (var segment in CollectionsMarshal.AsSpan(_segments))
         {
-            if (edge.U != vertex && edge.V != vertex
-                && Inside(position, _graph.ScaledCoordinates(edge.U), _graph.ScaledCoordinates(edge.V), path))
+            if (segment.U != vertex && segment.V != vertex
+                && Inside(position, _graph.ScaledCoordinates(segment.U), _graph.ScaledCoordinates(segment.V), path))
             {
-                violations.Add(new VertexInsideEdge(vertex, edge));
+                violations.Add(new VertexInsideSegment(vertex, segment));
             }
         }
 
-        // Its own edges, in their new place, against the other vertices. The candidates may
+        // Its own segments, in their new place, against the other vertices. The candidates may
         // include the vertex itself, still at its old position.
-        foreach (var u in _graph.Neighbors(vertex))
+        foreach (var u in _graph.SegmentNeighbors(vertex))
         {
             var pu = _graph.ScaledCoordinates(u);
             foreach (var w in Candidates(position, pu))
             {
                 if (w != vertex && w != u && Inside(_graph.ScaledCoordinates(w), position, pu, path))
                 {
-                    violations.Add(new VertexInsideEdge(w, new Edge(vertex, u).Normalized()));
+                    violations.Add(new VertexInsideSegment(w, new Segment(vertex, u)));
                 }
             }
         }

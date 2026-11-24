@@ -7,8 +7,8 @@ namespace BeaconAttraction.Indexes;
 /// The steepest neighbor by searching the cone k-d tree (MODEL.md §7): down toward <c>ub</c>,
 /// then back up, skipping every face and every side of a cut that the half-space test proves
 /// strictly less steep than the steepest neighbor so far. Usually <c>O(log deg u)</c> per
-/// step, <c>O(deg u)</c> at worst. A vertex with few neighbors is scanned instead
-/// (<see cref="KDTreeIndex.ScanDegree"/>).
+/// step, <c>O(deg u)</c> at worst. A vertex with few out-neighbors is scanned instead
+/// (<see cref="KDTreeIndex.ScanOutDegree"/>).
 /// </summary>
 internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int beacon) : GeometricSearch<T>(graph, beacon)
     where T : IBinaryInteger<T>
@@ -19,8 +19,8 @@ internal sealed class KDTreeSearch<T>(IGraphView graph, KDTreeIndex index, int b
     /// <inheritdoc/>
     protected override void FindSteepest(int u)
     {
-        var neighbors = Graph.NeighborSpan(u);
-        if (neighbors.Length <= index.ScanDegree)
+        var neighbors = Graph.OutNeighborSpan(u);
+        if (neighbors.Length <= index.ScanOutDegree)
         {
             foreach (var v in neighbors)
             {

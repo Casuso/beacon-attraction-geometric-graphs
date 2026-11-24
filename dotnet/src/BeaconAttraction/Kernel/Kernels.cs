@@ -10,9 +10,18 @@ namespace BeaconAttraction;
 /// test: <c>b</c> is in the kernel when every other vertex (of the graph or of its component)
 /// has a steepest step that reaches its neighbor. No tree is built.
 /// </summary>
+/// <remarks>
+/// A component is a connected component; in a directed graph, a weakly connected one (the arcs
+/// taken either way), which attraction never leaves either. In a directed graph, a kernel
+/// vertex must be reached from every vertex, which only the vertices of one strongly connected
+/// part can be, so the kernel lists test only them.
+/// </remarks>
 internal static class Kernels
 {
-    /// <summary>The vertex kernel of the graph, ascending. Empty when the graph is disconnected.</summary>
+    /// <summary>
+    /// The vertex kernel of the graph, ascending. Empty when the graph is disconnected, or
+    /// when no vertex is reached from every vertex.
+    /// </summary>
     public static int[] Kernel(IGraphView graph, ParallelOptions? parallel)
     {
         if (graph.VertexCount == 0)
@@ -38,26 +47,39 @@ internal static class Kernels
     /// </summary>
     public static bool IsInKernel(IGraphView graph, int beacon, ParallelOptions? parallel) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? IsInKernel<Int128>(graph, beacon, graph.VerticesByDegree(), parallel)
-            : IsInKernel<BigInteger>(graph, beacon, graph.VerticesByDegree(), parallel);
+            ? IsInKernel<Int128>(graph, beacon, graph.VerticesByOutDegree(), parallel)
+            : IsInKernel<BigInteger>(graph, beacon, graph.VerticesByOutDegree(), parallel);
 
     /// <summary>Whether <paramref name="beacon"/> is in the kernel of its own component.</summary>
     public static bool IsInComponentKernel(IGraphView graph, int beacon, ParallelOptions? parallel) =>
         IsInKernel(graph, beacon, Component(graph, beacon), parallel);
 
-    private static int[] Kernel(IGraphView graph, int[] vertices, ParallelOptions? parallel) =>
-        graph.QueryArithmetic == ArithmeticPath.Int128
-            ? Kernel<Int128>(graph, vertices, parallel)
-            : Kernel<BigInteger>(graph, vertices, parallel);
+    /// <summary>
+    /// The kernel of <paramref name="component"/>: its candidates (<see cref="Candidates"/>) get
+    /// the early-exit test, against every vertex of the component.
+    /// </summary>
+    private static int[] Kernel(IGraphView graph, int[] component, ParallelOptions? parallel)
+    {
+        var candidates = Candidates(graph, component);
+        if (candidates.Length == 0)
+        {
+            return [];
+        }
+
+        var witnesses = ByOutDegree(graph, component);
+        return graph.QueryArithmetic == ArithmeticPath.Int128
+            ? Kernel<Int128>(graph, candidates, witnesses, parallel)
+            : Kernel<BigInteger>(graph, candidates, witnesses, parallel);
+    }
 
     private static bool IsInKernel(IGraphView graph, int beacon, int[] vertices, ParallelOptions? parallel) =>
         graph.QueryArithmetic == ArithmeticPath.Int128
-            ? IsInKernel<Int128>(graph, beacon, ByDegree(graph, vertices), parallel)
-            : IsInKernel<BigInteger>(graph, beacon, ByDegree(graph, vertices), parallel);
+            ? IsInKernel<Int128>(graph, beacon, ByOutDegree(graph, vertices), parallel)
+            : IsInKernel<BigInteger>(graph, beacon, ByOutDegree(graph, vertices), parallel);
 
     /// <summary>
-    /// Each of <paramref name="vertices"/> is a candidate and gets the early-exit test, with the
-    /// witnesses in move-to-front order: fewest edges first, and a witness that eliminates a
+    /// Each of <paramref name="candidates"/> gets the early-exit test, with the witnesses in
+    /// move-to-front order: fewest out-neighbors first, and a witness that eliminates a
     /// candidate moves to the front. The order changes the number of steps, not the result.
     /// The kernel is sorted at the end.
     /// </summary>
@@ -66,19 +88,18 @@ internal static class Kernels
     /// move-to-front order (two arrays of the graph's size). Each candidate writes only its
     /// own entry of the result.
     /// </remarks>
-    private static int[] Kernel<T>(IGraphView graph, int[] vertices, ParallelOptions? parallel)
+    private static int[] Kernel<T>(IGraphView graph, int[] candidates, ReadOnlyMemory<int> witnesses, ParallelOptions? parallel)
         where T : IBinaryInteger<T>
     {
-        var witnesses = ByDegree(graph, vertices);
-        var inKernel = new bool[vertices.Length];
+        var inKernel = new bool[candidates.Length];
         ParallelLoop.For(
-            vertices.Length,
+            candidates.Length,
             parallel,
             () => new WitnessOrder(witnesses.Span, graph.VertexCount),
-            (i, order) => inKernel[i] = PassesEveryWitness<T>(graph, vertices[i], order),
+            (i, order) => inKernel[i] = PassesEveryWitness<T>(graph, candidates[i], order),
             graph.NeighborIndex.Thresholds.KernelLoop);
 
-        var kernel = vertices.Where((_, i) => inKernel[i]).ToArray();
+        var kernel = candidates.Where((_, i) => inKernel[i]).ToArray();
         Array.Sort(kernel);
         return kernel;
     }
@@ -142,37 +163,111 @@ internal static class Kernels
         where T : IBinaryInteger<T> =>
         v != beacon && search.Steepest(v).Kind != StepKind.Moves;
 
-    /// <summary>The connected component of <paramref name="start"/>, in no particular order.</summary>
+    /// <summary>
+    /// The vertices of <paramref name="component"/> that can attract all of it: those that
+    /// every vertex of it reaches. In an undirected graph that is all of it (it is connected).
+    /// </summary>
+    private static int[] Candidates(IGraphView graph, int[] component) =>
+        graph.Kind == GraphKind.Directed ? ReachedByAll(graph, component) : component;
+
+    /// <summary>
+    /// The vertices of a weakly connected <paramref name="component"/> of a directed graph that
+    /// every vertex of it reaches: its strongly connected part that no arc leaves, when it has
+    /// just one; otherwise none.
+    /// </summary>
+    /// <remarks>
+    /// The component is searched backward, against the arcs, from each vertex not found yet.
+    /// If some vertex <c>m</c> is reached by every vertex, the last search starts at one too:
+    /// the search that finds <c>m</c> starts at a vertex that <c>m</c> reaches, which every
+    /// vertex then reaches, so that search finds every vertex not found before. One more
+    /// backward search tells whether every vertex reaches that start. If so, the vertices
+    /// that every vertex reaches are those the start reaches: each of them reaches the start
+    /// back, so they are its strongly connected part. Three searches, linear in the
+    /// component's size.
+    /// </remarks>
+    private static int[] ReachedByAll(IGraphView graph, int[] component)
+    {
+        var found = new HashSet<int>();
+        var last = component[0];
+        foreach (var v in component)
+        {
+            if (!found.Contains(v))
+            {
+                last = v;
+                Search(graph, v, forward: false, backward: true, found);
+            }
+        }
+
+        var reachingLast = new HashSet<int>();
+        Search(graph, last, forward: false, backward: true, reachingLast);
+        if (reachingLast.Count < component.Length)
+        {
+            return [];   // two or more parts that no arc leaves
+        }
+
+        var part = new HashSet<int>();
+        Search(graph, last, forward: true, backward: false, part);
+        return [.. part];
+    }
+
+    /// <summary>
+    /// The component of <paramref name="start"/>, in no particular order: its connected
+    /// component, or in a directed graph its weakly connected one.
+    /// </summary>
     private static int[] Component(IGraphView graph, int start)
     {
-        var seen = new HashSet<int> { start };
+        var seen = new HashSet<int>();
+        Search(graph, start, forward: true, backward: graph.Kind == GraphKind.Directed, seen);
+        return [.. seen];
+    }
+
+    /// <summary>
+    /// Adds <paramref name="start"/> to <paramref name="found"/>, which does not hold it yet,
+    /// with every vertex it reaches through vertices not in it: along the arcs when
+    /// <paramref name="forward"/>, against them when <paramref name="backward"/>, or both
+    /// ways (in an undirected graph the two are the same).
+    /// </summary>
+    private static void Search(IGraphView graph, int start, bool forward, bool backward, HashSet<int> found)
+    {
+        found.Add(start);
         var stack = new Stack<int>([start]);
         while (stack.TryPop(out var u))
         {
-            foreach (var v in graph.NeighborSpan(u))
+            if (forward)
             {
-                if (seen.Add(v))
+                Visit(graph.OutNeighborSpan(u), found, stack);
+            }
+
+            if (backward)
+            {
+                Visit(graph.InNeighborSpan(u), found, stack);
+            }
+        }
+
+        static void Visit(ReadOnlySpan<int> neighbors, HashSet<int> found, Stack<int> stack)
+        {
+            foreach (var v in neighbors)
+            {
+                if (found.Add(v))
                 {
                     stack.Push(v);
                 }
             }
         }
-
-        return [.. seen];
     }
 
     /// <summary>
-    /// <paramref name="vertices"/> by number of edges, fewest first. The whole graph's order is
-    /// the graph's own (a frozen graph keeps it); a smaller component is sorted, which costs its
-    /// own size.
+    /// <paramref name="vertices"/> by number of out-neighbors, fewest first. The whole graph's
+    /// order is the graph's own (a frozen graph keeps it); a smaller component is sorted, which
+    /// costs its own size.
     /// </summary>
-    private static ReadOnlyMemory<int> ByDegree(IGraphView graph, int[] vertices)
+    private static ReadOnlyMemory<int> ByOutDegree(IGraphView graph, int[] vertices)
     {
         if (vertices.Length == graph.VertexCount)
         {
-            return graph.VerticesByDegree();
+            return graph.VerticesByOutDegree();
         }
 
-        return graph.SortByDegree(vertices);
+        return graph.SortByOutDegree(vertices);
     }
 }

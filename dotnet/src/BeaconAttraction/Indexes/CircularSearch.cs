@@ -6,7 +6,7 @@ namespace BeaconAttraction.Indexes;
 /// <summary>
 /// The steepest neighbor by binary search in angular order (MODEL.md §7): <c>O(log deg u)</c>
 /// per step. Only the two neighbors around <c>ub</c> can be the steepest, so only they are
-/// considered. A vertex with few neighbors is scanned instead (<see cref="CircularIndex.ScanDegree"/>).
+/// considered. A vertex with few out-neighbors is scanned instead (<see cref="CircularIndex.ScanOutDegree"/>).
 /// </summary>
 internal sealed class CircularSearch<T>(IGraphView graph, CircularIndex index, int beacon) : GeometricSearch<T>(graph, beacon)
     where T : IBinaryInteger<T>
@@ -16,8 +16,8 @@ internal sealed class CircularSearch<T>(IGraphView graph, CircularIndex index, i
     /// <inheritdoc/>
     protected override void FindSteepest(int u)
     {
-        var neighbors = Graph.NeighborSpan(u);
-        if (neighbors.Length <= index.ScanDegree)
+        var neighbors = Graph.OutNeighborSpan(u);
+        if (neighbors.Length <= index.ScanOutDegree)
         {
             foreach (var v in neighbors)
             {

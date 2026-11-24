@@ -16,7 +16,7 @@ public class ParallelOverheadBenchmarks
 {
     private static readonly ParallelOptions _allCores = new();
 
-    private IGraphView _graph = null!;
+    private FrozenGraph _graph = null!;
     private int _beacon;
     private NeighborSearch<Int128> _search = null!;
     private int[] _results = [];
@@ -31,7 +31,7 @@ public class ParallelOverheadBenchmarks
     public void Setup()
     {
         var (graph, beacon) = GraphFamilies.Frozen("grid2d");
-        _graph = graph;
+        _graph = graph.View;
         _beacon = beacon;
         _search = _graph.NeighborIndex.CreateSearch<Int128>(beacon);
         _results = new int[Count];

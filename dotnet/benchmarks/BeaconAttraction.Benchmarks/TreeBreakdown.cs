@@ -51,7 +51,7 @@ internal static class TreeBreakdown
                 Console.WriteLine(Invariant($"| {family} | {threads} | library | {library:F2} | | | | | | | | |"));
                 foreach (var (name, measure) in _variants)
                 {
-                    var runs = Enumerable.Range(0, 11).Select(_ => measure(graph, beacon, parallel)).ToList();
+                    var runs = Enumerable.Range(0, 11).Select(_ => measure(graph.View, beacon, parallel)).ToList();
                     if (runs.Any(r => !r.Vertices.SequenceEqual(reference.Vertices) || !r.Nexts.SequenceEqual(reference.Nexts)))
                     {
                         throw new InvalidOperationException($"Variant '{name}' gives another tree on {family}.");
@@ -121,7 +121,7 @@ internal static class TreeBreakdown
                 var children = new List<int>();
                 foreach (var u in Level)
                 {
-                    foreach (var v in graph.NeighborSpan(u))
+                    foreach (var v in graph.InNeighborSpan(u))
                     {
                         if (MovesTo(StepOf(v), u))
                         {
@@ -183,7 +183,7 @@ internal static class TreeBreakdown
                     () => graph.NeighborIndex.CreateSearch<Int128>(beacon),
                     (i, search) =>
                     {
-                        foreach (var v in graph.NeighborSpan(current[i]))
+                        foreach (var v in graph.InNeighborSpan(current[i]))
                         {
                             if ((!checkFirst || Volatile.Read(ref claimed[v]) == 0) && Interlocked.Exchange(ref claimed[v], 1) == 0)
                             {
@@ -223,7 +223,7 @@ internal static class TreeBreakdown
                         (i, buffer) =>
                         {
                             var u = current[i];
-                            foreach (var v in graph.NeighborSpan(u))
+                            foreach (var v in graph.InNeighborSpan(u))
                             {
                                 if (MovesTo(steps[v], u))
                                 {
@@ -311,7 +311,7 @@ internal static class TreeBreakdown
                     (i, local) =>
                     {
                         var u = current[i];
-                        foreach (var v in graph.NeighborSpan(u))
+                        foreach (var v in graph.InNeighborSpan(u))
                         {
                             var claim = Volatile.Read(ref claimedAt[v]);
                             if (claim == 0)
@@ -400,7 +400,7 @@ internal static class TreeBreakdown
                 var children = new List<int>();
                 foreach (var u in level)
                 {
-                    foreach (var v in graph.NeighborSpan(u))
+                    foreach (var v in graph.InNeighborSpan(u))
                     {
                         if (MovesTo(steps[v], u))
                         {
@@ -483,7 +483,7 @@ internal static class TreeBreakdown
     private static List<int>? ChildrenOf(IGraphView graph, int u, Step[] steps)
     {
         List<int>? children = null;
-        foreach (var v in graph.NeighborSpan(u))
+        foreach (var v in graph.InNeighborSpan(u))
         {
             if (MovesTo(steps[v], u))
             {

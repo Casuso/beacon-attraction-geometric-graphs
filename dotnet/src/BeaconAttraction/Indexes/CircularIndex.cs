@@ -7,22 +7,22 @@ namespace BeaconAttraction.Indexes;
 /// <summary>
 /// 2D: each vertex's neighbors in angular order around it (MODEL.md §7), so a step
 /// binary-searches them. The order is the graph's own neighbor array, sorted once by
-/// <see cref="Build"/>. A vertex with at most <see cref="ScanDegree"/> neighbors is scanned
+/// <see cref="Build"/>. A vertex with at most <see cref="ScanOutDegree"/> out-neighbors is scanned
 /// instead: below that, the scan is faster (docs/API.md, "Neighbor indexes").
 /// </summary>
 internal sealed class CircularIndex : NeighborIndex
 {
-    /// <summary>The measured degree up to which scanning beats the binary search.</summary>
-    public const int DefaultScanDegree = 4;
+    /// <summary>The measured out-degree up to which scanning beats the binary search.</summary>
+    public const int DefaultScanOutDegree = 4;
 
-    private CircularIndex(IGraphView graph, int scanDegree)
+    private CircularIndex(IGraphView graph, int scanOutDegree)
         : base(graph)
     {
-        ScanDegree = scanDegree;
+        ScanOutDegree = scanOutDegree;
     }
 
-    /// <summary>A vertex with at most this many neighbors is scanned instead of searched.</summary>
-    public int ScanDegree { get; }
+    /// <summary>A vertex with at most this many out-neighbors is scanned instead of searched.</summary>
+    public int ScanOutDegree { get; }
 
     public override NeighborSearch<T> CreateSearch<T>(int beacon) => new CircularSearch<T>(Graph, this, beacon);
 
@@ -35,18 +35,18 @@ internal sealed class CircularIndex : NeighborIndex
     /// <param name="graph">A 2D graph whose neighbor array is <paramref name="neighbors"/>.</param>
     /// <param name="neighbors">The neighbors of <c>v</c> are <c>neighbors[start[v] .. start[v + 1]]</c>.</param>
     /// <param name="start">Where each vertex's neighbors start, then their total.</param>
-    /// <param name="scanDegree">Defaults to <see cref="DefaultScanDegree"/>; tests use 0 to search every vertex.</param>
+    /// <param name="scanOutDegree">Defaults to <see cref="DefaultScanOutDegree"/>; tests use 0 to search every vertex.</param>
     /// <param name="parallel">If given, the vertices are sorted in parallel (<see cref="ParallelLoop"/>).</param>
     public static CircularIndex Build(
-        IGraphView graph, int[] neighbors, int[] start, int? scanDegree = null, ParallelOptions? parallel = null)
+        IGraphView graph, int[] neighbors, int[] start, int? scanOutDegree = null, ParallelOptions? parallel = null)
     {
         if (graph.Dimension != 2)
         {
             throw new ArgumentException("The circular index is for 2D graphs.", nameof(graph));
         }
 
-        var scan = scanDegree ?? DefaultScanDegree;
-        ArgumentOutOfRangeException.ThrowIfNegative(scan, nameof(scanDegree));
+        var scan = scanOutDegree ?? DefaultScanOutDegree;
+        ArgumentOutOfRangeException.ThrowIfNegative(scan, nameof(scanOutDegree));
 
         // Each vertex writes only its own run, so the vertices can run in parallel.
         var bigInteger = graph.QueryArithmetic == ArithmeticPath.BigInteger;

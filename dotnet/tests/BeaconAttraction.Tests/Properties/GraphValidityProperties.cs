@@ -24,6 +24,8 @@ public class GraphValidityProperties
 
     private sealed record RemoveOp(int U, int V) : Op;
 
+    private sealed record AddArcsOp(int U, int V, bool BothWays) : Op;
+
     // Scaled coordinates: mostly on a grid of the given spacing, sometimes anywhere between,
     // which makes the graph's lattice finer (MODEL.md §2, "A coarser lattice").
     private static Gen<long> CoordinateGen(long spacing) => Gen.Frequency(
@@ -38,6 +40,18 @@ public class GraphValidityProperties
             (5, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new AddEdgeOp(t.Item1, t.Item2))),
             (2, Gen.Select(Gen.Int[0, 9], c, c, c).Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
             (1, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
+    }
+
+    // For arcs: an arc, often with its opposite arc too, among the first four vertices, and
+    // frequent removals, so that segments with two arcs, and with one of them removed, are common.
+    private static Gen<Op> ArcOpGen(long spacing)
+    {
+        var c = CoordinateGen(spacing);
+        return Gen.Frequency(
+            (4, Gen.Select(c, c, c).Select(t => (Op)new AddVertexOp(t.Item1, t.Item2, t.Item3))),
+            (5, Gen.Select(Gen.Int[0, 3], Gen.Int[0, 3], Gen.Bool).Select(t => (Op)new AddArcsOp(t.Item1, t.Item2, t.Item3))),
+            (2, Gen.Select(Gen.Int[0, 9], c, c, c).Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
+            (4, Gen.Select(Gen.Int[0, 3], Gen.Int[0, 3]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
     }
 
     /// <param name="dimension">2 or 3.</param>
@@ -148,6 +162,124 @@ public class GraphValidityProperties
         }, iter: Iterations);
     }
 
+    /// <summary>
+    /// The same operations on a directed graph, with arcs in the place of edges. Validity is that
+    /// of the segments the arcs lie on: an arc whose opposite arc exists adds no segment, so it
+    /// cannot be rejected, and a segment stays until its last arc is removed.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 0, 1)]
+    [InlineData(3, 0, 1)]
+    [InlineData(2, 6, 1_000_000)]
+    public void EveryArcOperation_ReportsExactlyTheViolationsOfTheGraphItWouldMake(int dimension, int decimals, long spacing)
+    {
+        ArcOpGen(spacing).Array[1, 30].Sample(ops =>
+        {
+            var g = new DirectedGeometricGraph(dimension, decimals);
+            var pts = new List<long[]>();
+            var arcs = new HashSet<(int, int)>();
+            foreach (var op in ops)
+            {
+                switch (op)
+                {
+                    case AddVertexOp a:
+                        {
+                            var p = Point(a.X, a.Y, a.Z, dimension);
+                            var expected = Violations([.. pts, p], Segments(arcs));
+                            if (!Reports(() => g.AddVertex(AsDecimal(p, decimals)), expected))
+                            {
+                                return false;
+                            }
+
+                            if (expected.Count == 0)
+                            {
+                                pts.Add(p);
+                            }
+
+                            break;
+                        }
+
+                    case AddArcsOp e when e.U < pts.Count && e.V < pts.Count:
+                        {
+                            if (!AddsArc(g, pts, arcs, e.U, e.V) || (e.BothWays && !AddsArc(g, pts, arcs, e.V, e.U)))
+                            {
+                                return false;
+                            }
+
+                            break;
+                        }
+
+                    case MoveOp m when m.Vertex < pts.Count:
+                        {
+                            var p = Point(m.X, m.Y, m.Z, dimension);
+                            var moved = pts.ToList();
+                            moved[m.Vertex] = p;
+                            var expected = Violations(moved, Segments(arcs));
+                            if (!Reports(() => g.MoveVertex(m.Vertex, AsDecimal(p, decimals)), expected))
+                            {
+                                return false;
+                            }
+
+                            if (expected.Count == 0)
+                            {
+                                pts = moved;
+                            }
+
+                            break;
+                        }
+
+                    case RemoveOp r when r.U < pts.Count && r.V < pts.Count:
+                        {
+                            if (g.RemoveArc(r.U, r.V) != arcs.Remove((r.U, r.V)))
+                            {
+                                return false;
+                            }
+
+                            break;
+                        }
+                }
+            }
+
+            return g.VertexCount == pts.Count && g.ArcCount == arcs.Count
+                && g.Arcs.Select(a => (a.U, a.V)).ToHashSet().SetEquals(arcs);
+        }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// Adds the arc <c>u→v</c>: whether it reports exactly the violations of the graph it would
+    /// make, and is added exactly when it is new and accepted. Updates <paramref name="arcs"/>.
+    /// </summary>
+    private static bool AddsArc(DirectedGeometricGraph g, List<long[]> pts, HashSet<(int, int)> arcs, int u, int v)
+    {
+        var exists = arcs.Contains((u, v));
+        HashSet<string> expected = [];
+        if (u == v)
+        {
+            expected = [$"self-loop {u}"];
+        }
+        else if (!exists)
+        {
+            expected = Violations(pts, Segments([.. arcs, (u, v)]));
+        }
+
+        var added = false;
+        if (!Reports(() => added = g.AddArc(u, v), expected) || added != (expected.Count == 0 && !exists))
+        {
+            return false;
+        }
+
+        if (added)
+        {
+            arcs.Add((u, v));
+        }
+
+        return true;
+    }
+
+    /// <summary>The segments the arcs lie on, each once, smaller id first.</summary>
+    private static HashSet<(int, int)> Segments(IEnumerable<(int U, int V)> arcs) =>
+        [.. arcs.Select(arc => (Math.Min(arc.U, arc.V), Math.Max(arc.U, arc.V)))];
+
     private static long[] Point(long x, long y, long z, int dimension) => dimension == 2 ? [x, y] : [x, y, z];
 
     // A scaled point in the graph's units: x / 10^decimals, exactly.
@@ -182,11 +314,11 @@ public class GraphValidityProperties
         return texts.Count == reported.Count && texts.SetEquals(expected);
     }
 
-    // Coincident vertices are reported in ascending order; an edge in either order.
+    // Coincident vertices and the ends of a segment are reported in ascending order.
     private static string Text(Violation violation) => violation switch
     {
         CoincidentVertices c => $"coincident {c.First} {c.Second}",
-        VertexInsideEdge i => $"inside {i.Vertex} {i.Edge.Normalized().U} {i.Edge.Normalized().V}",
+        VertexInsideSegment i => $"inside {i.Vertex} {i.Segment.U} {i.Segment.V}",
         SelfLoop s => $"self-loop {s.Vertex}",
         _ => violation.ToString(),
     };

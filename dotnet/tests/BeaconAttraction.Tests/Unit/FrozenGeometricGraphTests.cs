@@ -79,14 +79,14 @@ public class FrozenGeometricGraphTests
         g.MoveVertex(2, 1, 1);
         var f = g.ToFrozen();
 
-        Assert.Equal(ArithmeticPath.BigInteger, ((IGraphView)g).QueryArithmetic);
-        Assert.Equal(ArithmeticPath.Int128, ((IGraphView)f).QueryArithmetic);
+        Assert.Equal(ArithmeticPath.BigInteger, g.View.QueryArithmetic);
+        Assert.Equal(ArithmeticPath.Int128, f.View.QueryArithmetic);
         Assert.Equal(g.Kernel(), f.Kernel());
     }
 
     /// <summary>The square 0 (0, 0), 1 (0.5, 0), 2 (1, 1), 3 (0, 1), with its four sides.</summary>
     [Fact]
-    public void VerticesByDegree_AreEveryVertexOnce_FewestEdgesFirst()
+    public void VerticesByOutDegree_AreEveryVertexOnce_FewestEdgesFirst()
     {
         // A star of 5 leaves around vertex 0, plus an edge between two leaves: degrees 5, 2, 2, 1, 1, 1.
         var g = new GeometricGraph(dimension: 2, decimals: 0);
@@ -103,11 +103,11 @@ public class FrozenGeometricGraphTests
 
         g.AddEdge(1, 2);
 
-        foreach (IGraphView view in new IGraphView[] { g, g.ToFrozen(), g.ToFrozen(NeighborIndexKind.Precomputed) })
+        foreach (IGraphView view in new IGraphView[] { g.View, g.ToFrozen().View, g.ToFrozen(NeighborIndexKind.Precomputed).View })
         {
-            var order = view.VerticesByDegree().ToArray();
+            var order = view.VerticesByOutDegree().ToArray();
             Assert.Equal(Enumerable.Range(0, 6), order.Order());
-            Assert.Equal([1, 1, 1, 2, 2, 5], order.Select(v => view.NeighborSpan(v).Length));
+            Assert.Equal([1, 1, 1, 2, 2, 5], order.Select(v => view.OutNeighborSpan(v).Length));
         }
     }
 
