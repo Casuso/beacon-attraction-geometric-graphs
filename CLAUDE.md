@@ -45,7 +45,9 @@ and discussion.
   `GraphViewExtensions`).
 - Library layout: one folder per API topic (`Graph/`, `Attraction/`, `Kernel/`) holds that
   topic's public and internal types, all in namespace `BeaconAttraction` (`IGraphView` is in
-  `Graph/`, the attraction builders in `Attraction/`). Shared internal machinery has a
+  `Graph/`, the attraction builders in `Attraction/`). A topic folder may group related
+  types in a subfolder, still in that namespace (`Graph/Violations/`: the violations and
+  `GraphValidationException`). Shared internal machinery has a
   folder and a matching sub-namespace (`Indexes/`, `Numerics/`, `Parallelism/`,
   `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
