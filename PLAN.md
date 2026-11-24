@@ -222,6 +222,5 @@ list of properties and the recipe for their graphs.
 - Forest in parallel: compute dead points in the parallel phase, if the benchmarks show they
   take a real share.
 - Floating-point filter in front of the exact predicates.
-- 3D direction map, if benchmarks show the k-d tree's backing up dominates.
 - A Rust core for the Python package.
 - Visualization helpers.
