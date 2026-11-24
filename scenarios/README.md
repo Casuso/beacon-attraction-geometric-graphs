@@ -2,7 +2,7 @@
 
 Graphs that every implementation's benchmarks run on, so their numbers compare across
 languages. The conformance suite (`conformance/`) fixes what the results are; the scenarios
-fix what is measured.
+fix what is measured. The C# numbers on them are in [`docs/PERFORMANCE.md`](../docs/PERFORMANCE.md).
 
 ## Generating them
 

@@ -2,7 +2,8 @@
 
 Decisions on the public C# API, agreed in the Phase 1 design discussion. Behavior is
 specified in [`MODEL.md`](MODEL.md); this file only covers how the library exposes it.
-Items marked **open** are still being discussed.
+Items marked **open** are still being discussed. What the calls cost, measured on graphs of
+up to a million vertices, is in [`PERFORMANCE.md`](PERFORMANCE.md).
 
 ## Graph lifecycle
 

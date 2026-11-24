@@ -179,7 +179,7 @@ list of properties and the recipe for their graphs.
       - Structure cases: hubs from 2D to 6D with 64 neighbors, so every implementation's
         indexes search rather than scan; random graphs of 80 to 300 vertices with their
         attracted sets and kernels; directed versions.
-- [ ] Shared benchmarks (`scenarios/`):
+- [x] Shared benchmarks (`scenarios/`):
       - A catalog of scenario graphs (`scenarios/catalog.json`): the families of the C#
         benchmarks, directed versions, and sizes up to about a million vertices, each with
         its beacons and a checksum.

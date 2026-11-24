@@ -59,6 +59,7 @@ and discussion.
   - conformance tests only: `dotnet test --solution BeaconAttraction.slnx --filter-trait "Category=Conformance"`
   - format check: `dotnet format BeaconAttraction.slnx --verify-no-changes`
   - benchmarks: `dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks`
+  - performance report (docs/PERFORMANCE.md): `dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- report`
 - Tests run on Microsoft.Testing.Platform (opted in via `global.json`), so `dotnet test`
   takes `--solution` and xUnit's `--filter-trait`, not VSTest's `--filter`.
 - Regenerate conformance cases: `python3 tools/conformance/build.py` (repository root).
