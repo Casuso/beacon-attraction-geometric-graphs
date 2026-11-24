@@ -8,7 +8,9 @@ Expected values are computed by ref.py, an independent exact reference of docs/M
 Review every diff in conformance/ before committing it.
 """
 import json
+import math
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -285,11 +287,18 @@ write("validation/validity.json", "Per-operation validity checks (MODEL.md §2, 
 att_cases = []
 
 
-def att(name, desc, spec, beacons, full=True):
+def att(name, desc, spec, beacons, full=True, fields=None):
+    """A case with every beacon's expected results: all fields, the attracted set only
+    (full=False), or the listed fields."""
     G = Graph(spec)
     assert not G.violations(), name
+
+    def expected(b):
+        result = G.attraction(b, full or fields is not None)
+        return {k: v for k, v in result.items() if fields is None or k in fields}
+
     att_cases.append({"name": name, "description": desc, "graph": spec,
-                      "queries": [{"beacon": b, "expected": G.attraction(b, full)} for b in beacons]})
+                      "queries": [{"beacon": b, "expected": expected(b)} for b in beacons]})
 
 
 att("tie-at-vertex", "Explainer example 2 as a graph: vertex 0 is stuck by an exact tie.",
@@ -352,6 +361,68 @@ att("directed-playground-one-way-sets", "Directed: the playground graph with eac
 HUB_OUT = dspec(0, [(0, 0, 0)] + CUBE + HUB_BEACONS, [(0, k) for k in range(1, len(CUBE) + 1)])
 att("directed-3d-hub-out", "Directed 3D: the hub's 26 arcs leave it, so a frozen copy steps from the hub through its cone k-d tree; "
     "the cube points have no arcs and stay.", HUB_OUT, hub_beacons)
+# ---------------- structure cases ----------------
+# Graphs big enough that every implementation's neighbor index searches rather than scans
+# (MODEL.md §7), and random graphs of a few hundred vertices. They come from fixed seeds, and
+# the JSON keeps every coordinate, so no implementation needs this generator.
+def hub_spec(dimension, seed, leaves=64, beacons=3, directed=False):
+    """A hub at the origin joined to 64 vertices at random points of [-1000, 1000]^d, and 3
+    isolated beacons at random points of [-3000, 3000]^d. Directed: the hub's arcs leave it,
+    and every other leaf has an arc back."""
+    rng = random.Random(seed)
+    pts = [tuple([0] * dimension)]
+    while len(pts) < 1 + leaves + beacons:
+        reach = 1000 if len(pts) <= leaves else 3000
+        q = tuple(rng.randint(-reach, reach) for _ in range(dimension))
+        if q not in pts:
+            pts.append(q)
+    edges = [(0, k) for k in range(1, leaves + 1)]
+    if not directed:
+        return gspec(0, pts, edges)
+    return dspec(0, pts, edges + [(k, 0) for k in range(1, leaves + 1, 2)])
+
+
+def random_geometric_spec(n, dimension, degree, seed, directed=False, extent=10_000):
+    """n distinct random points of [0, extent]^d, each joined to every point within the
+    radius that gives about the expected degree; an edge with a vertex inside it is left out
+    (M2). Directed: each edge becomes one arc either way, or both arcs, with equal chances."""
+    rng = random.Random(seed)
+    pts, seen = [], set()
+    while len(pts) < n:
+        q = tuple(rng.randint(0, extent) for _ in range(dimension))
+        if q not in seen:
+            seen.add(q)
+            pts.append(q)
+    ball = math.pi ** (dimension / 2) / math.gamma(dimension / 2 + 1)
+    r2 = (extent * (degree / (n * ball)) ** (1 / dimension)) ** 2
+    close = [(i, j) for i in range(n) for j in range(i + 1, n)
+             if sum((a - b) ** 2 for a, b in zip(pts[i], pts[j])) <= r2]
+    edges = [(i, j) for (i, j) in close
+             if not any(w not in (i, j) and Graph._inside(pts[w], pts[i], pts[j]) for w in range(n))]
+    if not directed:
+        return gspec(0, pts, edges)
+    links = []
+    for (i, j) in edges:
+        side = rng.randrange(3)
+        links += [(i, j), (j, i)] if side == 0 else [(i, j)] if side == 1 else [(j, i)]
+    return dspec(0, pts, links)
+
+
+HUB_BEACON_IDS = list(range(65, 68))
+for d in range(2, 7):
+    att(f"hub-{d}d", f"{d}D: a hub with 64 neighbors in random directions and 3 isolated beacons farther out: the "
+        "attraction forests, which give the hub's next vertex and end. Every index searches the hub (64 is above any "
+        "scan threshold), so this checks its steepest neighbor in each direction.",
+        hub_spec(d, seed=7000 + d), HUB_BEACON_IDS, fields=("attracted_vertices", "trees"))
+    att(f"directed-hub-{d}d", f"Directed {d}D: the same hub, its 64 arcs leaving it, and every other leaf with an arc back.",
+        hub_spec(d, seed=7000 + d, directed=True), HUB_BEACON_IDS, fields=("attracted_vertices", "trees"))
+for d, n in [(2, 300), (3, 200)]:
+    att(f"random-geometric-{d}d", f"{d}D: {n} random points, each joined to those within the radius of average degree 6: "
+        "attracted sets for 10 beacons.", random_geometric_spec(n, d, 6, seed=8000 + d), list(range(0, n, n // 10)), full=False)
+    att(f"directed-random-geometric-{d}d", f"Directed {d}D: the same graph, each edge one arc either way or both arcs: "
+        "attracted sets for 10 beacons.", random_geometric_spec(n, d, 6, seed=8000 + d, directed=True),
+        list(range(0, n, n // 10)), full=False)
+
 write("attraction/attraction.json", "Paths, attraction forests and attracted sets A_V(b) (MODEL.md §4–§6).", att_cases)
 
 # ---------------- kernels ----------------
@@ -385,6 +456,17 @@ for name, desc, spec in [
     ("directed-playground-one-way", "Directed: the playground graph with each edge as one arc, as listed.", dspec(0, PG, PGE)),
     ("directed-empty", "Directed: the empty graph has an empty kernel.", dspec(0, [], [])),
     ("directed-single-vertex", "Directed: a single vertex is its own kernel.", dspec(0, [(3, 3)], [])),
+]:
+    G = Graph(spec)
+    assert not G.violations(), name
+    ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
+for name, desc, spec in [
+    ("random-geometric-2d", "120 random points in 2D, each joined to those within the radius of average degree 6.",
+     random_geometric_spec(120, 2, 6, seed=9000)),
+    ("directed-random-geometric-2d", "The same graph, each edge one arc either way or both arcs.",
+     random_geometric_spec(120, 2, 6, seed=9000, directed=True)),
+    ("random-geometric-3d", "80 random points in 3D, each joined to those within the radius of average degree 8.",
+     random_geometric_spec(80, 3, 8, seed=9001)),
 ]:
     G = Graph(spec)
     assert not G.violations(), name

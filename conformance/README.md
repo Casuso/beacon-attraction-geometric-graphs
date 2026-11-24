@@ -14,6 +14,11 @@ the expected values. The behavior being tested is specified in
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
 
+These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
+including hubs of 64 neighbors from 2D to 6D, so that every implementation's neighbor index
+searches rather than scans. [`PROPERTIES.md`](PROPERTIES.md) lists what every implementation
+also checks on random graphs.
+
 ## File structure
 
 Every file has the same top level:

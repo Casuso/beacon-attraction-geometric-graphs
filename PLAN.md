@@ -173,7 +173,7 @@ list of properties and the recipe for their graphs.
 - [x] Close the C# test gaps: the cone k-d tree against the linear scan from 3D to 6D (it was
       checked in 3D only), and a frozen copy queried from many threads at once (documented,
       not tested).
-- [ ] Shared correctness (`conformance/`):
+- [x] Shared correctness (`conformance/`):
       - `conformance/PROPERTIES.md`: every property the implementations test on random
         graphs, with its oracle and the recipe for its graphs.
       - Structure cases: hubs from 2D to 6D with 64 neighbors, so every implementation's
