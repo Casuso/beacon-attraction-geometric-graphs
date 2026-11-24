@@ -17,6 +17,10 @@ to these.
   `new ParallelOptions { MaxDegreeOfParallelism = 8 }`.
 - Queries run on the frozen copy (`ToFrozen()`, with the index chosen by dimension: the
   circular order in 2D, the cone k-d tree in 3D), from the scenario's central beacon.
+- The 3D rows come from a later run, after commit `90a4619` made the cone k-d tree's
+  half-space test cheaper: their frozen forests got 4 to 9% faster. The other rows come from
+  the first run; the later run reproduced them within a few percent, except
+  `king-grid-90k`'s parallel forest and beacon tree, which vary from run to run.
 
 To reproduce, from the repository root:
 
@@ -37,12 +41,12 @@ and 8 threads, run the query benchmarks instead: `-- --filter '*ForestBenchmarks
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | `king-grid-90k` | 90,000 | 358,102 | 120 ms | 22.5 ms / 10.7 ms | 25.3 ms / 2.8 ms | 27.3 ms / 7.5 ms | 90,000 | 52 µs | 16.6 ms | 32.5 ms |
 | `random-geometric-2d-100k` | 100,000 | 497,421 | 366 ms | 55.1 ms / 13.4 ms | 23.5 ms / 4.5 ms | 10.9 ms / 10.3 ms | 18,997 | 12 µs | 1.6 µs | 64.7 ms |
-| `random-geometric-3d-50k` | 50,000 | 381,989 | 179 ms | 44.3 ms / 13.0 ms | 37.8 ms / 5.7 ms | 47.4 ms / 8.5 ms | 41,858 | 9.8 µs | 1.4 µs | 48.7 ms |
-| `grid-3d-64k` | 64,000 | 789,516 | 133 ms | 69.4 ms / 24.3 ms | 42.2 ms / 6.0 ms | 56.3 ms / 8.2 ms | 64,000 | 16 µs | 42.8 ms | 68.6 ms |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | 178 ms | 44.2 ms / 12.4 ms | 36.2 ms / 5.4 ms | 44.9 ms / 7.8 ms | 41,858 | 9.9 µs | 1.2 µs | 51.4 ms |
+| `grid-3d-64k` | 64,000 | 789,516 | 141 ms | 71.3 ms / 24.1 ms | 38.5 ms / 5.6 ms | 53.1 ms / 7.8 ms | 64,000 | 15 µs | 39.7 ms | 67.9 ms |
 | `directed-random-geometric-2d-100k` | 100,000 | 663,816 | 473 ms | 31.4 ms / 10.6 ms | 21.7 ms / 4.3 ms | 422 µs / 491 µs | 479 | 15 µs | 2.5 µs | 44.8 ms |
 | `king-grid-1m` | 1,000,000 | 3,992,906 | 1.95 s | 256 ms / 82.1 ms | 186 ms / 31.4 ms | 323 ms / 51.9 ms | 999,161 | 113 µs | 73.7 ms | 356 ms |
 | `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | 7.14 s | 769 ms / 170 ms | 499 ms / 70.8 ms | 18.5 ms / 18.3 ms | 22,414 | 26 µs | 1.8 µs | 1.46 s |
-| `grid-3d-216k` | 216,000 | 2,711,876 | 504 ms | 236 ms / 78.4 ms | 141 ms / 19.9 ms | 212 ms / 26.7 ms | 216,000 | 27 µs | 145 ms | 228 ms |
+| `grid-3d-216k` | 216,000 | 2,711,876 | 509 ms | 237 ms / 79.8 ms | 130 ms / 18.7 ms | 213 ms / 25.4 ms | 216,000 | 26 µs | 134 ms | 231 ms |
 | `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | 9.32 s | 495 ms / 170 ms | 439 ms / 68.0 ms | 486 µs / 497 µs | 361 | 33 µs | 2.9 µs | 1.07 s |
 
 - **Build, validated:** `AddVertex` for every vertex, then `AddEdge` or `AddArc` for every
@@ -79,16 +83,16 @@ A kernel costs up to V² steps (MODEL.md §9), so these scenarios have about 2,0
   quarters of a second on one thread, under 0.2 s on eight. Its forest then takes 0.2 to
   0.5 s on one thread, and under 0.1 s on eight.
 - **Freeze a graph before querying it often.** The frozen copy's forest is 1.3 to 2.9 times
-  faster than the mutable graph's, and freezing on one thread costs what one to four
+  faster than the mutable graph's, and freezing on one thread costs what one to three
   forests save.
 - **Forests parallelize well:** 5 to 9 times faster on eight threads.
 - **A beacon tree gains from threads when it holds most of the graph.** The grids' trees and
-  the 3D random graph's, 84% of their graph or more, run 3.5 to 8 times faster on eight
+  the 3D random graph's, 84% of their graph or more, run 3.5 to 8.5 times faster on eight
   threads. The other trees, a fifth of their graph or less, gain nothing, and take under
   20 ms anyway.
 - **A path costs 10 to 113 µs.** `IsInKernel(b)` stops at the first vertex that `b` does not
   attract: a few microseconds in the random graphs. When `b` attracts most of the graph, as
-  at a grid's center, it walks from nearly every vertex: 17 to 145 ms on the grids.
+  at a grid's center, it walks from nearly every vertex: 17 to 134 ms on the grids.
 - **Kernels grow with V².** At 2,000 vertices, a kernel that holds most of the graph takes
   0.3 to 0.6 s on one thread, or 40 to 90 ms on eight. An empty kernel, as in the random
   graphs, comes back in under half a millisecond.
