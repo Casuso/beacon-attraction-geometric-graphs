@@ -6,7 +6,7 @@ Agreed decisions live in [`docs/MODEL.md`](docs/MODEL.md); the roadmap is in
 ## Model edge cases
 
 All edge cases needed for v1 are decided (MODEL.md §2 M2, §4, §8): collinear input is
-allowed unless a vertex lies inside an edge; violations are rejected; coincident
+allowed unless a vertex lies inside a segment; violations are rejected; coincident
 positions are rejected; validation can be disabled; degenerate graphs follow the
 definitions; ties and right angles follow R2, R3 and R9.
 

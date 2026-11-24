@@ -148,6 +148,16 @@ beacon-attraction-geometric-graphs/
       a lookup. The parallel thresholds became per index (`ParallelThresholds`), with values
       measured for lookups, and the tree looks stored steps up again instead of keeping
       them, with a parallel pass that needs no claims ([`docs/research/precomputed-index.md`](docs/research/precomputed-index.md)).
+- [x] Directed graphs (MODEL.md §2 M1, `docs/API.md`): `DirectedGeometricGraph` and
+      `FrozenDirectedGeometricGraph`, named by arcs, and `IAttractionGraph`, shared by all
+      four graph classes; `ToDirected()` and `ToUndirected()`.
+      - Two internal engines, `MutableGraph` and `FrozenGraph`, store the graphs and run the
+        queries; the public classes forward to them.
+      - Validation by segments; a step follows out-arcs, the reverse search in-arcs;
+        components are weakly connected, and a directed kernel lies in the sink part
+        (MODEL.md §6, result 5).
+      - `Segment`, `Edge` and `Arc` values; conformance cases for arcs; property tests that
+        an undirected graph and its directed copy give the same results.
 
 ### Phase 3: Publishing
 - [ ] README with examples, NuGet package.

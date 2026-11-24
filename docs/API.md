@@ -6,19 +6,29 @@ Items marked **open** are still being discussed.
 
 ## Graph lifecycle
 
-- **Mutable graph.** `GeometricGraph` is mutable. Every operation is validated when it
-  is made (MODEL.md §2 M2). An operation that would make the graph invalid is rejected,
-  and the graph is left unchanged.
-- **Frozen copy.** `g.ToFrozen()` returns a `FrozenGeometricGraph`: an immutable,
-  optimized copy of the graph, with the same vertex ids. It implements `IGeometricGraph`
-  and has no operations. The name and the `To` prefix follow .NET's frozen collections
+- **Mutable graphs.** `GeometricGraph` (undirected) and `DirectedGeometricGraph` (its links
+  are arcs, MODEL.md §2 M1) are mutable. Every operation is validated when it is made
+  (MODEL.md §2 M2). An operation that would make the graph invalid is rejected, and the
+  graph is left unchanged.
+- **Frozen copy.** `g.ToFrozen()` returns a `FrozenGeometricGraph`, or a
+  `FrozenDirectedGeometricGraph` for a directed graph: an immutable, optimized copy of the
+  graph, with the same vertex ids. It implements the same interface as its source and has
+  no operations. The name and the `To` prefix follow .NET's frozen collections
   (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
   need the whole graph (packed arrays, an exact bounding box, the vertices in order of
-  degree for the kernel tests, and in 2D the circular order of neighbors). Results computed from a frozen copy never go stale, and it can be
-  queried from any number of threads at once. `g.ToFrozen(NeighborIndexKind.Precomputed)`
-  also computes every steepest step once and keeps them ("Precomputed steps", below).
-- **No second validation.** `ToFrozen()` does not check the graph again: the copy is
-  exactly as valid as its source. A graph built with `validate: false` stays unchecked.
+  out-degree for the kernel tests, and in 2D the circular order of neighbors). Results
+  computed from a frozen copy never go stale, and it can be queried from any number of
+  threads at once. `g.ToFrozen(NeighborIndexKind.Precomputed)` also computes every
+  steepest step once and keeps them ("Precomputed steps", below).
+- **Directed and undirected copies.** `g.ToDirected()` makes each edge its two arcs, one
+  each way, and every query gives the same result. `d.ToUndirected()` makes each segment
+  an edge, whether one arc lies on it or two, so it loses the directions:
+  `d.ToUndirected().ToDirected()` has both arcs of every segment. Both keep the vertex ids,
+  and later changes to the source do not affect them.
+- **No second validation.** `ToFrozen()`, `ToDirected()` and `ToUndirected()` do not check
+  the graph again: a copy has the source's positions and segments, so it is exactly as
+  valid. A graph built with `validate: false` stays unchecked, and so do its copies; a
+  mutable copy of a validated graph validates its own changes.
 - Dimension and fixed precision `k` are given when the graph is created, both required:
   `new GeometricGraph(dimension: 2, decimals: 2)`, with `0 ≤ k ≤ 28`. A vertex with
   the wrong number of coordinates is rejected.
@@ -39,18 +49,19 @@ g.AddVertex((decimal)x, (decimal)y); // double data: the caller converts (15 sig
 
 ## Errors
 
-Every operation (add vertex, move vertex, add edge, remove edge) is checked individually
-when it is called and throws immediately. A rejected operation leaves the graph
-unchanged, so invalid data never enters it.
+Every operation (add or move a vertex, add or remove an edge or an arc) is checked
+individually when it is called and throws immediately. A rejected operation leaves the
+graph unchanged, so invalid data never enters it.
 
-Build a graph by adding the vertices first, then the edges. A new edge is checked with a
-few hash lookups, but a new vertex is checked against every edge so far, `O(E)`, so a
-graph grown vertex by vertex costs up to `O(V·E)` to build (MODEL.md §2, "Validation").
-Moving a vertex also costs `O(E)`.
+Build a graph by adding the vertices first, then the edges or arcs. A new link is checked
+with a few hash lookups, but a new vertex is checked against every segment so far, `O(E)`,
+so a graph grown vertex by vertex costs up to `O(V·E)` to build (MODEL.md §2,
+"Validation"). Moving a vertex also costs `O(E)`. An arc whose opposite arc exists is not
+checked: its segment already is.
 
 Validation can be turned off when the graph is created (MODEL.md §2, E4):
 `new GeometricGraph(2, 1, validate: false)`. That skips the geometric checks (coincident
-positions, vertex inside an edge); results on a graph that breaks them are unspecified.
+positions, vertex inside a segment); results on a graph that breaks them are unspecified.
 Precision, size limits and self-loops are always checked. There is no
 separate "validate everything later" step.
 
@@ -60,7 +71,7 @@ operation would cause:
 ```csharp
 public abstract record Violation;
 public sealed record CoincidentVertices(int First, int Second) : Violation;
-public sealed record VertexInsideEdge(int Vertex, Edge Edge) : Violation;
+public sealed record VertexInsideSegment(int Vertex, Segment Segment) : Violation;   // an edge's or an arc's
 public sealed record PrecisionExceeded(int Vertex) : Violation;
 public sealed record CoordinateOutOfRange(int Vertex) : Violation;   // |value · 10^k| > 2^126 − 1
 public sealed record SelfLoop(int Vertex) : Violation;
@@ -75,11 +86,11 @@ violations and throw the standard exceptions: an unknown vertex id
 
 | Operation | v1 | Notes |
 |---|---|---|
-| Add vertex | yes | Checked against all edges (vertex inside an edge) and all positions (coincidence). |
-| Move vertex | yes | Checked like an addition, plus every edge at the vertex against all vertices. Rejected moves leave the graph unchanged. |
+| Add vertex | yes | Checked against all segments (vertex inside a segment) and all positions (coincidence). |
+| Move vertex | yes | Checked like an addition, plus every segment at the vertex (of its arcs both ways) against all vertices. Rejected moves leave the graph unchanged. |
 | Remove vertex | **no** | Not supported. |
-| Add edge | yes | Checked against all vertices (vertex inside the edge) and self-loops. Returns `false` if the edge already exists (like `HashSet.Add`). |
-| Remove edge | yes | Removing an edge cannot create a violation, so it is never rejected. Returns `false` if there was no such edge. |
+| Add edge or arc | yes | Checked against all vertices (vertex inside its segment) and self-loops; an arc only when its segment is new. Returns `false` if it already exists (like `HashSet.Add`). |
+| Remove edge or arc | yes | Removing a link cannot create a violation, so it is never rejected. Returns `false` if there was no such link. Removing `u→v` leaves `v→u`, and the segment stays until its last arc goes. |
 
 ```csharp
 public sealed class GeometricGraph : IGeometricGraph
@@ -91,27 +102,63 @@ public sealed class GeometricGraph : IGeometricGraph
     public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
 
+    public DirectedGeometricGraph ToDirected();    // each edge becomes its two arcs
     public FrozenGeometricGraph ToFrozen(          // an immutable copy
+        NeighborIndexKind index = NeighborIndexKind.Automatic,
+        ParallelOptions? parallel = null);
+}
+
+public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
+{
+    public DirectedGeometricGraph(int dimension, int decimals, bool validate = true);
+
+    public int AddVertex(params ReadOnlySpan<decimal> coordinates);
+    public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);
+    public bool AddArc(int u, int v);         // false: the arc u→v already exists
+    public bool RemoveArc(int u, int v);      // the arc v→u, if any, stays
+
+    public GeometricGraph ToUndirected();     // each segment becomes an edge
+    public FrozenDirectedGeometricGraph ToFrozen(
         NeighborIndexKind index = NeighborIndexKind.Automatic,
         ParallelOptions? parallel = null);
 }
 
 public enum NeighborIndexKind { Automatic, Precomputed }   // how the frozen copy finds its steps
 
-public sealed class FrozenGeometricGraph : IGeometricGraph { }   // queries only
+public sealed class FrozenGeometricGraph : IGeometricGraph { }                   // queries only
+public sealed class FrozenDirectedGeometricGraph : IDirectedGeometricGraph { }   // queries only
 
-public interface IGeometricGraph
+public interface IAttractionGraph                     // what all four classes share
 {
     int Dimension { get; }
     int Decimals { get; }
     int VertexCount { get; }
-    int EdgeCount { get; }
     IReadOnlyList<decimal> Coordinates(int vertex);   // original units
+    // and the attraction and kernel queries ("Attraction" and "Kernel", below)
+}
+
+public interface IGeometricGraph : IAttractionGraph
+{
+    int EdgeCount { get; }
+    IEnumerable<Edge> Edges { get; }                  // each edge once
     IReadOnlyList<int> Neighbors(int vertex);         // in no particular order
-    bool HasEdge(int u, int v);
-    IEnumerable<Edge> Edges { get; }                  // each edge once, smaller id first
+    bool HasEdge(int u, int v);                       // in either order
+}
+
+public interface IDirectedGeometricGraph : IAttractionGraph
+{
+    int ArcCount { get; }                             // a two-way link counts twice
+    IEnumerable<Arc> Arcs { get; }                    // each arc once, in order of its tail
+    IReadOnlyList<int> OutNeighbors(int vertex);      // where an object at the vertex can move
+    IReadOnlyList<int> InNeighbors(int vertex);       // the tails of the arcs into it
+    bool HasArc(int u, int v);                        // one way: v→u is another arc
 }
 ```
+
+The four classes form a grid: the two in a row (undirected or directed) share an
+interface, so code can take a graph or its frozen copy alike; the two in a column
+(mutable or frozen) share an internal engine ("Identity", below). The two rows offer the
+same operations, named after edges or after arcs.
 
 Integer arguments convert to `decimal` implicitly (`g.AddVertex(4, 1)`). A `double` does
 not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(decimal)x`.
@@ -121,20 +168,37 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
 - **Vertex ids.** Vertex ids are stable for the lifetime of the graph and are never
   reused. You can assume they are contiguous (`0, 1, 2, …`) as long as vertex removal
   is not supported.
-- **Edges** have no id and no stored orientation. An edge is identified by its two
-  endpoints: `(u, v)` and `(v, u)` name the same edge. Adding an existing edge changes
-  nothing, so the pair is unique.
-- **`Edge` values** are pairs, `readonly record struct Edge(int U, int V)`. Every edge the
-  library reports has the smaller id first. `Edge(0, 1)` and `Edge(1, 0)` are different
-  values; `edge.Normalized()` puts the smaller id first.
-- **Storage.** A vertex is its id: there are no vertex objects. Coordinates live in one
-  flat `Int128` array, neighbors in one list per vertex. There is no separate edge set:
-  duplicate checks and `HasEdge` scan the shorter neighbor list. The frozen copy packs
-  the neighbors in two arrays (compressed sparse row): every vertex's neighbors back to
-  back, and the offset where each vertex's run starts.
-- **Neighbor order** is unspecified. The mutable graph keeps insertion order (removing an
-  edge moves the last neighbor into its place); the frozen copy may reorder them for its
-  search structures (in 2D, by angle).
+- **Edges and arcs** have no id. An edge is identified by its two endpoints: `(u, v)` and
+  `(v, u)` name the same edge. An arc is identified by its tail and its head: `u→v` and
+  `v→u` are two arcs, on one segment. Adding an existing edge or arc changes nothing, so
+  each is unique.
+- **Link values** are `readonly record struct`s of two vertex ids, `U` and `V`:
+  - `Segment(U, V)`, where a link lies. A segment has no direction, so it puts the smaller
+    id first: `new Segment(2, 1)` is `Segment(1, 2)`, and the two are equal. Violations
+    and dead points name segments.
+  - `Edge(U, V)`, an edge of an undirected graph, also smaller id first. `edge.Segment` is
+    its segment.
+  - `Arc(U, V)`, from `U` to `V`, never reordered: `Arc(1, 2)` and `Arc(2, 1)` differ.
+    `arc.Segment` is its segment, which the opposite arc shares.
+
+  C# structs cannot inherit, so an edge or an arc gives its segment rather than being one.
+  `Edge` and `Arc` print only their ids, as `Edge { U = 1, V = 2 }`.
+- **Storage.** A vertex is its id: there are no vertex objects. Each public class forwards
+  every call to an internal engine, `MutableGraph` or `FrozenGraph` (folder `Graph/`),
+  which stores the graph and runs its queries; the algorithms read the engines through
+  the internal `IGraphView`. Coordinates live in one flat `Int128` array. Links are stored
+  as arcs: one list of out-neighbors and one of in-neighbors per vertex. An undirected
+  graph keeps a single set of lists for both, so an edge is stored at both ends. There is
+  no separate edge set: duplicate checks, `HasEdge` and `HasArc` scan the shorter of `u`'s
+  out-list and `v`'s in-list. The frozen copy packs the out-neighbors in two arrays
+  (compressed sparse row): every vertex's out-neighbors back to back, and the offset where
+  each vertex's run starts; a directed copy has a second pair for the in-neighbors. The
+  validator keeps the segments.
+- **Neighbor order** is unspecified. The mutable graph keeps insertion order (removing a
+  link moves the last neighbor into its place); the frozen copy may reorder them for its
+  search structures (in 2D, by angle). `ToUndirected()` lists each vertex's out-neighbors,
+  then its in-neighbors with no arc back, so `g.ToDirected().ToUndirected()` keeps `g`'s
+  order.
 
 ## Reported values
 
@@ -146,13 +210,13 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   0.2352941176470588235294117647)`. Users round further with `Math.Round(x, k)`.
 - No exact fraction is kept: a dead point goes from P3's integers straight to its
   `decimal` coordinates, and `DeadPointEnd` holds those.
-- **Dead edges** are reported with the smaller id first. The direction of travel into a
-  dead edge is from the last vertex of the path toward the edge's other endpoint (MODEL.md
-  §6).
+- **Dead points** are named by their segment, smaller id first. The direction of travel
+  into one is from the last vertex of the path toward the segment's other endpoint
+  (MODEL.md §6).
 
 ## Attraction
 
-Four methods, on `IGeometricGraph` (so on the mutable graph and the frozen copy). All
+Four methods, on `IAttractionGraph` (so on all four graph classes). All
 four are computed eagerly and return self-contained results that never consult the graph
 again. The parallel overloads are described under "Parallel execution".
 
@@ -197,14 +261,15 @@ public enum StuckReason { Tie, NoDescent }
 public abstract record AttractionEnd;
 public sealed record BeaconEnd(int Vertex) : AttractionEnd;                          // reaches the beacon
 public sealed record DeadVertexEnd(int Vertex, StuckReason Reason) : AttractionEnd;  // stops at a vertex
-public sealed record DeadPointEnd(Edge Edge, IReadOnlyList<decimal> Point) : AttractionEnd;   // stops inside an edge
+public sealed record DeadPointEnd(Segment Segment, IReadOnlyList<decimal> Point) : AttractionEnd;   // stops inside a segment
 ```
 
 - Ends are records: they compare by value, so two vertices are in the same tree exactly
-  when their ends are equal. A dead point is identified by its edge (MODEL.md §6), so
-  `DeadPointEnd` compares by its edge alone.
+  when their ends are equal. A dead point is identified by its segment (MODEL.md §6), so
+  `DeadPointEnd` compares by its segment alone. In a directed graph, the two arcs of a
+  segment share its dead point.
 - They print readably: `BeaconEnd { Vertex = 0 }`, `DeadVertexEnd { Vertex = 6, Reason =
-  NoDescent }`, `DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }`.
+  NoDescent }`, `DeadPointEnd { Segment = {3, 4}, Point = [0, 4] }`.
 - The hierarchy is closed: these three are the only kinds (the base constructor is not
   public).
 
@@ -246,13 +311,13 @@ public sealed class AttractionForest : AttractionResult
   tree each call; keep it if you need it again.
 
 ```csharp
-g.AttractionPath(0, 5)    // Vertices [5, 3], End DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+g.AttractionPath(0, 5)    // Vertices [5, 3], End DeadPointEnd { Segment = {3, 4}, Point = [0, 4] }
 g.AttractionPath(0, 2)    // Vertices [2, 1, 0], End BeaconEnd { Vertex = 0 }
 g.AttractionPath(0, 7)    // Vertices [7, 6], End DeadVertexEnd { Vertex = 6, Reason = NoDescent }
 g.AttractionPath(0, 0)    // Vertices [0], End BeaconEnd { Vertex = 0 }
 
 var t = g.AttractionTree(0, 5);   // the tree vertex 5 belongs to
-t.End                             // DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+t.End                             // DeadPointEnd { Segment = {3, 4}, Point = [0, 4] }
 t.Vertices                        // [3, 4, 5]
 t.Nexts                           // [-1, -1, 3]: 3 and 4 slide into the dead point, 5 moves to 3
 t.Next(5)                         // 3
@@ -261,7 +326,7 @@ t.Contains(0)                     // false
 var f = g.AttractionForest(0);
 f.Ends                            // BeaconEnd(0), DeadPointEnd({3, 4}), DeadVertexEnd(6, NoDescent)
 f.Nexts                           // [-1, 0, 1, -1, -1, 3, -1, 6]
-f.EndOf(5)                        // DeadPointEnd { Edge = {3, 4}, Point = [0, 4] }
+f.EndOf(5)                        // DeadPointEnd { Segment = {3, 4}, Point = [0, 4] }
 f.EndOf(2) is BeaconEnd           // true: 2 is attracted
 
 var attracted = g.AttractionBeaconTree(0).Vertices;   // [0, 1, 2]: the attracted set A_V(0)
@@ -285,7 +350,9 @@ All of a forest's trees at once: `Enumerable.Range(0, f.Nexts.Count).GroupBy(f.E
   arithmetic once (MODEL.md §8.2). P3's `n` is the `uv·ub` already computed by P1.
 - **Path:** the vertices of the motion, in the order they are visited, then the end.
 - **Tree:** a reverse search records each vertex it finds with its next vertex; the pairs
-  are sorted by vertex at the end (`Array.Sort(vertices, nexts)`).
+  are sorted by vertex at the end (`Array.Sort(vertices, nexts)`). It reads in-neighbors,
+  the vertices that could step into a vertex (its neighbors, in an undirected graph),
+  while a step reads out-neighbors.
 - **Forest:** every vertex's step (in parallel when asked), then one sequential pass gives
   each vertex its end: it follows the next vertices to a vertex whose end is known, or to
   where the path ends, and gives every vertex it passed that end. Going up the ids, the first
@@ -298,7 +365,8 @@ All of a forest's trees at once: `Enumerable.Range(0, f.Nexts.Count).GroupBy(f.E
 ## Kernel
 
 ```csharp
-IReadOnlyList<int> k = graph.Kernel();          // [5, 8]: the vertex kernel, ascending; [] if the graph is disconnected
+IReadOnlyList<int> k = graph.Kernel();          // [5, 8]: the vertex kernel, ascending; [] if the graph is disconnected,
+                                                // or is directed with two or more sink parts (MODEL.md §6, result 5)
 bool inside = graph.IsInKernel(5);              // true
 
 IReadOnlyList<int> c = graph.ComponentKernel(11);   // the vertex kernel of the component containing vertex 11
@@ -314,20 +382,34 @@ other vertex (of the graph, or of its component) has a steepest step that reache
 neighbor, and the test stops at the first vertex that does not. No tree is built.
 
 - `Kernel()` first checks connectivity (`O(V + E)`; a disconnected graph has an empty
-  kernel), then tries the vertices in the move-to-front order of MODEL.md §9.
+  kernel; weak components in a directed graph). A directed graph then keeps only its sink
+  part as candidates, found by three graph searches (MODEL.md §9). The candidates are
+  tested in the move-to-front order of MODEL.md §9.
 - `ComponentKernel(v)` finds `v`'s component by a graph search, then runs the same
   algorithm on it; its cost follows the component.
-- `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest edges first, with no
-  connectivity check (a disconnected graph fails the test on its own).
+- `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest out-neighbors first,
+  with no connectivity check (a disconnected graph fails the test on its own).
 - The attracted set is `graph.AttractionBeaconTree(b).Vertices`, and its size `.Vertices.Count`.
+
+A directed example, the street of MODEL.md §6, result 5:
+
+```csharp
+var d = new DirectedGeometricGraph(2, 0);
+d.AddVertex(0, 0); d.AddVertex(4, 0); d.AddVertex(8, 0);
+d.AddArc(0, 1); d.AddArc(1, 2); d.AddArc(2, 1);
+
+d.Kernel()                          // [1, 2]: the sink part {1, 2}, and both attract every vertex
+d.AttractionBeaconTree(0).Vertices  // [0]: from 1 the only arc leads to 2, away from 0
+d.ToUndirected().Kernel()           // [0, 1, 2]: the path 0–1–2
+```
 
 Internals (folder `Kernel/`, namespace `BeaconAttraction`): `Kernels`, with one algorithm over a
 set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
-linked over vertex ids so a move costs `O(1)`; the initial order is a sort by degree. A
-frozen copy sorts its vertices by degree once, in `ToFrozen`, whatever its index, and keeps
-them (an `int[V]`): the order depends only on the graph. `Kernel()`, `IsInKernel(b)`, and
-the component queries of a connected graph read it. The mutable graph, whose degrees
-change with every edge, sorts on each call, and so does a component smaller than the graph
+linked over vertex ids so a move costs `O(1)`; the initial order is a sort by out-degree
+(`VerticesByOutDegree`). A frozen copy sorts its vertices by out-degree once, in
+`ToFrozen`, whatever its index, and keeps them (an `int[V]`): the order depends only on the
+graph. `Kernel()`, `IsInKernel(b)`, and the component queries of a connected graph read
+it. The mutable graph, whose out-degrees change with every link, sorts on each call, and so does a component smaller than the graph
 (sorting it costs its own size; filtering the kept order would cost `O(V)`). With
 precomputed steps the sort was 68–88% of `IsInKernel` (`docs/research/precomputed-index.md`).
 A search is created for one beacon, so `Kernel()` creates one per candidate (a few small
@@ -366,8 +448,10 @@ below), which is also the default.
 ## Neighbor indexes (internal)
 
 The steepest step (MODEL.md §4, §5) is the only place where attraction reads the geometry.
-It sits behind a neighbor index (MODEL.md §7). Namespace `BeaconAttraction.Indexes`. Every
-index is a pair of classes, split where the threads split:
+It sits behind a neighbor index (MODEL.md §7). Namespace `BeaconAttraction.Indexes`. An
+index searches a vertex's out-neighbors (its neighbors, in an undirected graph): the frozen
+copy's out-array, or the mutable graph's out-lists. Every index is a pair of classes,
+split where the threads split:
 
 | Type | Lifetime | Holds |
 |---|---|---|
@@ -439,7 +523,7 @@ neighbor array, so their `Build(graph, neighbors, start, ...)` reorders each ver
 once, in the arithmetic of the queries (MODEL.md §8.2):
 
 - `CircularIndex.Build` sorts every run in angular order, so a frozen 2D graph's
-  `Neighbors(u)` is always in that order. The circular index has no other data.
+  `Neighbors(u)` (`OutNeighbors(u)`, when directed) is always in that order. The circular index has no other data.
 - `KDTreeIndex.Build` arranges the run of each vertex it searches as that vertex's cone k-d
   tree (MODEL.md §7): grouped by face, then each face sorted part by part, so every part of
   the tree is a range of the run, with its cut's neighbor in the middle. The tree needs no
@@ -452,17 +536,18 @@ once, in the arithmetic of the queries (MODEL.md §8.2):
   as the tree, about `log₂(deg u)`.
 
 **Scanning small vertices.** The index is per graph, but each search first looks at the
-degree: a vertex with at most the index's `ScanDegree` neighbors is scanned like the linear
-scan, and only larger ones are searched. The answer is the same either way (MODEL.md §7).
+out-degree: a vertex with at most the index's `ScanOutDegree` out-neighbors is scanned
+like the linear scan, and only larger ones are searched. The answer is the same either way
+(MODEL.md §7).
 
-| Index | `ScanDegree` | Leaf size |
+| Index | `ScanOutDegree` | Leaf size |
 |---|---|---|
-| `CircularIndex` (2D) | 4 (`CircularIndex.DefaultScanDegree`) | — |
-| `KDTreeIndex` (dimension `d ≥ 3`) | `d·(d + 1)`: 12, 20, 30, 42 in 3D–6D (`KDTreeIndex.DefaultScanDegree(d)`) | 4 in 3D, 8 above (`KDTreeIndex.DefaultLeafSize(d)`) |
+| `CircularIndex` (2D) | 4 (`CircularIndex.DefaultScanOutDegree`) | — |
+| `KDTreeIndex` (dimension `d ≥ 3`) | `d·(d + 1)`: 12, 20, 30, 42 in 3D–6D (`KDTreeIndex.DefaultScanOutDegree(d)`) | 4 in 3D, 8 above (`KDTreeIndex.DefaultLeafSize(d)`) |
 
 The values come from `NeighborSearchBenchmarks` (`dotnet/benchmarks`): one step from a vertex
 of a given degree, toward 256 beacons in random directions, in `Int128`. The index and the
-linear scan see the same graph, and the index is forced to search (scan degree 0). Measured
+linear scan see the same graph, and the index is forced to search (scan out-degree 0). Measured
 on an Apple M1 Pro (.NET 10, Arm64); the noise was about 0.3%. Time of the index divided by
 the linear scan's (below 1, the index is faster):
 
@@ -496,13 +581,13 @@ dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- --filt
 ```
 
 Property tests compare both indexes, step by step, with the mutable graph's linear search.
-They use scan degrees of 0 to 3 and leaves of 1 to 8, so small graphs still exercise the
+They use scan out-degrees of 0 to 3 and leaves of 1 to 8, so small graphs still exercise the
 binary search and deep trees.
 
 **The precomputed index** is built from the index `Automatic` chooses: one row per beacon,
 an `int[V]` filled by one search toward that beacon, so its steps are exactly that index's.
 A step takes 4 bytes: the next vertex (`≥ 0`) for a move; `−1` at the beacon, `−2` a tie,
-`−3` no descent; `−4 − next` for a dead point on the edge to `next`. Its search reads the
+`−3` no descent; `−4 − next` for a dead point on the segment toward `next`. Its search reads the
 beacon's row: `Steepest(u)` decodes `row[u]`. It never walks, so it is a `NeighborSearch<T>`
 but not a `GeometricSearch<T>`, and it ignores `T`: the arithmetic was paid when the rows
 were built. One array per row keeps each array far below .NET's limit (about `2³¹`
@@ -577,9 +662,9 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | Method | Strategy |
 |---|---|
 | `AttractionForest` | Phase 1 in parallel: the steepest step of every vertex, each writing only its own entry. Phase 2 sequential: grouping into trees, `O(V)` array work. |
-| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the computed steps in a `Dictionary` (stored steps are looked up again instead), so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. With a `PrecomputedIndex` the steps are stored, so the tree keeps none: the sequential phase looks each step up again, and the parallel pass claims nothing. Each vertex of the level reads its neighbors' steps and adds those that move to it; a vertex has one next vertex, so only one thread adds it, with no atomics. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
+| `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the computed steps in a `Dictionary` (stored steps are looked up again instead), so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its in-neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. With a `PrecomputedIndex` the steps are stored, so the tree keeps none: the sequential phase looks each step up again, and the parallel pass claims nothing. Each vertex of the level reads its in-neighbors' steps and adds those that move to it; a vertex has one next vertex, so only one thread adds it, with no atomics. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
-| `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest edges first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
+| `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest out-neighbors first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step

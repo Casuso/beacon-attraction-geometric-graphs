@@ -41,6 +41,8 @@ floating-point number**.
 | Exact rational result | reduced `"n/d"`, or `"n"` when the denominator is 1 | `"7/4"`, `"-1/2"`, `"3"` |
 | Vertex id | JSON integer, the vertex's index in `vertices` | `0` |
 | Edge | pair of vertex ids, exactly as listed in `edges` | `[0, 2]` |
+| Arc | pair of vertex ids, from the first to the second | `[2, 0]` |
+| Segment (in violations and dead points) | pair of vertex ids, smaller first | `[0, 2]` |
 
 Dead-point coordinates are exact rationals in the original units (not scaled by `10^k`).
 An implementation that reports them in a fixed-precision decimal type (such as C#'s
@@ -59,7 +61,12 @@ value at full precision, ties to even.
 
 - The dimension is the length of each coordinate list. All vertices have the same length.
 - `decimals` is the graph's fixed precision `k` (MODEL.md §8.1).
-- Edges are undirected.
+- A graph lists either `edges`, undirected, or `arcs`, directed (MODEL.md §2, M1): `[u, v]`
+  is the arc from `u` to `v`, and a two-way link lists both of its arcs.
+
+```json
+"graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["8", "0"]], "arcs": [[0, 1], [1, 2], [2, 1]]}
+```
 
 ## Predicate cases
 
@@ -95,8 +102,8 @@ violations it reports. A rejected operation must leave the graph unchanged.
   "expected": {
     "accepted": false,
     "violations": [
-      {"kind": "vertex_inside_edge", "vertex": 4, "edge": [0, 1]},
-      {"kind": "vertex_inside_edge", "vertex": 4, "edge": [2, 3]}
+      {"kind": "vertex_inside_segment", "vertex": 4, "segment": [0, 1]},
+      {"kind": "vertex_inside_segment", "vertex": 4, "segment": [2, 3]}
     ]
   }
 }
@@ -105,13 +112,17 @@ violations it reports. A rejected operation must leave the graph unchanged.
 | Operation | Form |
 |---|---|
 | `add_vertex` | coordinates: `["2", "2"]` |
-| `add_edge` | `[u, v]` |
+| `add_edge` | `[u, v]` (undirected graphs) |
+| `add_arc` | `[u, v]`, the arc from `u` to `v` (directed graphs) |
 | `move_vertex` | `{"vertex": v, "to": [coordinates]}` |
-| `remove_edge` | `[u, v]` (always accepted) |
+| `remove_edge` | `[u, v]` (undirected graphs; always accepted) |
+| `remove_arc` | `[u, v]` (directed graphs; always accepted, and the arc `v→u` stays) |
 
-For `add_edge` and `remove_edge`, `expected` also has `changed`: `false` when the edge
+For the four link operations, `expected` also has `changed`: `false` when the edge or arc
 already existed (add) or did not exist (remove). Those operations are accepted and leave
-the graph unchanged, like adding to or removing from a set.
+the graph unchanged, like adding to or removing from a set. In a directed graph, an arc
+whose opposite arc exists lies on a segment that is already valid, so it is accepted
+without checks.
 
 `violations` is every violation the operation would cause, compared as a set. A vertex
 being added is referred to by the id it would get (the current vertex count). The kinds:
@@ -119,9 +130,9 @@ being added is referred to by the id it would get (the current vertex count). Th
 | Kind | Fields |
 |---|---|
 | `coincident_vertices` | `vertices`: two ids, ascending |
-| `vertex_inside_edge` | `vertex`, `edge` |
+| `vertex_inside_segment` | `vertex`, `segment` (an edge's or an arc's, smaller id first) |
 | `precision_exceeded` | `vertex` (reported alone: nothing else is checked) |
-| `self_loop` | `edge` (reported alone) |
+| `self_loop` | `edge`: the link as given (reported alone) |
 
 Usage errors (an unknown vertex id, the wrong number of coordinates) and
 implementation-specific limits (such as the C# `Int128` coordinate
@@ -156,16 +167,16 @@ set; `paths` and `trees` are compared exactly, in order.
 |---|---|
 | `beacon` | `vertex` |
 | `dead_vertex` | `vertex` (where it stops), `reason` (`"tie"` or `"no_descent"`) |
-| `dead_point` | `edge`, `point` |
+| `dead_point` | `segment`, `point` |
 
 **Path.** `{"vertices": [...], "end": END}`, in travel order (MODEL.md §6): `vertices`
 starts with the vertex itself and ends with the last vertex the object reaches; then comes
 its end. A `beacon` or `dead_vertex` end is that last vertex itself; a `dead_point` end
-comes after the vertex that slid into it. A `dead_point` edge has the smaller vertex id
-first.
+comes after the vertex that slid into it. A `dead_point` segment has the smaller vertex id
+first; in a directed graph, the two arcs of a segment share its dead point.
 
 ```json
-{"vertices": [5, 3], "end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]}}
+{"vertices": [5, 3], "end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]}}
 {"vertices": [2, 1, 0], "end": {"kind": "beacon", "vertex": 0}}
 {"vertices": [0], "end": {"kind": "beacon", "vertex": 0}}
 ```
@@ -175,7 +186,7 @@ with its next vertex, or `-1` where its path ends (the end's vertex itself for `
 `dead_vertex`, the endpoints that slide into it for `dead_point`).
 
 ```json
-{"end": {"kind": "dead_point", "edge": [3, 4], "point": ["0", "4"]},
+{"end": {"kind": "dead_point", "segment": [3, 4], "point": ["0", "4"]},
  "vertices": [[3, -1], [4, -1], [5, 3]]}
 ```
 
@@ -190,8 +201,8 @@ The tree of the beacon is first; the others follow in the order of their smalles
               "component_kernels": [{"component": [0, 1, 2], "kernel": [0, 2]}, ...]}}
 ```
 
-`component_kernels` has one entry per connected component (vertices ascending), listed by
-smallest vertex id. Runners compare it as a set of components. Both fields are optional.
+`component_kernels` has one entry per connected component (vertices ascending; weakly
+connected, in a directed graph), listed by smallest vertex id. Runners compare it as a set of components. Both fields are optional.
 
 ## Generating the files
 

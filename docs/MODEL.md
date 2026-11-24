@@ -16,7 +16,8 @@ analysis. Section 10 maps the two notations.
 and `p`, `q`, `r` are any points (for example, a point inside an edge). A **direction** is
 named by its two points, start first, like the thesis's ray from `u` through `v`:
 `uv = v − u`, the direction from `u` toward `v`. Directions are never normalized. In
-prose, "edge `uv`" is the segment; in a formula, `uv` is the direction. Products:
+prose, "edge `uv`" is the segment; in a formula, `uv` is the direction. In a directed
+graph, `u→v` is the arc from `u` to `v`. Products:
 `uv·uw` (dot), `|uv|² = uv·uv`, and in 2D the cross product `uv × uw = uvₓ·uw_y − uv_y·uwₓ`,
 positive when `uw` is counterclockwise from `uv`. `x` and `y` name coordinates, never
 points.
@@ -25,7 +26,7 @@ points.
 
 ## 1. Scope
 
-The library answers, for a geometric graph:
+The library answers, for a geometric graph, undirected or directed (M1):
 
 - **Attraction:** where does every vertex end up when a single beacon is active? Which
   vertices are attracted?
@@ -40,11 +41,26 @@ Routing problems are out of scope.
 Each vertex is a point in ℚᵈ. Each edge is the closed straight segment between its
 endpoints. The core is dimension-agnostic; the plane (`d = 2`) is the primary case.
 
+**Directed graphs.** `G` may instead be directed: its links are **arcs**, each from a tail
+`u` to a head `v`, written `u→v`, and an object moves along an arc only toward its head.
+Two opposite arcs `u→v` and `v→u` may both exist (a two-way link); loops and parallel arcs
+may not. The **segment** of a link is the closed straight segment between its endpoints:
+an edge's, or that of one arc or two opposite arcs, which share it. The **out-neighbors**
+of `u` are the heads of the arcs that leave it, and its **in-neighbors** the tails of the
+arcs into it; in an undirected graph both are its neighbors, and its **out-degree** is its
+degree. Everything in this document holds for both kinds of graph, with the out-neighbors
+in place of the neighbors wherever an object moves; where a rule differs, it says so.
+
+An undirected graph behaves exactly as the directed graph with both arcs of every edge:
+every result is the same. Conversely, the undirected graph of a directed one has an edge on
+each of its segments, and loses the directions.
+
 **M2. Validity.** A graph is valid when:
 
 1. **Distinct positions:** no two vertices share a position.
-2. **No vertex inside an edge:** no vertex lies in the interior of an edge it is not an
-   endpoint of. Vertex `w` lies in the interior of edge `uv` exactly when:
+2. **No vertex inside a segment:** no vertex lies in the interior of a segment (an edge's,
+   or an arc's) it is not an endpoint of. Vertex `w` lies in the interior of segment `uv`
+   exactly when:
    - `w` is collinear with `u` and `v`: `uv × uw = 0` in 2D, or `|uv|²·|uw|² = (uv·uw)²`
      in any dimension (equivalently, every 2×2 minor `uvᵢ·uwⱼ − uvⱼ·uwᵢ` is zero, which
      needs only products of two coordinates); and
@@ -64,15 +80,20 @@ foreign edge is ambiguous in the drawing (junction or not), so it is also exclud
 **Validation.** A graph is built and changed one operation at a time, and each operation
 is checked on its own against the current (valid) graph. An operation that would make
 the graph invalid is rejected with an error listing every violation it would cause, and
-the graph is left unchanged, so a graph is always valid. Edges are never split
-automatically.
+the graph is left unchanged, so a graph is always valid. A vertex inside a segment is
+reported with the segment, smaller vertex id first. Edges are never split automatically.
 
 | Operation | Checks | Cost |
 |---|---|---|
-| Add vertex `w` | precision; `w` against every position; `w` against every edge | `O(E)` |
-| Add edge `uv` | self-loop; every vertex against `uv` | `O(min(m, V))` |
-| Move vertex `w` | as adding `w`, plus every vertex against each edge at `w` | `O(E + deg(w)·min(m, V))` |
-| Remove edge | none: removing an edge cannot create a violation | `O(deg)` |
+| Add vertex `w` | precision; `w` against every position; `w` against every segment | `O(E)` |
+| Add edge or arc `uv` | self-loop; every vertex against `uv`, when its segment is new | `O(min(m, V))` |
+| Move vertex `w` | as adding `w`, plus every vertex against each segment at `w` | `O(E + deg(w)·min(m, V))` |
+| Remove edge or arc | none: removing a link cannot create a violation | `O(deg)` |
+
+In a directed graph, validity is that of the segments, and `E` counts them here. An arc
+is checked only when its segment is new, so adding `v→u` next to `u→v` is never rejected,
+and a segment goes when its last arc does. Moving a vertex checks the segments of its arcs
+both ways, and `deg(w)` counts them.
 
 The costs are those of finding the candidates as follows (expected costs, since positions
 are hashed; `m` is defined below, one per edge):
@@ -86,10 +107,10 @@ are hashed; `m` is defined below, one per edge):
   `m − 1` inside the segment are looked up in the hash table. Example: from `(0,0)` to
   `(6,4)`, `m = 2` and the only candidate is `(3,2)`; from `(0,0)` to `(7,4)`, `m = 1` and
   there is none. When `m − 1 ≥ V`, every vertex is tested instead.
-- **Edges through a vertex.** Every edge is tested against the vertex, `O(E)`. The edges
-  are kept in a list of their own, so the scan does not pass through every vertex's
-  neighbors, which would cost `O(V + E)`. A hash table gives each edge's place in the
-  list, so a removed edge leaves it in `O(1)`: the last edge takes its place.
+- **Segments through a vertex.** Every segment is tested against the vertex, `O(E)`. The
+  segments are kept in a list of their own, so the scan does not pass through every
+  vertex's neighbors, which would cost `O(V + E)`. A hash table gives each segment's place
+  in the list, so a removed segment leaves it in `O(1)`: the last segment takes its place.
 
 The tests against an edge are cheap to reject: a vertex outside the edge's bounding box
 is not inside it, which takes only comparisons.
@@ -112,7 +133,8 @@ of random edges, `6/π²`).
 
 Adding an edge that already exists (in either order) and removing an edge that does not
 exist are not errors: they change nothing, and the operation reports that nothing changed,
-like adding to or removing from a set.
+like adding to or removing from a set. Arcs work the same way, except that `v→u` is not
+`u→v`: removing one of two opposite arcs leaves the other.
 
 A vertex whose coordinates exceed the precision is rejected for that reason alone (its
 position cannot be represented), and a self-loop is rejected without further checks.
@@ -123,10 +145,11 @@ candidate vertices and edges in other ways, as long as every decision is made by
 exact tests above.
 
 Validation can be disabled for trusted input. That skips the geometric checks (distinct
-positions, no vertex inside an edge), and results on a graph that breaks them are
+positions, no vertex inside a segment), and results on a graph that breaks them are
 unspecified. Two checks always run: the precision and size of every coordinate (it must
 be stored exactly) and self-loops (cheap, and a self-loop would corrupt the neighbor
-lists). Existing edges are always detected, since that decides whether anything changes.
+lists). Existing edges and arcs are always detected, since that decides whether anything
+changes.
 
 **Degenerate graphs** need no special cases. The empty graph has an empty kernel. A single
 vertex `v` is its own vertex kernel, `{v}`. Two or more vertices with no edges form a disconnected
@@ -136,12 +159,13 @@ graph, so its kernel is empty (M4).
 an edge passes straight through it.
 
 **M4. Disconnected graphs** are allowed. Attraction never leaves a connected component,
-so the kernel of a disconnected graph is empty.
+so the kernel of a disconnected graph is empty. In a directed graph, the components are
+weakly connected: two vertices are in the same one when arcs, taken either way, join them.
 
 **M5. Beacon.** A beacon is a vertex `b ∈ V`. One beacon is active at a time.
 
 **M6. Object.** A memoryless, momentum-free point located either at a vertex or in the
-interior of an edge.
+interior of a segment.
 
 ## 3. Principle
 
@@ -154,8 +178,12 @@ For an object at `p` moving at unit speed toward `q`, the distance to `b` change
 
 ## 4. Rules
 
-**Available directions.** At a vertex `u`: one direction toward each neighbor. At an
-interior point of edge `uv`: exactly two directions, toward `u` and toward `v`.
+**Available directions.** At a vertex `u`: one direction toward each neighbor; in a
+directed graph, toward each out-neighbor, so an object never moves against an arc. At an
+interior point of edge `uv`: exactly two directions, toward `u` and toward `v`. Inside an
+arc, only toward its head, unless the opposite arc exists too. An object enters an arc
+only from its tail, heading for the head, and that direction descends until the foot of
+the perpendicular (P3), so R4 and R6 below give the same result as on an edge.
 
 | Rule | Statement |
 |---|---|
@@ -166,12 +194,12 @@ interior point of edge `uv`: exactly two directions, toward `u` and toward `v`.
 | **R5** Re-evaluation | On arriving at a vertex, the object applies the rules again from scratch. |
 | **R6** Stopping inside an edge | An object that leaves `u` along `uv` and stops at the foot of the perpendicular stays there (R4: both directions have `θ = 90°`). |
 | **R7** Absorption | An object at `b` stays there. An object starting at `b` is attracted. |
-| **R8** Neighborhood of `b` *(consequence)* | Every edge incident to `b`, and every neighbor of `b`, is attracted. |
+| **R8** Neighborhood of `b` *(consequence)* | Every edge incident to `b`, and every neighbor of `b`, is attracted. In a directed graph: every arc into `b`, and every in-neighbor of `b`. |
 | **R9** Closed boundary *(consequence)* | If `∠uvb = 90°` exactly, the interior points of `uv` reach `v`. |
 
 **Termination.** The distance to `b` strictly decreases from vertex to vertex, so every
 trajectory is a finite simple path. Every object ends in exactly one of three places:
-at `b`, at a dead vertex, or at a dead point inside an edge.
+at `b`, at a dead vertex, or at a dead point inside a segment.
 
 ## 5. Predicates
 
@@ -259,14 +287,14 @@ stops. Where it stops is its **end**, one of:
 |---|---|
 | `beacon` | it reaches `b` (the vertex is **attracted**) |
 | `dead_vertex` | it stops at a vertex, with reason `tie` (R2) or `no_descent` (R3) |
-| `dead_point` | it stops inside an edge, at an exact rational point (P3) |
+| `dead_point` | it stops inside a segment, at an exact rational point (P3) |
 
 **Path.** The path of vertex `v` is read **in travel order**: the vertices the object
 visits, starting with `v` and ending with the last vertex it reaches, then its end. A
 `beacon` or `dead_vertex` end is that last vertex itself. A `dead_point` end comes after
-the vertex that slid into it, so the object stopped inside the edge heading from that
-last vertex toward the edge's other endpoint. The dead point's edge is always written with
-the smaller vertex id first.
+the vertex that slid into it, so the object stopped inside the segment heading from that
+last vertex toward the segment's other endpoint. The dead point's segment is always
+written with the smaller vertex id first.
 
 Example: edge `{0, 1}` with `v0 = (0,0)`, `v1 = (4,1)`, beacon `b = (1,0)`. If each vertex's
 only move is along this edge, the path of `v0` is `0`, then `dead_point {0, 1}`, and the
@@ -278,9 +306,11 @@ is the end: the vertex `b`, the dead vertex, or the dead point. Its other nodes 
 vertices, and the parent of a vertex is the next vertex on its path (or the root, when the
 path ends there). A tree is therefore given by its end and the next vertex of each of its
 vertices; a vertex whose path ends at the root has none. A dead point is identified by its
-edge, so only the two endpoints of that edge can slide into it: a dead-point root has one
-or two children. Two dead points at the same coordinates on different (crossing) edges are
-different ends (M3). The path of a vertex is the branch of its tree from it up to the root.
+segment, so only the two endpoints of that segment can slide into it: a dead-point root
+has one or two children. In a directed graph an endpoint slides in only along an arc that
+leaves it, so two children need both arcs of the segment. Two dead points at the same
+coordinates on different (crossing) segments are different ends (M3). The path of a vertex
+is the branch of its tree from it up to the root.
 
 **Attraction forest.** The attraction trees of `b`, one per distinct end, cover every
 vertex exactly once. The tree of `b` comes first; the others follow in the order of their
@@ -315,7 +345,7 @@ same dead point are joined under that point.
 | **component kernel** of a connected component `C` | `{b ∈ C : A_V(b) = C}` |
 
 **Component kernels.** An object only moves along edges, so attraction never leaves a
-connected component: `A_V(b) ⊆ C` for `b ∈ C`. Within `C` everything behaves as if `C` were
+connected component (weakly connected, in a directed graph; M4): `A_V(b) ⊆ C` for `b ∈ C`. Within `C` everything behaves as if `C` were
 a graph of its own (crossings with other components' edges are pass-through, M3, and a
 subgraph of a valid graph is valid). So the component kernel of `C` is the vertex kernel of that subgraph, and
 the results below hold for it with `C` in place of `V`. In a connected graph, the vertex
@@ -329,6 +359,10 @@ Thesis results that implementations rely on, and that property tests check:
 2. `A_V(b) = V(T_b)`.
 
 The tree of `b` in the attraction forest is `T_b` with its edges reversed.
+
+Both results hold for directed graphs, and so do results 3 and 4 below, with each vertex's
+out-arcs in place of its edges: a step only ever follows an arc that leaves its vertex, and
+the distance to `b` still decreases at every step.
 
 A consequence used to compute the kernel (not stated in the thesis):
 
@@ -368,6 +402,23 @@ A consequence used to compute the kernel (not stated in the thesis):
    candidate eliminates every candidate inside `D(v)`, so it is worth testing first.
    Details and measurements: [`research/vertex-kernel.md`](research/vertex-kernel.md).
 
+5. **Where a directed kernel can be.** In a directed graph, a **sink part** is a strongly
+   connected part (any two of its vertices reach each other along arcs) that no arc leaves.
+   Every graph with a vertex has at least one. The vertex kernel lies inside the sink part
+   when the graph has exactly one, and is empty when it has two or more.
+
+   *Proof.* If `b` attracts every vertex, each vertex's path follows arcs to `b`, so every
+   vertex reaches `b`. Nothing outside a sink part is reachable from inside it, so a vertex
+   that every vertex reaches lies in every sink part: with two or more, there is none. With
+   exactly one, `b` lies in it. ∎
+
+   Example: the vertices `0 (0,0)`, `1 (4,0)`, `2 (8,0)` and the arcs `0→1`, `1→2`, `2→1`.
+   The sink part is `{1, 2}`, and both of its vertices attract every vertex, so the vertex
+   kernel is `{1, 2}`. Under beacon 0, vertex 1's only arc leads to 2, away from 0, so 1 is
+   a dead vertex. With both arcs of each link instead, the whole graph is one part and the
+   kernel is `{0, 1, 2}`, as for the undirected path. With only the arcs `1→0` and `1→2`,
+   the parts `{0}` and `{2}` are both sink parts, so the kernel is empty.
+
 ## 7. Dimensions
 
 | Works in any dimension | Planar only |
@@ -399,8 +450,10 @@ they differ only in cost.
   many queries share steps, such as kernels or the trees of many beacons.
 
 An index may **scan** a vertex with few neighbors instead of searching its structure: the
-answer is the same, and below some degree the scan is faster. The degree is a constant of
-each implementation, chosen by measurement (C#: `docs/API.md`, "Neighbor indexes").
+answer is the same, and below some degree the scan is faster. That degree, the **scan
+out-degree**, is a constant of each implementation, chosen by measurement (C#:
+`docs/API.md`, "Neighbor indexes"). In a directed graph, an index searches a vertex's
+out-neighbors, and `deg u` in this section is its out-degree.
 
 **Angular order.** Directions in the plane are ordered by their angle, counterclockwise
 from the positive x axis, in `[0°, 360°)`. Two exact integer tests decide whether `pq`
@@ -545,7 +598,8 @@ Python integers are unbounded, so the Python implementation stores plain `int` v
 
 ## 9. Algorithms (reference complexities)
 
-`V = |V|`, `E = |E|`, `Δ` = maximum degree. Circular sorting costs `O(E log Δ)` once.
+`V = |V|`, `E = |E|` (the number of arcs, in a directed graph), `Δ` = maximum out-degree.
+Circular sorting costs `O(E log Δ)` once.
 
 | Problem | Linear scan (any `d`) | 2D with circular sorting |
 |---|---|---|
@@ -560,19 +614,34 @@ constant factor grows with the dimension, so it pays off only at larger degrees:
 `d·(d + 1)` neighbors in the C# measurements (`docs/API.md`).
 
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
-which is checked first in `O(V + E)`. Otherwise every candidate gets the early-exit test,
-and the vertices are tried in a **move-to-front** order: start with the vertices sorted by
-number of edges, fewest first (their dead zones are the largest), and whenever a vertex
-fails for a candidate, move it to the front of the list (§6, result 4). The order changes
-only the number of tests, never the result. Confirming a kernel vertex always needs all
-`V − 1` tests, so the bounds above do not change; the order helps when the kernel is
-small or empty. A single test of whether `b` is in the vertex kernel uses the fewest-edges-first order and needs no
-connectivity check: in a disconnected graph, the vertex of another component closest to `b`
-cannot step closer, so the test already fails.
+which is checked first in `O(V + E)` (weak components, in a directed graph). A directed
+graph then keeps as candidates only its sink part (§6, result 5), found by three graph
+searches, `O(V + E)` in all:
+
+1. Search backward (along arcs reversed) from each vertex not found yet, until every
+   vertex is found. If the graph has a single sink part, the start of the last search is
+   in it. Some search starts in it (a vertex of the part is found only by a search from a
+   start it reaches, which is in the part too), and that search finds every vertex, since
+   every vertex reaches the part, so none starts after it.
+2. Search backward from that start. If it does not reach every vertex, there are two or
+   more sink parts, and the kernel is empty.
+3. Search forward from it: the vertices found are the sink part, the candidates.
+
+Every candidate then gets the early-exit test, and the vertices are tried in a
+**move-to-front** order: start with the vertices sorted by out-degree, fewest first (their
+dead zones are the largest), and whenever a vertex fails for a candidate, move it to the
+front of the list (§6, result 4). The order changes only the number of tests, never the
+result. Confirming a kernel vertex always needs all `V − 1` tests, so the bounds above do
+not change; the order helps when the kernel is small or empty. A single test of whether
+`b` is in the vertex kernel uses the same fewest-first order and needs no connectivity
+check: the vertex closest to `b` among those with no path to it (in another component, or,
+in a directed graph, with no path of arcs to `b`) cannot step closer, so the test already
+fails.
 
 **Component kernel algorithm.** Find the component `C` by a breadth-first search,
-`O(|C| + E_C)`, then run the same algorithm on `C` (witnesses from `C` only). Its cost
-follows the component, not the graph: `O(|C|·E_C)` by linear scan.
+`O(|C| + E_C)` (following arcs either way, in a directed graph), then run the same
+algorithm on `C` (candidates and witnesses from `C` only). Its cost follows the component,
+not the graph: `O(|C|·E_C)` by linear scan.
 
 ## 10. Correspondence with the thesis
 
@@ -599,6 +668,9 @@ follows the component, not the graph: `O(|C|·E_C)` by linear scan.
 - The early-exit kernel test (§6, result 3), a consequence of the forest theorem. The
   thesis computes `|A_V(b)|` for every `b` instead.
 - Dead zones (§6, result 4) and the move-to-front order of the kernel algorithm (§9).
+- Directed graphs (§2, M1): arcs, validity by segments (M2), steps along the arcs that
+  leave a vertex (§4), and where a directed kernel can be (§6, result 5). The thesis
+  treats undirected graphs only.
 
 ## 11. Open questions
 
