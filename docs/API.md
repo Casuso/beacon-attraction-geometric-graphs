@@ -1,9 +1,9 @@
-# C# API design (Phase 1, in progress)
+# C# API design
 
-Decisions on the public C# API, agreed in the Phase 1 design discussion. Behavior is
-specified in [`MODEL.md`](MODEL.md); this file only covers how the library exposes it.
-Items marked **open** are still being discussed. What the calls cost, measured on graphs of
-up to a million vertices, is in [`PERFORMANCE.md`](PERFORMANCE.md).
+Decisions on the C# API, agreed in the design discussions. Behavior is specified in
+[`MODEL.md`](MODEL.md); this file covers how the library exposes it, and the internal
+designs behind that (neighbor indexes, parallel strategies). What the calls cost, measured
+on graphs of up to a million vertices, is in [`PERFORMANCE.md`](PERFORMANCE.md).
 
 ## Graph lifecycle
 
