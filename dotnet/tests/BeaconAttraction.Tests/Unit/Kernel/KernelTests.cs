@@ -1,5 +1,5 @@
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Kernel;
 
 public class KernelTests
 {

@@ -1,6 +1,6 @@
 using BeaconAttraction.Indexes;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Indexes;
 
 /// <summary>The cone k-d tree (MODEL.md §7) on small 3D examples.</summary>
 public class KDTreeIndexTests

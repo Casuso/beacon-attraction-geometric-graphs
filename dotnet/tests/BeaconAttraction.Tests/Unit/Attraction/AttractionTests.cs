@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Attraction;
 
 /// <summary>The MODEL.md §6 example and the details of the result API.</summary>
 public class AttractionTests

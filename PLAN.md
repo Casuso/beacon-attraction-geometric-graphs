@@ -189,7 +189,7 @@ list of properties and the recipe for their graphs.
       - The C# query benchmarks read the scenarios. The tuning experiments behind
         `docs/research/` keep their own graphs, so those notes stay reproducible.
       - `docs/PERFORMANCE.md`: measured numbers on the big scenarios, for users.
-- [ ] Organize the C# tests (unit tests by library topic) and benchmarks (scenarios, query
+- [x] Organize the C# tests (unit tests by library topic) and benchmarks (scenarios, query
       benchmarks, the performance report, tuning experiments).
 
 ### Phase 4: Publishing

@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Graph;
 
 public class DirectedGeometricGraphTests
 {

@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Graph;
 
 /// <summary>
 /// The values that name links: a segment and an edge have no direction and keep the smaller id

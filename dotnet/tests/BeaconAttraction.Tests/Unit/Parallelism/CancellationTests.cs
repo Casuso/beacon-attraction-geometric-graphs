@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Parallelism;
 
 /// <summary>
 /// A query given a cancelled token in its options throws (docs/API.md, "Parallel execution"),

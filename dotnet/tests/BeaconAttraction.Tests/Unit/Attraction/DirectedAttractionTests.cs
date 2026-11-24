@@ -1,4 +1,4 @@
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Attraction;
 
 /// <summary>Attraction and kernels on small directed graphs, checked by hand.</summary>
 public class DirectedAttractionTests

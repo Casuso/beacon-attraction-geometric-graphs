@@ -1,6 +1,6 @@
 using BeaconAttraction.Parallelism;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Parallelism;
 
 /// <summary>Every form of <see cref="ParallelLoop"/> checks the options' cancellation token.</summary>
 public class ParallelLoopTests

@@ -1,6 +1,6 @@
 using BeaconAttraction.Numerics;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Graph;
 
 public class FrozenGeometricGraphTests
 {

@@ -1,6 +1,6 @@
 using BeaconAttraction.Validation;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Validation;
 
 /// <summary>The lattice points of a segment (MODEL.md §2, "Validation"), on the spec's examples.</summary>
 public class PositionLatticeTests

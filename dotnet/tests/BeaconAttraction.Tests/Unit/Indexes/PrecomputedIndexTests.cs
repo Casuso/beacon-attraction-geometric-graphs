@@ -1,6 +1,6 @@
 using BeaconAttraction.Indexes;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Indexes;
 
 public class PrecomputedIndexTests
 {

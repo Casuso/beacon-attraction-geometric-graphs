@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace BeaconAttraction.Tests.Unit;
+namespace BeaconAttraction.Tests.Unit.Graph;
 
 public class GeometricGraphTests
 {
