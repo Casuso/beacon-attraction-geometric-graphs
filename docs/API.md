@@ -546,36 +546,71 @@ like the linear scan, and only larger ones are searched. The answer is the same 
 | `CircularIndex` (2D) | 4 (`CircularIndex.DefaultScanOutDegree`) | — |
 | `KDTreeIndex` (dimension `d ≥ 3`) | `d·(d + 1)`: 12, 20, 30, 42 in 3D–6D (`KDTreeIndex.DefaultScanOutDegree(d)`) | 4 in 3D, 8 above (`KDTreeIndex.DefaultLeafSize(d)`) |
 
-The values come from `NeighborSearchBenchmarks` (`dotnet/benchmarks`): one step from a vertex
-of a given degree, toward 256 beacons in random directions, in `Int128`. The index and the
-linear scan see the same graph, and the index is forced to search (scan out-degree 0). Measured
-on an Apple M1 Pro (.NET 10, Arm64); the noise was about 0.3%. Time of the index divided by
-the linear scan's (below 1, the index is faster):
+The values come from `NeighborSearchBenchmarks<T>` (`dotnet/benchmarks`): one step from a
+vertex of a given degree, toward 256 beacons in random directions, in `Int128` and in
+`BigInteger`. The `BigInteger` graphs have the same directions, with coordinates just past
+the `Int128` bound (MODEL.md §8.2): differences of about 2^34 in 2D and 2^22 from 3D, the
+smallest graphs that need it. The index and the linear scan see the same graph, and the index
+is forced to search (scan out-degree 0). Measured on an Apple M1 Pro (.NET 10, Arm64) on
+2026-11-24, after commit `90a4619`; the standard deviation was about 0.4% of the mean. Time
+of the index divided by the linear scan's, in `Int128` / `BigInteger` (below 1, the index is
+faster):
 
-| Degree | 2D circular | | Degree | 3D (leaves of 4) | 4D (8) | 5D (8) | 6D (8) |
-|---|---|---|---|---|---|---|---|
-| 4 | 1.14 | | 10 | 1.06 | | | |
-| 5 | 0.97 | | 12 | 1.02 | | | |
-| 6 | 0.80 | | 16 | 0.82 | 1.09 | | |
-| 8 | 0.69 | | 20 | 0.73 | 1.05 | | |
-| 16 | 0.43 | | 24 | 0.67 | 0.91 | | |
-| 32 | 0.28 | | 32 | 0.55 | 0.76 | 1.04 | |
-| | | | 40 | | 0.69 | 0.91 | 1.16 |
-| | | | 48 | | | 0.80 | 1.02 |
-| | | | 56 | | | 0.72 | 0.97 |
-| | | | 64 | 0.32 | 0.51 | 0.70 | 0.89 |
-| | | | 256 | 0.10 | 0.18 | 0.29 | 0.44 |
+| Degree | 2D circular |
+|---|---|
+| 2 | 1.37 / 1.14 |
+| 3 | 1.23 / 0.94 |
+| 4 | 1.16 / 0.85 |
+| 5 | 1.00 / 0.72 |
+| 6 | 0.83 / 0.56 |
+| 8 | 0.72 / 0.48 |
+| 12 | 0.57 / 0.36 |
+| 16 | 0.45 / 0.28 |
+| 32 | 0.29 / 0.16 |
 
-The crossovers are about 5 neighbors in 2D, then about 12, 22, 35 and 52 from 3D to 6D.
-`d·(d + 1)` follows them within about 5% of the best choice at every degree measured; `2^d`
-(8, 16, 32, 64) would search too early in 3D and 4D and scan too long in 6D. Above 6D the
-formula is an extrapolation. Leaves of 4 beat leaves of 8 by 4–10% in 3D between 24 and 128
-neighbors; from 5D on, leaves of 8 are 2–5% faster. Leaves of 2 were slower everywhere.
+| Degree | 3D (leaves of 4) | 4D (8) | 5D (8) | 6D (8) |
+|---|---|---|---|---|
+| 8 | 1.09 / 1.09 | | | |
+| 10 | 0.99 / 0.99 | | | |
+| 12 | 0.91 / 0.91 | | | |
+| 14 | 0.81 / 0.79 | | | |
+| 16 | 0.73 / 0.73 | 0.99 / 0.93 | | |
+| 20 | | 0.93 / 0.88 | | |
+| 24 | 0.59 / 0.59 | 0.83 / 0.81 | 1.10 / 0.98 | |
+| 28 | | 0.76 / 0.75 | | |
+| 32 | | 0.71 / 0.69 | 0.95 / 0.88 | |
+| 40 | | 0.63 / 0.62 | 0.83 / 0.79 | 1.06 / 0.98 |
+| 48 | | | 0.74 / 0.73 | 0.94 / 0.90 |
+| 56 | | | 0.68 / 0.66 | 0.89 / 0.86 |
+| 64 | | | 0.69 / 0.62 | 0.84 / 0.81 |
+| 80 | | | | 0.74 / 0.74 |
+| 96 | | | | 0.69 / 0.68 |
 
-The thresholds lean safe. In `BigInteger` each scanned neighbor costs more, so the index
-wins at smaller degrees. In the benchmark the hub's neighbors lie next to each other in
+In `Int128` the crossovers are about 5 neighbors in 2D, then about 10, 16, 29 and 44 from 3D
+to 6D. `d·(d + 1)` was chosen when they were about 12, 22, 35 and 52, before commit
+`90a4619` made the half-space test cheaper; it followed them within about 5% of the best
+choice at every degree measured, where `2^d` (8, 16, 32, 64) would have searched too early
+in 3D and 4D and scanned too long in 6D. It now scans a little long in 3D and 4D: at 12
+neighbors in 3D the tree is 9% faster, and at 20 in 4D 7%. It is kept (2026-11-24): only
+vertices with 11–12 neighbors in 3D or 17–20 in 4D would gain, and the formula is simpler
+than a table. Above 6D it is an extrapolation.
+
+In `BigInteger` a step costs 3 to 5 times as much, the scan's and the index's alike, so from
+3D on the crossovers stay where they are, or move a little lower: below the smallest degrees
+measured in 4D to 6D. In 2D the circular index slows down less than the scan (3 times
+against 5), so it wins from 3 neighbors. One threshold serves both arithmetics: it never
+searches too early in `BigInteger`, and scans at most a little long (17% at a 2D vertex of 4
+neighbors, 14% at a 4D vertex of 20).
+
+Leaves of 4 are up to 5% faster than leaves of 8 in 3D. In 4D the two are within 2% near
+the crossover, but leaves of 4 are 7–11% faster at 256 and 1,024 neighbors; 4D keeps leaves
+of 8, since only vertices with hundreds of neighbors would gain. From 5D on they are within
+about 2%, and in 6D leaves of 8 are 2–4% faster. Leaves of 2 were slower everywhere (an
+earlier run).
+
+The thresholds lean safe: in the benchmark the hub's neighbors lie next to each other in
 memory, which favors the scan; in real graphs they are scattered. To measure again (about
-10 minutes):
+20 minutes, both arithmetics):
 
 ```
 dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- --filter '*NeighborSearch*' --job Short --inProcess

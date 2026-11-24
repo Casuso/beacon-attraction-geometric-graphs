@@ -1,19 +1,26 @@
+using System.Numerics;
 using BeaconAttraction.Indexes;
 using BenchmarkDotNet.Attributes;
 
 namespace BeaconAttraction.Benchmarks;
 
 /// <summary>
-/// One steepest step from a vertex of a given degree, by each neighbor index, in Int128: the
-/// average over 256 beacons in random directions. The linear scan and the index see the same
-/// graph, so their times compare directly. Used to choose the degree below which an index
-/// scans instead of searching, and the cone k-d tree's leaf size.
+/// One steepest step from a vertex of a given degree, by each neighbor index, in Int128 or
+/// BigInteger (<typeparamref name="T"/>): the average over 256 beacons in random directions.
+/// The linear scan and the index see the same graph, so their times compare directly. Used to
+/// choose the degree below which an index scans instead of searching, and the cone k-d tree's
+/// leaf size. The BigInteger graphs have the same directions as the Int128 ones, scaled just
+/// past the Int128 bound (<see cref="HubGraph"/>).
 /// </summary>
-public class NeighborSearchBenchmarks
+/// <typeparam name="T">The arithmetic of the steps.</typeparam>
+[GenericTypeArguments(typeof(Int128))]
+[GenericTypeArguments(typeof(BigInteger))]
+public class NeighborSearchBenchmarks<T>
+    where T : IBinaryInteger<T>
 {
     private const int Beacons = 256;
 
-    private NeighborSearch<Int128>[] _searches = [];
+    private NeighborSearch<T>[] _searches = [];
 
     [ParamsSource(nameof(Cases))]
     public SearchCase Case { get; set; } = new(2, 2, "Linear", 0);
@@ -22,7 +29,7 @@ public class NeighborSearchBenchmarks
     /// 2D: the circular index around its crossover. 3D–6D: the cone k-d tree with leaves of 4
     /// and 8 around its crossover (where the linear scan is timed too), then at large degrees.
     /// </summary>
-    public static IEnumerable<SearchCase> Cases()
+    public IEnumerable<SearchCase> Cases()
     {
         foreach (var degree in new[] { 2, 3, 4, 5, 6, 8, 12, 16, 32 })
         {
@@ -55,9 +62,10 @@ public class NeighborSearchBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var graph = new HubGraph(Case.Dimension, Case.Degree, Beacons, seed: (Case.Dimension * 10_007) + Case.Degree);
+        var bigInteger = typeof(T) == typeof(BigInteger);
+        var graph = new HubGraph(Case.Dimension, Case.Degree, Beacons, seed: (Case.Dimension * 10_007) + Case.Degree, bigInteger);
         graph.UseIndex(Case.Index, Case.LeafSize);
-        _searches = [.. Enumerable.Range(graph.FirstBeacon, Beacons).Select(b => graph.NeighborIndex.CreateSearch<Int128>(b))];
+        _searches = [.. Enumerable.Range(graph.FirstBeacon, Beacons).Select(b => graph.NeighborIndex.CreateSearch<T>(b))];
     }
 
     [Benchmark(OperationsPerInvoke = Beacons)]

@@ -11,9 +11,11 @@ positions are rejected; validation can be disabled; degenerate graphs follow the
 definitions; ties and right angles follow R2, R3 and R9.
 
 ## Future (not v1)
-- [ ] Neighbor index thresholds (`docs/API.md`, "Scanning small vertices"): measured only
-      on Arm64 (Apple M1 Pro), in `Int128`, from 2D to 6D. Measure again on x64 and in
-      `BigInteger`, and above 6D, where `d·(d + 1)` is an extrapolation.
+- [ ] Neighbor index thresholds and leaf sizes (`docs/API.md`, "Scanning small vertices"):
+      measured on Arm64 (Apple M1 Pro) in `Int128` and `BigInteger`, from 2D to 6D
+      (2026-11-24), and kept. Still to measure on x64, which needs a native x64 machine,
+      such as the CI runners of Phase 4: Rosetta 2 on Apple Silicon translates x64 code, so
+      it would time the translator.
 - [ ] If backing up turns out to dominate a step of the cone k-d tree, consider the
       direction map (candidate lists per cell, decided when it is built); see
       `docs/research/neighbor-index-dimensions.md`.

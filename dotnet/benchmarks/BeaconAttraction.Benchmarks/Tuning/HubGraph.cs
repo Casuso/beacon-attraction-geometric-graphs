@@ -6,7 +6,8 @@ namespace BeaconAttraction.Benchmarks;
 /// <summary>
 /// A graph for timing steps from one vertex: the hub (vertex 0, at the origin) joined to
 /// <c>degree</c> neighbors in random directions, and isolated beacons farther out. The
-/// benchmark chooses its neighbor index. Coordinates stay small, so queries run in Int128.
+/// benchmark chooses its neighbor index. Coordinates stay small, so queries run in Int128,
+/// unless the graph is made for BigInteger.
 /// </summary>
 internal sealed class HubGraph : IGraphView
 {
@@ -15,7 +16,16 @@ internal sealed class HubGraph : IGraphView
     private readonly int[] _neighbors;
     private NeighborIndex? _index;
 
-    public HubGraph(int dimension, int degree, int beacons, int seed)
+    /// <param name="dimension">The graph's dimension.</param>
+    /// <param name="degree">The hub's number of neighbors.</param>
+    /// <param name="beacons">The number of beacons.</param>
+    /// <param name="seed">The seed of the random directions.</param>
+    /// <param name="bigInteger">
+    /// Scales the same points just past the Int128 bound of the dimension (MODEL.md §8.2), so
+    /// queries run in BigInteger: coordinate differences of about 2^34 in 2D and 2^22 from 3D,
+    /// the smallest graphs that need it.
+    /// </param>
+    public HubGraph(int dimension, int degree, int beacons, int seed, bool bigInteger = false)
     {
         Dimension = dimension;
         var random = new Random(seed);
@@ -30,7 +40,22 @@ internal sealed class HubGraph : IGraphView
             points.Add(RandomPoint(random, dimension, radius: 4000));
         }
 
-        _coords = [.. points.SelectMany(p => p)];
+        var scale = (Int128)1;
+        if (bigInteger)
+        {
+            scale = dimension == 2 ? 1 << 21 : 1 << 9;
+        }
+
+        _coords = [.. points.SelectMany(p => p).Select(x => x * scale)];
+
+        // The arithmetic the library would choose for these coordinates.
+        var largestDifference = Enumerable.Range(0, dimension)
+            .Max(axis => points.Max(p => p[axis]) - points.Min(p => p[axis])) * scale;
+        QueryArithmetic = ArithmeticBounds.Choose(ArithmeticBounds.BitLength(largestDifference), dimension, reference: false);
+        if ((QueryArithmetic == ArithmeticPath.BigInteger) != bigInteger)
+        {
+            throw new InvalidOperationException($"The hub graph runs in {QueryArithmetic}, not the arithmetic asked for.");
+        }
 
         // The hub's run lists its neighbors; each neighbor's run lists the hub; beacons have none.
         _start = new int[points.Count + 1];
@@ -52,7 +77,7 @@ internal sealed class HubGraph : IGraphView
 
     public Precision Precision { get; } = Precision.Create(0);
 
-    public ArithmeticPath QueryArithmetic => ArithmeticPath.Int128;
+    public ArithmeticPath QueryArithmetic { get; }
 
     public NeighborIndex NeighborIndex => _index ?? throw new InvalidOperationException("Call UseIndex first.");
 
