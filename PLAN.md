@@ -217,10 +217,5 @@ list of properties and the recipe for their graphs.
       measured on the shared scenarios.
 
 ### Later options
-- Attracted tree in parallel, for large narrow trees: direction-optimizing search (switch to
-  computing all remaining steps in parallel once about `V / cores` steps are spent).
-- Forest in parallel: compute dead points in the parallel phase, if the benchmarks show they
-  take a real share.
-- Floating-point filter in front of the exact predicates.
 - A Rust core for the Python package.
 - Visualization helpers.

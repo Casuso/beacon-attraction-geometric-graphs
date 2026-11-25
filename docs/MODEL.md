@@ -587,7 +587,7 @@ In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs i
 - The `Int128` path runs in **checked** arithmetic: an overflow throws instead of wrapping.
 - A **reference mode** forces `BigInteger` everywhere. It is internal (for tests), not a
   public option. Property tests compare both modes.
-- Planned later optimization: a floating-point filter (double plus a proven error bound)
+- Possible later optimization (TODO.md): a floating-point filter (double plus a proven error bound)
   in front of the exact evaluation. Ties and right angles always reach the exact path.
 
 ### 8.3 Python (later)

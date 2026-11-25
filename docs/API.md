@@ -734,5 +734,6 @@ such as the cycle, stays sequential (about 1×). The option for such trees is th
 direction-optimizing search (Beamer, Asanović and Patterson, SC 2012): once about
 `V / cores` steps are spent, switch from expanding the frontier ("top-down") to computing
 every remaining vertex's step in parallel and keeping those whose steps lead into the tree
-("bottom-up"; 4.3× on the cycle in the cost model). It is not in v1.
+("bottom-up"; 4.3× on the cycle in the cost model). It is not in v1 (TODO.md, possible
+features).
 

@@ -19,7 +19,7 @@ definitions; ties and right angles follow R2, R3 and R9.
 
 ## Possible features (low priority)
 
-Ideas that could make 3D steps faster, not planned.
+Ideas that could make queries faster, not planned.
 
 - **Direction map** for 3D: cells of the directions `ub` can take, each keeping the few
   neighbors that can be the steepest in it, so a step never backs up
@@ -33,6 +33,26 @@ Ideas that could make 3D steps faster, not planned.
   3D graph of a million vertices and average degree 16 goes from about 150 MB to about
   400 MB (a `long` where the coordinates allow it would halve that, with a second storage
   path).
+- **Floating-point filter** in front of the exact predicates (MODEL.md §8.2): evaluate each
+  decision in `double` with a proven error bound, and fall back to the exact path when the
+  difference is within the bound (ties and right angles always are). Results never change.
+  It pays mainly on the `BigInteger` path (coordinates past the `Int128` bound: over 31 bits
+  in 2D, about 20 from 3D), where a step costs 3 to 5 times an `Int128` one; on the `Int128`
+  path the gain is small or none. It needs a proven bound for every decision (P1, both P2
+  forms, P3, the angular order, the face order and the half-space test), counting the
+  rounding of coordinates above 2^53, property tests against the exact path, and a change
+  to the CLAUDE.md rule on `double` (no decision from a `double` without a proven bound).
+- **Beacon tree in parallel for large, narrow trees** (`docs/API.md`, "Parallel
+  execution", "Strategies"): `AttractionBeaconTree` goes parallel only at a level of 256
+  vertices, so a large tree whose levels stay narrow, such as a cycle's (two vertices per
+  level), runs sequentially on any number of threads. Direction-optimizing search (Beamer, Asanović and Patterson,
+  SC 2012): once about `V / cores` steps are spent with no wide level, compute every
+  remaining vertex's step in parallel, as the forest does, and keep the vertices whose paths
+  lead into the tree (4.3× on the cycle in the cost model). Same result, so MODEL.md does
+  not change. It needs a large narrow scenario (such as a cycle of a million vertices),
+  property tests against the sequential tree, and a measured trigger. It pays only for
+  graphs with long chains (paths, cycles, polygons, spirals); the scenarios' large trees
+  have wide levels and already gain 3.5 to 8.5×.
 
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
