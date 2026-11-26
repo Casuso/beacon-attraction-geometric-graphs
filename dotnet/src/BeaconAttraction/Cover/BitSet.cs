@@ -66,8 +66,17 @@ internal sealed class BitSet : IEnumerable<int>
         return true;
     }
 
-    /// <summary>Removes <paramref name="number"/>, if it is in the set.</summary>
-    public void Remove(int number) => _words[number / 64] &= ~Bit(number);
+    /// <summary>Removes <paramref name="number"/>. Returns <see langword="false"/> if it was not in the set.</summary>
+    public bool Remove(int number)
+    {
+        if (!Contains(number))
+        {
+            return false;
+        }
+
+        _words[number / 64] &= ~Bit(number);
+        return true;
+    }
 
     /// <summary>A copy of the set.</summary>
     public BitSet Copy() => new(Capacity, [.. _words]);

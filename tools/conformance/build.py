@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from ref import Graph, angular_order, cube_face, half_space_less_steep, p1, p2, p3, rat  # noqa: E402
+from ref import Graph, SplitMix64, angular_order, cube_face, half_space_less_steep, p1, p2, p3, rat  # noqa: E402
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "conformance")
 SPEC = "0.1"
@@ -511,7 +511,7 @@ DIRECTED_SEARCH_TRAP = dspec(0, [(0, -5), (5, -1), (5, -3), (-5, 3), (2, -3), (-
                               (11, 6), (6, 9), (4, 1), (7, 2), (8, 6)])
 GRID5 = [(x, y) for y in range(5) for x in range(5)]
 GRID5_EDGES = [(i, i + 1) for i in range(25) if i % 5 != 4] + [(i, i + 5) for i in range(20)]
-cov_cases = []
+cov_cases, COVER_GRAPHS = [], {}
 for name, desc, spec in [
     ("empty", "The empty graph: its minimum cover is empty.", gspec(0, [], [])),
     ("single-vertex", "A single vertex covers itself.", gspec(0, [(3, 3)], [])),
@@ -562,7 +562,84 @@ for name, desc, spec in [
 ]:
     G = Graph(spec)
     assert not G.violations(), name
-    cov_cases.append({"name": name, "description": desc, "graph": spec, "expected": {"cover_size": G.cover_size()}})
+    COVER_GRAPHS[name] = (spec, G.cover_size())
+    cov_cases.append({"name": name, "description": desc, "graph": spec, "expected": {"cover_size": COVER_GRAPHS[name][1]}})
 assert greedy_cover_size(Graph(GREEDY_TRAP)) == Graph(GREEDY_TRAP).cover_size() + 1
 assert greedy_cover_size(Graph(DIRECTED_GREEDY_TRAP)) == Graph(DIRECTED_GREEDY_TRAP).cover_size() + 1
 write("covers/covers.json", "The size of a minimum cover (MODEL.md §6, \"Cover\"). Any minimum cover passes.", cov_cases)
+
+
+# ---------------- greedy covers ----------------
+def greedy(name, desc, spec, check=lambda cover, stats: True):
+    """A greedy cover case. check(cover, stats) states what the description claims, with the
+    counts of what the steps did (ref.py, greedy_cover), so a change that breaks it fails here."""
+    G = Graph(spec)
+    assert not G.violations(), name
+    stats = {}
+    cover = G.greedy_cover(stats=stats)
+    assert check(cover, stats), (name, cover, stats)
+    if name in COVER_GRAPHS:
+        assert len(cover["beacons"]) >= COVER_GRAPHS[name][1] >= cover["lower_bound"], name
+    return {"name": name, "description": desc, "graph": spec, "expected": cover}
+
+
+def size(cover):
+    return len(cover["beacons"])
+
+
+greedy_cases = [
+    greedy("empty", "The empty graph: no beacon.", COVER_GRAPHS["empty"][0]),
+    greedy("single-vertex", "A single vertex: its first round chooses it.", COVER_GRAPHS["single-vertex"][0]),
+    greedy("acute-triangle", "Acute triangle: every vertex is in the kernel, so the first round covers all of it.",
+           COVER_GRAPHS["acute-triangle"][0], lambda cover, stats: size(cover) == 1 and stats["rounds"] == 1),
+    greedy("playground", "The explainer playground graph: the first round's pool holds a vertex of its kernel {5, 8}, "
+           "which covers it alone.", COVER_GRAPHS["playground"][0], lambda cover, stats: cover["beacons"] in ([5], [8])),
+    greedy("components-mixed", "Three components, each with its own generator from state 0: one beacon each.",
+           COVER_GRAPHS["components-mixed"][0], lambda cover, stats: size(cover) == 3 and cover["lower_bound"] == 3),
+    greedy("cut-wheel-12", "The cut wheel with 6 spokes: each inner vertex is attracted only by itself and its rim vertex, "
+           "so a cover needs 6 beacons.", COVER_GRAPHS["cut-wheel-12"][0], lambda cover, stats: size(cover) == 6),
+    greedy("grid-5x5", "A 5×5 grid: the cover has 5 beacons, as a minimum cover does.", COVER_GRAPHS["grid-5x5"][0],
+           lambda cover, stats: size(cover) == 5),
+    greedy("search-beats-greedy", "The graph where a greedy over every attracted set takes one beacon more than the minimum "
+           "of 3: this greedy finds 3.", COVER_GRAPHS["search-beats-greedy"][0], lambda cover, stats: size(cover) == 3),
+    greedy("directed-out-star", "Directed: four arcs leave a center. No arc leaves a leaf, so each leaf must be a beacon: the "
+           "lower bound is 4, and the cover meets it.", COVER_GRAPHS["directed-out-star"][0],
+           lambda cover, stats: cover == {"beacons": [1, 2, 3, 4], "lower_bound": 4}),
+    greedy("directed-two-sinks", "Directed: vertex 1 sends arcs to 0 and 2, which send none: both are beacons, and either "
+           "one attracts 1.", COVER_GRAPHS["directed-two-sinks"][0],
+           lambda cover, stats: cover == {"beacons": [0, 2], "lower_bound": 2}),
+    greedy("random-geometric-2d", "120 random points in 2D at average degree 6. A seed is left uncovered and is the seed of "
+           "the next round too, and draws hit beacons already in the pool.", COVER_GRAPHS["random-geometric-2d"][0],
+           lambda cover, stats: stats["seed_again"] >= 1 and stats["drawn_known"] >= 1),
+    greedy("directed-random-geometric-2d", "The same graph, each edge one arc either way or both arcs.",
+           COVER_GRAPHS["directed-random-geometric-2d"][0]),
+    greedy("random-geometric-3d", "80 random points in 3D at average degree 8.", COVER_GRAPHS["random-geometric-3d"][0]),
+    greedy("random-geometric-2d-sparse", "60 random points in 2D at average degree 3: many small components.",
+           COVER_GRAPHS["random-geometric-2d-sparse"][0]),
+    greedy("random-geometric-2d-300", "300 random points in 2D at average degree 6: the prune removes a chosen beacon.",
+           random_geometric_spec(300, 2, 6, seed=9100), lambda cover, stats: stats["pruned"] >= 1),
+    greedy("random-geometric-2d-300-sparse", "300 random points in 2D at average degree 4: the prune removes a chosen "
+           "beacon, and swaps replace two or more beacons by one, after many tries undone.",
+           random_geometric_spec(300, 2, 4, seed=9101),
+           lambda cover, stats: stats["pruned"] >= 1 and stats["swaps"] >= 1 and stats["swaps_undone"] >= 1),
+    greedy("directed-random-geometric-2d-300-sparse", "The same graph, each edge one arc either way or both arcs.",
+           random_geometric_spec(300, 2, 4, seed=9101, directed=True)),
+    greedy("random-geometric-3d-200", "200 random points in 3D at average degree 6.",
+           random_geometric_spec(200, 3, 6, seed=9102)),
+]
+write("covers/greedy-covers.json", "The greedy cover (MODEL.md §9, \"Greedy cover algorithm\"): its beacons, ascending, and "
+      "its lower bound. Every step is specified, so only these beacons pass.", greedy_cases)
+
+
+# ---------------- random draws ----------------
+def draws(name, desc, state, count=8):
+    generator = SplitMix64(state)
+    return {"name": name, "description": desc, "state": str(state),
+            "expected": {"outputs": [str(generator.next()) for _ in range(count)]}}
+
+
+write("covers/random-draws.json", "The outputs of SplitMix64, the generator of the greedy cover's random draws (MODEL.md "
+      "§9, \"Random draws\"), as decimal strings.", [
+          draws("state-0", "From state 0, where the generator of each component starts.", 0),
+          draws("largest-state", "From the largest state, 2^64 − 1: the first addition wraps around.", (1 << 64) - 1),
+      ])

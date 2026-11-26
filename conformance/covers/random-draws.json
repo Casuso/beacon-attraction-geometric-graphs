@@ -1,0 +1,40 @@
+{
+  "spec_version": "0.1",
+  "description": "The outputs of SplitMix64, the generator of the greedy cover's random draws (MODEL.md §9, \"Random draws\"), as decimal strings.",
+  "cases": [
+    {
+      "name": "state-0",
+      "description": "From state 0, where the generator of each component starts.",
+      "state": "0",
+      "expected": {
+        "outputs": [
+          "16294208416658607535",
+          "7960286522194355700",
+          "487617019471545679",
+          "17909611376780542444",
+          "1961750202426094747",
+          "6038094601263162090",
+          "3207296026000306913",
+          "14232521865600346940"
+        ]
+      }
+    },
+    {
+      "name": "largest-state",
+      "description": "From the largest state, 2^64 − 1: the first addition wraps around.",
+      "state": "18446744073709551615",
+      "expected": {
+        "outputs": [
+          "16490336266968443936",
+          "16834447057089888969",
+          "4048727598324417001",
+          "7862637804313477842",
+          "13015481187462834606",
+          "15212506146343009075",
+          "17388166129998380965",
+          "4638043754431676516"
+        ]
+      }
+    }
+  ]
+}

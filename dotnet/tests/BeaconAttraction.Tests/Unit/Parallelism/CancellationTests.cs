@@ -10,7 +10,8 @@ public class CancellationTests
     private static readonly string[] _queries =
     [
         "ToFrozen", "AttractionTree", "AttractionBeaconTree", "AttractionForest",
-        "Kernel", "IsInKernel", "ComponentKernel", "IsInComponentKernel", "Cover",
+        "Kernel", "IsInKernel", "ComponentKernel", "IsInComponentKernel", "MinimumCover",
+        "GreedyCover",
     ];
 
     public static TheoryData<string, int, int> Cases()
@@ -105,7 +106,8 @@ public class CancellationTests
         "IsInKernel" => g.IsInKernel(center, parallel),
         "ComponentKernel" => g.ComponentKernel(center, parallel),
         "IsInComponentKernel" => g.IsInComponentKernel(center, parallel),
-        "Cover" => g.Cover(parallel: parallel),
+        "MinimumCover" => g.MinimumCover(parallel: parallel),
+        "GreedyCover" => g.GreedyCover(parallel),
         _ => throw new ArgumentException($"Unknown query '{query}'.", nameof(query)),
     };
 

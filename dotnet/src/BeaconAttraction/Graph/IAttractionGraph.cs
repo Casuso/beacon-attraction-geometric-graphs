@@ -112,7 +112,7 @@ public interface IAttractionGraph
     /// A minimum cover (MODEL.md §6, "Cover"): the fewest beacons that together attract every
     /// vertex, ascending. Finding one is NP-hard, so this is meant for small graphs: it computes
     /// the attracted set of every vertex of each component without a kernel vertex (quadratic in
-    /// the component's size), then searches.
+    /// the component's size), then searches. Large graphs need <see cref="GreedyCover"/>.
     /// </summary>
     /// <param name="timeLimit">
     /// <see langword="null"/> (the default) searches until the cover is proven minimum. With a
@@ -129,5 +129,23 @@ public interface IAttractionGraph
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeLimit"/> is negative.</exception>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
-    Cover Cover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);
+    Cover MinimumCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);
+
+    /// <summary>
+    /// A greedy cover (MODEL.md §9, "Greedy cover algorithm"): beacons that together attract
+    /// every vertex, ascending, for graphs too large for <see cref="MinimumCover"/>. Each
+    /// component gets a greedy over a pool of beacon trees, computed as it goes, then loses its
+    /// redundant beacons and swaps two or more of them for one tree of the pool. Its cost
+    /// follows the trees computed, typically linear in the graph's size. The cover is usually
+    /// larger than a minimum one, and its <see cref="BeaconAttraction.Cover.LowerBound"/> is
+    /// weak: one per component, or its vertices that no arc leaves if more.
+    /// </summary>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options cover the components in
+    /// parallel, and compute the trees of each round in parallel; the thread limit holds for the
+    /// whole call. The rounds, the pruning and the swaps are sequential. The cover is the same
+    /// either way.
+    /// </param>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
+    Cover GreedyCover(ParallelOptions? parallel = null);
 }

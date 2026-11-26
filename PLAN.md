@@ -201,16 +201,21 @@ list of properties and the recipe for their graphs.
 - [ ] Publish the explainer as part of the documentation.
 
 ### Phase 5: Coverage
-- [x] Exact minimum cover for small graphs (`Cover`, MODEL.md §6 and §9): the vertex
+- [x] Exact minimum cover for small graphs (`MinimumCover`, MODEL.md §6 and §9): the vertex
       variant only, as set cover over the attracted sets `A_V(b)`. A kernel vertex covers a
       component alone; otherwise reductions (forced beacons, dominated beacons and vertices),
       independent parts, then a branch and bound of our own (no ILP or SAT solver), with an
       optional time limit. Conformance checks only the cover's size.
-- [ ] Heuristics for large graphs, where computing every `A_V(b)` is too costly: for
-      example a greedy over a few candidate beacons per uncovered vertex (each vertex and its
-      out-neighbors attract it, MODEL.md §6, result 8), with the `⌊n/2⌋` spanning-tree
-      2-coloring as a guarantee on undirected graphs. To be designed and measured against the
-      exact cover on graphs where both run.
+- [x] Greedy cover for large graphs, where computing every `A_V(b)` is too costly
+      (`GreedyCover`, MODEL.md §9; research in
+      [`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md)). Per
+      component, a greedy over a growing pool of beacon trees: each round adds the trees of
+      the hardest uncovered vertex, of its out-neighbors (each attracts it, MODEL.md §6,
+      result 8) and of 16 pseudo-random beacons, then takes the pool's beacon that attracts
+      the most uncovered vertices. Then it prunes redundant beacons, and swaps two or more of
+      them for one tree of the pool. Fully specified, random draws included (SplitMix64), so
+      conformance checks its beacons. Both methods return `Cover`. No `⌊n/2⌋` 2-coloring.
+      Later, after measurements: the exact path for components small enough.
 - [ ] Export of the reduced set cover instance, for external solvers.
 - [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
       reductions). The cut wheel is in the conformance cases.

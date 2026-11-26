@@ -4,9 +4,9 @@ using BeaconAttraction.Parallelism;
 namespace BeaconAttraction;
 
 /// <summary>
-/// A minimum cover of the graph (MODEL.md §6, "Cover"; §9): the minimum covers of its
-/// components, put together. Attraction never leaves a component, so they add up, and the
-/// components can be covered in parallel.
+/// A minimum cover of the graph (MODEL.md §6, "Cover"; §9, "Cover algorithm"): the minimum
+/// covers of its components, put together. Attraction never leaves a component, so they add
+/// up, and the components can be covered in parallel.
 /// </summary>
 /// <remarks>
 /// For each component:
@@ -21,7 +21,7 @@ namespace BeaconAttraction;
 /// (<see cref="CoverSearch"/>).</item>
 /// </list>
 /// </remarks>
-internal static class Covers
+internal static class MinimumCovers
 {
     /// <summary>A minimum cover, or with a time limit the best cover found and a lower bound.</summary>
     /// <param name="graph">The graph.</param>
@@ -34,7 +34,7 @@ internal static class Covers
     /// tests and attracted sets; the thread limit holds for all of them together. The token
     /// cancels any stage.
     /// </param>
-    public static Cover Cover(IGraphView graph, TimeSpan? timeLimit, ParallelOptions? parallel)
+    public static Cover MinimumCover(IGraphView graph, TimeSpan? timeLimit, ParallelOptions? parallel)
     {
         if (timeLimit < TimeSpan.Zero)
         {

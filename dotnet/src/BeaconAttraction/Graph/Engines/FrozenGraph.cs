@@ -175,7 +175,10 @@ internal sealed class FrozenGraph : IGraphView
         return Kernels.IsInComponentKernel(this, beacon, parallel);
     }
 
-    public Cover Cover(TimeSpan? timeLimit, ParallelOptions? parallel) => Covers.Cover(this, timeLimit, parallel);
+    public Cover MinimumCover(TimeSpan? timeLimit, ParallelOptions? parallel) =>
+        MinimumCovers.MinimumCover(this, timeLimit, parallel);
+
+    public Cover GreedyCover(ParallelOptions? parallel) => GreedyCovers.GreedyCover(this, parallel);
 
     public ReadOnlyMemory<int> VerticesByOutDegree() => _verticesByOutDegree;
 

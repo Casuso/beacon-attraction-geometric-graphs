@@ -36,6 +36,9 @@ internal static class PerformanceReport
 
     private static readonly ParallelOptions _eight = new() { MaxDegreeOfParallelism = 8 };
 
+    /// <summary>The time limit of the minimum cover's search, which can take far longer on a graph without a kernel vertex.</summary>
+    private static readonly TimeSpan _searchLimit = TimeSpan.FromSeconds(10);
+
     public static void Run(string[] only)
     {
         WarmUp();
@@ -55,6 +58,14 @@ internal static class PerformanceReport
         foreach (var name in _small.Where(n => only.Length == 0 || only.Contains(n)))
         {
             SmallRow(name);
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("| Scenario | Vertices | Links | MinimumCover 1 / 8 threads | Minimum | GreedyCover 1 / 8 threads | Greedy |");
+        Console.WriteLine("|---|--:|--:|--:|--:|--:|--:|");
+        foreach (var name in _small.Concat(_large).Where(n => only.Length == 0 || only.Contains(n)))
+        {
+            CoverRow(name, minimum: _small.Contains(name));
         }
     }
 
@@ -99,6 +110,38 @@ internal static class PerformanceReport
         Console.WriteLine($"| `{name}` | {scenario.VertexCount:N0} | {scenario.Links.Length:N0} | " +
                           $"{Time(kernel)} / {Time(kernelEight)} | {frozen.Kernel().Count:N0} | {Time(isInKernel)} | " +
                           $"{Time(precomputing)} | {Time(lookupKernel)} / {Time(lookupKernelEight)} |");
+    }
+
+    /// <summary>
+    /// The covers of one scenario: the minimum cover only on the small scenarios (it computes a
+    /// beacon tree per vertex), with its search stopped at <see cref="_searchLimit"/>, and the
+    /// greedy cover on all. A call on the large scenarios takes seconds, so they get fewer runs.
+    /// </summary>
+    private static void CoverRow(string name, bool minimum)
+    {
+        var scenario = Scenario.Load(name);
+        var frozen = Freeze(scenario.Build(validate: false), _eight);
+        var runs = scenario.VertexCount >= 500_000 ? 1 : 3;
+        var minimumColumns = "— | —";
+        if (minimum)
+        {
+            var exact = Median(runs, () => frozen.MinimumCover(_searchLimit));
+            var exactEight = Median(runs, () => frozen.MinimumCover(_searchLimit, _eight));
+            var minimumCover = frozen.MinimumCover(_searchLimit, _eight);
+            var size = $"{minimumCover.Beacons.Count:N0}";
+            if (!minimumCover.IsOptimal)
+            {
+                size += $" (≥ {minimumCover.LowerBound:N0})";   // the search stopped at the limit
+            }
+
+            minimumColumns = $"{Time(exact)} / {Time(exactEight)} | {size}";
+        }
+
+        var greedy = Median(runs, () => frozen.GreedyCover());
+        var greedyEight = Median(runs, () => frozen.GreedyCover(_eight));
+        var greedyCover = frozen.GreedyCover(_eight);
+        Console.WriteLine($"| `{name}` | {scenario.VertexCount:N0} | {scenario.Links.Length:N0} | {minimumColumns} | " +
+                          $"{Time(greedy)} / {Time(greedyEight)} | {greedyCover.Beacons.Count:N0} |");
     }
 
     /// <summary>

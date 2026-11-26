@@ -3,7 +3,7 @@ namespace BeaconAttraction.Benchmarks;
 /// <summary>The scenarios the query benchmarks run on (scenarios/catalog.json).</summary>
 internal static class QueryScenarios
 {
-    /// <summary>About 50,000 to 100,000 vertices: forests, trees and <c>ToFrozen</c>.</summary>
+    /// <summary>About 50,000 to 100,000 vertices: forests, trees, <c>ToFrozen</c> and greedy covers.</summary>
     public static string[] Large { get; } =
     [
         "king-grid-90k",

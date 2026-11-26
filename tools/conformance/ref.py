@@ -100,6 +100,25 @@ def p3(u, v, b):
     return t, region
 
 
+# ---------- random draws ----------
+MASK64 = (1 << 64) - 1
+
+
+class SplitMix64:
+    """The generator of the greedy cover's random draws (MODEL.md section 9, "Random
+    draws"), with every operation taken modulo 2^64."""
+
+    def __init__(self, state=0):
+        self.state = state
+
+    def next(self):
+        self.state = (self.state + 0x9E3779B97F4A7C15) & MASK64
+        z = self.state
+        z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+        return z ^ (z >> 31)
+
+
 # ---------- graph ----------
 class Graph:
     """A graph from its spec: undirected when it lists "edges", directed when it lists "arcs".
@@ -413,3 +432,63 @@ class Graph:
             assert (k == 1) == any(self.in_component_kernel(b, comp) for b in comp), comp
             total += k
         return total
+
+    def greedy_cover(self, k=16, stats=None):
+        """The greedy cover (MODEL.md section 9, "Greedy cover algorithm"), step by step as the
+        spec states it, with plain sets: its beacons, ascending, and its lower bound. With a
+        dict as stats, it also counts what the steps did, to show which cases exercise them."""
+        stats = {} if stats is None else stats
+        for key in ("rounds", "seed_again", "drawn_known", "pruned", "swaps", "swaps_undone"):
+            stats.setdefault(key, 0)
+        beacons, lower_bound = [], 0
+        for comp in self.components():
+            n = len(comp)
+            random = SplitMix64(0)
+            pool = {}  # each beacon whose tree is computed, with the vertices it attracts
+            order = sorted(comp, key=lambda v: (len(self.adj[v]), v))
+            uncovered, chosen, last_seed = set(comp), [], None
+            while uncovered:
+                seed = next(v for v in order if v in uncovered)
+                stats["rounds"] += 1
+                stats["seed_again"] += seed == last_seed
+                last_seed = seed
+                drawn = [comp[random.next() % n] for _ in range(k)]
+                for b in [seed] + self.adj[seed] + drawn:
+                    if b in pool:
+                        stats["drawn_known"] += b in drawn
+                        continue
+                    pool[b] = set(self.attraction(b, full=False)["attracted_vertices"])
+                best = max(pool, key=lambda b: (len(pool[b] & uncovered), -b))
+                assert seed in pool and pool[best] & uncovered
+                chosen.append(best)
+                uncovered -= pool[best]
+
+            def attracted_by(beacons):
+                return set().union(*(pool[b] for b in beacons))
+
+            cover = list(chosen)
+            for b in reversed(chosen):  # prune, the last chosen first
+                if pool[b] <= attracted_by(c for c in cover if c != b):
+                    cover.remove(b)
+                    stats["pruned"] += 1
+            changed = True
+            while changed:  # swaps
+                changed = False
+                for p in sorted(pool):
+                    if p in cover:
+                        continue
+                    trial = cover + [p]
+                    removed = []
+                    for c in sorted(c for c in cover if pool[c] & pool[p]):
+                        if pool[c] <= attracted_by(x for x in trial if x != c):
+                            trial.remove(c)
+                            removed.append(c)
+                    if len(removed) >= 2:
+                        cover, changed = trial, True
+                        stats["swaps"] += 1
+                    elif removed:
+                        stats["swaps_undone"] += 1
+            assert attracted_by(cover) == set(comp), comp
+            beacons += cover
+            lower_bound += max(1, sum(1 for v in comp if not self.adj[v]))
+        return {"beacons": sorted(beacons), "lower_bound": lower_bound}

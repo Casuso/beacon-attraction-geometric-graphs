@@ -21,6 +21,8 @@ to these.
   half-space test cheaper: their frozen forests got 4 to 9% faster. The other rows come from
   the first run; the later run reproduced them within a few percent, except
   `king-grid-90k`'s parallel forest and beacon tree, which vary from run to run.
+- The covers table comes from a run of 2026-11-26, when `GreedyCover` was added. That run
+  reproduced the other tables within about 20%.
 
 To reproduce, from the repository root:
 
@@ -30,10 +32,11 @@ cd dotnet
 dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- report
 ```
 
-The generator takes about three minutes and the report about two and a half. For
-BenchmarkDotNet's finer statistics on the scenarios of about 100,000 vertices, on 1, 2, 4
-and 8 threads, run the query benchmarks instead: `-- --filter '*ForestBenchmarks*'`, or
-`AttractionTreeBenchmarks`, `ToFrozenBenchmarks` and `KernelBenchmarks`.
+The generator takes about three minutes and the report about fifteen, twelve of them for
+the greedy covers of the largest graphs. For BenchmarkDotNet's finer statistics on the
+scenarios of about 100,000 vertices, on 1, 2, 4 and 8 threads, run the query benchmarks
+instead: `-- --filter '*ForestBenchmarks*'`, or `AttractionTreeBenchmarks`,
+`ToFrozenBenchmarks`, `KernelBenchmarks` and `GreedyCoverBenchmarks`.
 
 ## Building and querying
 
@@ -76,6 +79,33 @@ A kernel costs up to V² steps (MODEL.md §9), so these scenarios have about 2,0
 - **Precomputed:** `ToFrozen(NeighborIndexKind.Precomputed)` computes every vertex's step
   toward every beacon once (4·V² bytes), and the kernel then looks them up.
 
+## Covers
+
+`MinimumCover` computes a beacon tree for every vertex of a component without a kernel vertex,
+then searches (MODEL.md §9). So it runs only on the scenarios of about 2,000 vertices, with its
+search stopped at 10 s. `GreedyCover` runs on all of them.
+
+| Scenario | Vertices | Links | MinimumCover 1 / 8 threads | Minimum | GreedyCover 1 / 8 threads | Greedy |
+|---|--:|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 245 µs / 208 µs | 1 | 8.8 ms / 3.5 ms | 1 |
+| `king-grid-2k` | 2,025 | 7,831 | 553 µs / 328 µs | 1 | 15.8 ms / 4.4 ms | 1 |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 1.24 s / 422 ms | 4 | 50.6 ms / 19.3 ms | 5 |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 10.00 s / 10.00 s | 15 (≥ 12) | 55.4 ms / 15.4 ms | 19 |
+| `king-grid-90k` | 90,000 | 358,102 | — | — | 633 ms / 145 ms | 1 |
+| `random-geometric-2d-100k` | 100,000 | 497,421 | — | — | 6.32 s / 1.23 s | 59 |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | — | — | 2.79 s / 541 ms | 3 |
+| `grid-3d-64k` | 64,000 | 789,516 | — | — | 1.39 s / 254 ms | 1 |
+| `directed-random-geometric-2d-100k` | 100,000 | 663,816 | — | — | 6.65 s / 1.64 s | 494 |
+| `king-grid-1m` | 1,000,000 | 3,992,906 | — | — | 7.47 s / 1.95 s | 1 |
+| `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | — | — | 89.57 s / 21.75 s | 417 |
+| `grid-3d-216k` | 216,000 | 2,711,876 | — | — | 5.09 s / 794 ms | 1 |
+| `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | — | — | 98.79 s / 26.00 s | 4,569 |
+
+- **MinimumCover:** `MinimumCover(TimeSpan.FromSeconds(10))`. "15 (≥ 12)": the search stopped
+  at the limit with a cover of 15 beacons, and a minimum cover has at least 12.
+- **Runs:** the median of three, or a single run on the graphs of a million vertices.
+- **Minimum, Greedy:** the number of beacons.
+
 ## What the numbers say
 
 - **A million vertices is routine.** Building and validating a graph of a million vertices
@@ -99,3 +129,15 @@ A kernel costs up to V² steps (MODEL.md §9), so these scenarios have about 2,0
 - **Precomputed steps make such a kernel 17 to 80 times faster.** Building them takes 55 to
   116 ms on eight threads, more than one kernel costs there, so they pay off when a graph
   with a costly kernel answers several kernel queries.
+- **A kernel vertex makes `MinimumCover` the quick one.** On the line and the grid of 2,000
+  vertices, its early-exit test finds one in under a millisecond, while `GreedyCover`'s first
+  round computes about twenty whole trees: 9 to 16 ms on one thread. Both return the single
+  beacon.
+- **Without a kernel vertex, the minimum cover is costly.** On the 2D random graph of 2,000
+  vertices, `MinimumCover` computes 2,000 trees and then searches: 1.2 s for 4 beacons, where
+  `GreedyCover` takes 51 ms for 5. On its directed copy the search had not finished after
+  10 s (15 beacons found, at least 12 needed); the greedy cover has 19, in 55 ms.
+- **The greedy cover reaches a million vertices.** Where one beacon covers the graph (the
+  grids), it takes 0.15 to 2 s on eight threads. The random graphs need from 3 to 4,569
+  beacons: 0.5 to 1.6 s at 50,000 to 100,000 vertices, and 22 to 26 s at a million. Eight
+  threads make it 3.8 to 6.4 times faster than one.

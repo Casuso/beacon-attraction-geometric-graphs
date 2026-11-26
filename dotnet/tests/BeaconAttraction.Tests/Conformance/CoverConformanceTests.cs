@@ -29,7 +29,7 @@ public class CoverConformanceTests
         var graph = ConformanceGraphs.Build(c.GetProperty("graph"), form);
         var size = c.GetProperty("expected").GetProperty("cover_size").GetInt32();
 
-        var cover = graph.Cover();
+        var cover = graph.MinimumCover();
 
         Assert.Equal(size, cover.Beacons.Count);
         Assert.True(cover.IsOptimal);

@@ -55,13 +55,14 @@ Checked for **every beacon** of each graph.
 | The vertex kernel and each component kernel are exactly the vertices whose attracted set is the whole graph, or the whole component; the yes-or-no queries agree. | attracted sets, by definition | Small | same |
 | The fast arithmetic path gives the results of unbounded integers. Only for implementations with a fixed-width path. | reference mode | Small | same |
 
-## Covers (MODEL.md §6, "Cover")
+## Covers (MODEL.md §6, "Cover"; §9)
 
 | Property | Oracle | Recipe | C# test |
 |---|---|---|---|
-| The cover attracts every vertex and has the size of a minimum cover. | brute force over sets of beacons, from the attracted sets | Small and Medium, undirected and directed | `CoverProperties.Cover_IsMinimum…` |
-| With no time to search, the cover still attracts every vertex, and its lower bound and size bracket the minimum. Only for implementations with a time limit. | the brute force | Small and Medium | same |
-| The mutable graph, its frozen copy, its precomputed copy and its directed copy give the same cover. Only for implementations whose cover does not depend on the form. | the mutable graph | Medium | `EveryFormOfTheGraph_GivesTheSameCover` |
+| The minimum cover attracts every vertex and has the size of a minimum cover. | brute force over sets of beacons, from the attracted sets | Small and Medium, undirected and directed | `CoverProperties.MinimumCover_IsMinimum…` |
+| With no time to search, the exact algorithm still returns a cover, and its lower bound and size bracket the minimum. Only for implementations with a time limit. | the brute force | Small and Medium | same |
+| The greedy cover attracts every vertex; each of its beacons attracts a vertex that no other of its beacons attracts; the minimum lies between its lower bound and its size. | the attracted sets, and the brute force | Small and Medium, undirected and directed | `CoverProperties.GreedyCover_IsAnIrredundantCover…` |
+| The mutable graph, its frozen copy, its precomputed copy and its directed copy give the same covers. For the minimum cover, only for implementations whose cover does not depend on the form. | the mutable graph | Medium | `EveryFormOfTheGraph_GivesTheSameMinimumCover`, `…GreedyCover` |
 
 ## Directed graphs (MODEL.md §2, M1)
 
@@ -88,5 +89,5 @@ Only for implementations with parallel queries.
 
 | Property | Oracle | Recipe | C# test |
 |---|---|---|---|
-| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries, and covers; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels; random geometric graphs of 100 to 250 vertices at average degree 2 to 6 for covers, with and without a thread limit | `ParallelProperties` |
+| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries, and covers; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels; random geometric graphs of 100 to 250 vertices at average degree 2 to 6 for minimum covers, and of 300 to 1,500 vertices at degree 3 to 10 for greedy covers, with and without a thread limit | `ParallelProperties` |
 | A frozen copy queried from many threads at once gives every query the result it gives alone. | the query run alone | Large | `FrozenCopy_QueriedFromManyThreads_GivesTheSameResults` |

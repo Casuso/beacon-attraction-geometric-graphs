@@ -7,7 +7,7 @@ public class CoverTests
     [Fact]
     public void EmptyGraph_HasAnEmptyCover()
     {
-        var cover = new GeometricGraph(2, 0).Cover();
+        var cover = new GeometricGraph(2, 0).MinimumCover();
 
         Assert.Empty(cover.Beacons);
         Assert.Equal(0, cover.LowerBound);
@@ -25,7 +25,7 @@ public class CoverTests
         g.AddEdge(0, 1);
         g.AddEdge(1, 2);
 
-        var cover = g.Cover();
+        var cover = g.MinimumCover();
 
         Assert.Equal([1], cover.Beacons);
         Assert.Equal(1, cover.LowerBound);
@@ -46,7 +46,7 @@ public class CoverTests
             g.AddEdge(u, v);
         }
 
-        var cover = g.Cover();
+        var cover = g.MinimumCover();
 
         Assert.Equal([0, 3], cover.Beacons);
         Assert.True(cover.IsOptimal);
@@ -74,7 +74,7 @@ public class CoverTests
             g.AddEdge(i, spokes + i);
         }
 
-        var cover = g.Cover();
+        var cover = g.MinimumCover();
 
         Assert.Equal([0, 1, 2, 3, 4, 5], cover.Beacons);
         Assert.True(cover.IsOptimal);
@@ -95,7 +95,7 @@ public class CoverTests
             g.AddArc(0, leaf);
         }
 
-        Assert.Equal([1, 2, 3, 4], g.Cover().Beacons);
+        Assert.Equal([1, 2, 3, 4], g.MinimumCover().Beacons);
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public class CoverTests
             g.AddEdge(u, v);
         }
 
-        var greedy = g.Cover(TimeSpan.Zero);
-        var minimum = g.Cover();
+        var greedy = g.MinimumCover(TimeSpan.Zero);
+        var minimum = g.MinimumCover();
 
         Assert.Equal(4, greedy.Beacons.Count);
         Assert.Equal(2, greedy.LowerBound);
@@ -137,7 +137,7 @@ public class CoverTests
         var g = new GeometricGraph(2, 0);
         g.AddVertex(0, 0);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => g.Cover(TimeSpan.FromSeconds(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => g.MinimumCover(TimeSpan.FromSeconds(-1)));
     }
 
     [Fact]
@@ -218,7 +218,8 @@ public class CoverTests
         Assert.Equal([0, 129], a);
         a.UnionWith(b);
         Assert.Equal([0, 63, 64, 100, 129], a);
-        a.Remove(0);
+        Assert.True(a.Remove(0));
+        Assert.False(a.Remove(0));
         Assert.False(a.Contains(0));
         Assert.Equal(130, BitSet.All(130).Count);
         Assert.True(new BitSet(130).IsEmpty);

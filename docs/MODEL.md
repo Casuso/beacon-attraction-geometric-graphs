@@ -31,8 +31,8 @@ The library answers, for a geometric graph, undirected or directed (M1):
 - **Attraction:** where does every vertex end up when a single beacon is active? Which
   vertices are attracted?
 - **Kernel:** which vertices attract every vertex of the graph on their own?
-- **Cover:** the fewest beacons that together attract every vertex, computed exactly for
-  small graphs.
+- **Cover:** beacons that together attract every vertex: the fewest, computed exactly for
+  small graphs, or a greedy cover for large ones.
 
 Routing problems are out of scope.
 
@@ -427,8 +427,10 @@ number**. Every vertex attracts itself, so the set of all vertices is a cover, a
 empty graph's minimum cover is empty. A graph can have several minimum covers: an
 implementation returns one, and conformance checks only the cover number. Finding a
 minimum cover is NP-hard (thesis, chapter 5, by a reduction from Set Cover), so the exact
-algorithm (§9) is meant for small graphs. The **attractors** of a vertex `v` are the beacons
-that attract it: the `b` with `v ∈ A_V(b)`.
+algorithm (§9) is meant for small graphs. For large graphs, the **greedy cover** (§9)
+computes only some attraction trees. Its every step is fixed, so every implementation
+returns the same greedy cover, and conformance checks its beacons. The **attractors** of a
+vertex `v` are the beacons that attract it: the `b` with `v ∈ A_V(b)`.
 
 6. **Components.** Attraction never leaves a component, so a minimum cover is the union of
    a minimum cover of each component, and the cover number is the sum of theirs.
@@ -729,6 +731,63 @@ is a minimum cover, found with no search.
 The search is exponential in the worst case. An implementation may stop it after a time
 limit, and report the best cover found with the lower bound.
 
+**Greedy cover algorithm.** For graphs too large for the exact algorithm, each component gets
+a cover of its own (§6, result 6), built from only some of its attraction trees, chosen as it
+goes. The **pool** holds the beacons whose trees have been computed; it starts empty. A vertex
+is **covered** once a chosen beacon attracts it. For a component `C` of `n` vertices, with
+`k = 16`:
+
+1. **Seeds.** Order the vertices of `C` by out-degree, fewest first, the smaller id first on
+   ties. A vertex with few out-neighbors tends to have few attractors, so the hardest come
+   first.
+2. **Rounds**, while some vertex is uncovered:
+   1. The **seed** is the first uncovered vertex in that order.
+   2. Its candidates are the seed, its out-neighbors (each attracts it, §6, result 8) and
+      `k` vertices drawn at random (below). Each candidate outside the pool joins it, and its
+      tree is computed. A vertex drawn twice, or already in the pool, adds nothing.
+   3. Choose the beacon of the pool that attracts the most uncovered vertices, the smallest
+      id on ties, and cover its vertices. It covers at least one, since the seed is in the
+      pool. A seed left uncovered is the seed of the next round too.
+3. **Prune.** Walk the chosen beacons from the last chosen to the first, and remove each one
+   whose vertices are all attracted by the other beacons left.
+4. **Swaps.** Walk the pool in ascending id, and take each beacon `p` outside the cover at
+   that point. Add `p` to the cover. Then walk the beacons of the cover that attract a vertex
+   `p` attracts, in ascending id, and remove each one whose vertices are all attracted by the
+   other beacons left, `p` among them. If two or more were removed, the cover keeps `p`, one
+   beacon smaller at least; otherwise it goes back to what it was. Repeat the walk until one
+   changes nothing.
+5. **Result.** The beacons left. The lower bound is 1, or the number of vertices of `C` that
+   no arc leaves, if larger: such a vertex is attracted only by itself.
+
+**Random draws.** Each component has its own SplitMix64 generator (Steele, Lea and Flood,
+2014), starting at state 0. A draw advances the generator and takes the vertex at position
+`z mod n` of the component's vertices in ascending id, where `z` is the output. All
+arithmetic is modulo `2⁶⁴`, `⊕` is exclusive or, and `>>` a logical right shift:
+
+```
+state ← state + 0x9E3779B97F4A7C15
+z ← state
+z ← (z ⊕ (z >> 30)) · 0xBF58476D1CE4E5B9
+z ← (z ⊕ (z >> 27)) · 0x94D049BB133111EB
+z ← z ⊕ (z >> 31)
+```
+
+From state 0, the first three outputs are `0xE220A8397B1DCDAF`, `0x6E789E6AA1B965F4` and
+`0x06C45D188009454F`.
+
+The algorithm tests no kernel. A component with a kernel vertex gets a single beacon when the
+pool finds one, which is almost certain when kernel vertices are common (as in
+triangulations), but can fail when they are rare.
+
+**Cost.** Each tree is computed at most once, so the trees cost at most what the exact
+algorithm's attracted sets cost, `O(|C|·E_C)` by linear scan. A swap walk reads each tree of
+the pool about once, and each swap makes the cover smaller, so there are at most as many
+walks as chosen beacons, plus one; two or three in practice. The pool stays small: on the
+families measured, its trees add up to 13 to 150 times `|C|` vertices, a multiple that at
+most doubled from 2,000 to 128,000 vertices
+([`research/cover-heuristics.md`](research/cover-heuristics.md)). The swaps need the pool's
+trees, so they are kept until the end.
+
 ## 10. Correspondence with the thesis
 
 | Thesis | This spec |
@@ -759,8 +818,8 @@ limit, and report the best cover found with the lower bound.
   leave a vertex (§4), and where a directed kernel can be (§6, result 5). The thesis
   treats undirected graphs only.
 - Covers (§6, results 6 to 9; §9): the exact algorithm, by reductions and branch and bound
-  (the thesis proves the problem NP-hard, and the bounds), and that the `⌊n/2⌋` bound does
-  not hold for directed graphs.
+  (the thesis proves the problem NP-hard, and the bounds), the greedy algorithm for large
+  graphs, and that the `⌊n/2⌋` bound does not hold for directed graphs.
 
 ## 11. Open questions
 

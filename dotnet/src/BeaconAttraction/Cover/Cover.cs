@@ -2,8 +2,9 @@ namespace BeaconAttraction;
 
 /// <summary>
 /// A set of beacons that together attract every vertex of the graph (MODEL.md §6, "Cover"),
-/// with a proven lower bound on the size of a minimum cover. Without a time limit the cover
-/// is always minimum.
+/// with a proven lower bound on the size of a minimum cover. Both
+/// <see cref="IAttractionGraph.MinimumCover"/> and <see cref="IAttractionGraph.GreedyCover"/>
+/// return one. <c>MinimumCover</c> without a time limit always returns a minimum cover.
 /// </summary>
 public sealed class Cover
 {
@@ -20,13 +21,14 @@ public sealed class Cover
 
     /// <summary>
     /// No cover has fewer beacons than this. It is the number of <see cref="Beacons"/> when the
-    /// cover is minimum.
+    /// cover is proven minimum.
     /// </summary>
     public int LowerBound { get; }
 
     /// <summary>
     /// Whether the cover is proven minimum: it has <see cref="LowerBound"/> beacons. Always so
-    /// when the search had no time limit.
+    /// for <see cref="IAttractionGraph.MinimumCover"/> without a time limit; for a greedy cover,
+    /// only in easy cases, such as one beacon per component.
     /// </summary>
     public bool IsOptimal => Beacons.Count == LowerBound;
 }

@@ -154,5 +154,9 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
         _graph.IsInComponentKernel(beacon, parallel);
 
     /// <inheritdoc/>
-    public Cover Cover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null) => _graph.Cover(timeLimit, parallel);
+    public Cover MinimumCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null) =>
+        _graph.MinimumCover(timeLimit, parallel);
+
+    /// <inheritdoc/>
+    public Cover GreedyCover(ParallelOptions? parallel = null) => _graph.GreedyCover(parallel);
 }

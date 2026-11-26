@@ -4,7 +4,8 @@ namespace BeaconAttraction.Tests.Properties;
 
 /// <summary>
 /// Random small graphs on a grid, where ties, right angles and dead points are frequent. They
-/// are built with validation, so they are valid: what a graph rejects is skipped.
+/// are built with validation, so they are valid: what a graph rejects is skipped. Larger random
+/// geometric graphs come from <see cref="RandomGeometric"/>.
 /// </summary>
 internal static class RandomGraphs
 {
@@ -101,6 +102,48 @@ internal static class RandomGraphs
         }
 
         return graph;
+    }
+
+    /// <summary>
+    /// <paramref name="n"/> distinct random points of [0, 10⁴]^d, each joined to every point
+    /// within the radius of average degree <paramref name="degree"/>: hundreds or thousands of
+    /// vertices, far more than the recipes above. Without validation (the default), an edge may
+    /// pass through a vertex (MODEL.md §2, M2), which only the tests that compare two runs of a
+    /// graph can accept. With it, such edges are left out, so the graph is valid.
+    /// </summary>
+    public static GeometricGraph RandomGeometric(int dimension, int n, int degree, int seed, bool validate = false)
+    {
+        const double Extent = 10_000;
+        var random = new Random(seed);
+        var g = new GeometricGraph(dimension, decimals: 0, validate);
+        var points = new List<int[]>();
+        var seen = new HashSet<string>();
+        while (points.Count < n)
+        {
+            var p = Enumerable.Range(0, dimension).Select(_ => random.Next(0, (int)Extent + 1)).ToArray();
+            if (seen.Add(string.Join(",", p)))
+            {
+                points.Add(p);
+                g.AddVertex([.. p.Select(x => (decimal)x)]);
+            }
+        }
+
+        // The ball of radius r holds `degree` points on average: n · ball(r) / Extent^d = degree.
+        var unitBall = dimension == 2 ? Math.PI : 4 * Math.PI / 3;
+        var radius = Extent * Math.Pow(degree / (n * unitBall), 1.0 / dimension);
+        for (var u = 0; u < n; u++)
+        {
+            for (var v = u + 1; v < n; v++)
+            {
+                var squaredDistance = points[u].Zip(points[v]).Sum(p => Math.Pow(p.First - p.Second, 2));
+                if (squaredDistance <= radius * radius)
+                {
+                    Try(() => g.AddEdge(u, v));   // only a validated graph rejects one
+                }
+            }
+        }
+
+        return g;
     }
 
     private static Gen<int[][]> Points(int dimension) => Gen.Int[-3, 3].Array[dimension].Array[1, 9];

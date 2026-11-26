@@ -11,7 +11,7 @@ namespace BeaconAttraction;
 /// None of the reductions changes the size of a minimum cover: the chosen sets together with a
 /// minimum cover of each part make a minimum cover. For a component of the graph, set <c>i</c>
 /// is the attracted set of its vertex <c>i</c> and element <c>i</c> is that vertex
-/// (<see cref="Covers"/>), but nothing here depends on that.
+/// (<see cref="MinimumCovers"/>), but nothing here depends on that.
 /// </remarks>
 internal sealed class SetCover
 {

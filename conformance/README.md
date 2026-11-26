@@ -13,7 +13,7 @@ the expected values. The behavior being tested is specified in
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
-| `covers/` | the size of a minimum cover |
+| `covers/` | the size of a minimum cover; the greedy cover's beacons, and the generator of its random draws |
 
 These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
 including hubs of 64 neighbors from 2D to 6D, so that every implementation's neighbor index
@@ -50,6 +50,7 @@ floating-point number**.
 | Edge | pair of vertex ids, exactly as listed in `edges` | `[0, 2]` |
 | Arc | pair of vertex ids, from the first to the second | `[2, 0]` |
 | Segment (in violations and dead points) | pair of vertex ids, smaller first | `[0, 2]` |
+| Generator state or output (64 bits) | decimal integer string | `"16294208416658607535"` |
 
 Dead-point coordinates are exact rationals in the original units (not scaled by `10^k`).
 An implementation that reports them in a fixed-precision decimal type (such as C#'s
@@ -220,6 +221,21 @@ connected, in a directed graph), listed by smallest vertex id. Runners compare i
 `cover_size` is the size of a minimum cover (MODEL.md §6, "Cover"). A graph can have several
 minimum covers, so runners check the size of the one they find, and that its beacons
 attract every vertex.
+
+`greedy-covers.json` fixes the greedy cover (MODEL.md §9, "Greedy cover algorithm"). Every
+step is specified, random draws included, so runners check the beacons themselves (ascending)
+and the lower bound:
+
+```json
+{"name": "...", "graph": { ... }, "expected": {"beacons": [11, 13, 18, 30, 34, 71], "lower_bound": 4}}
+```
+
+`random-draws.json` fixes the generator of those draws, SplitMix64 (MODEL.md §9, "Random
+draws"): its first outputs from a given state.
+
+```json
+{"name": "state-0", "state": "0", "expected": {"outputs": ["16294208416658607535", "7960286522194355700", ...]}}
+```
 
 ## Generating the files
 

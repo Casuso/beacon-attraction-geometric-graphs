@@ -17,6 +17,28 @@ definitions; ties and right angles follow R2, R3 and R9.
       such as the CI runners of Phase 4: Rosetta 2 on Apple Silicon translates x64 code, so
       it would time the translator.
 
+## Covers
+
+Open questions from the heuristics research
+([`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md), section 5).
+
+- [ ] **Kernels in the greedy cover.** When kernel vertices are rare (about 1% of them on 2D
+      random geometric graphs of degree 14), `GreedyCover` can return two beacons where one
+      is enough. A kernel test with a budget, such as the steps the greedy spent, would close
+      the gap. It would also make it faster where kernel vertices are common: on `line-2k`
+      and `king-grid-2k`, `MinimumCover` finds one in 0.3 to 0.6 ms with the early-exit test,
+      while `GreedyCover` takes 8 to 17 ms, since its first round computes about twenty
+      whole trees. It could come with the hybrid of PLAN.md, Phase 5: the exact path for the
+      components small enough.
+- [ ] **`MinimumCover`'s starting cover.** The greedy cover its search starts from is neither
+      pruned nor swapped. Both would tighten the search, and improve the result whenever the
+      time limit stops it.
+- [ ] **Sparse attracted sets in `MinimumCover`.** On graphs with small basins (trees, sparse
+      random graphs), the `n²` bits of the sets limit it, not the trees: sorted lists would
+      let it go much further.
+- [ ] **Farthest-first seeds** for the greedy: better on denser random graphs, but they need
+      the distances to every chosen beacon.
+
 ## Possible features (low priority)
 
 Ideas that could make queries faster, not planned.
@@ -59,6 +81,10 @@ Ideas that could make queries faster, not planned.
       Decided: v1 uses the move-to-front order (MODEL.md §9) and dead zones are in the
       spec (MODEL.md §6, result 4). Not planned: the witness-side k-d tree search and the
       range-searching structures (complex, and no gain for dense graphs).
+- [x] Cover heuristics: [`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md).
+      Decided: `GreedyCover` is its pool greedy with pruning and swaps (MODEL.md §9). Not
+      planned: dominating sets, picks by the hull or by depth, and local search over every
+      attracted set.
 
 ## Project (deferred)
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
