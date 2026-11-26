@@ -472,3 +472,97 @@ for name, desc, spec in [
     assert not G.violations(), name
     ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
 write("kernels/kernels.json", "The vertex kernel and the component kernels (MODEL.md §6).", ker_cases)
+
+# ---------------- covers ----------------
+def cut_wheel(k, outer=1000, inner=60):
+    """The thesis's cut wheel (MODEL.md §6, result 9): k vertices on a circle joined in a cycle,
+    each with a spoke to a vertex near the center (k + i, on the same ray), and no center."""
+    rim = [(round(outer * math.cos(2 * math.pi * i / k)), round(outer * math.sin(2 * math.pi * i / k))) for i in range(k)]
+    hub = [(round(inner * math.cos(2 * math.pi * i / k)), round(inner * math.sin(2 * math.pi * i / k))) for i in range(k)]
+    return gspec(0, rim + hub, [(i, (i + 1) % k) for i in range(k)] + [(i, k + i) for i in range(k)])
+
+
+def greedy_cover_size(G):
+    """The size of the greedy cover: each time the beacon that attracts the most vertices not yet
+    covered, the smallest id on ties. Only to state in a description that it is not minimum."""
+    n = len(G.P)
+    attracted = [set(G.attraction(b, full=False)["attracted_vertices"]) for b in range(n)]
+    uncovered, size = set(range(n)), 0
+    while uncovered:
+        b = max(range(n), key=lambda b: (len(attracted[b] & uncovered), -b))
+        uncovered -= attracted[b]
+        size += 1
+    return size
+
+
+GREEDY_TRAP = gspec(0, [(1, -4), (-3, -1), (0, 2), (4, 0), (-3, -3), (-2, 0), (2, -3), (-1, -1), (-3, 0)],
+                    [(7, 0), (1, 8), (2, 0), (7, 5), (5, 6), (2, 8), (0, 8), (6, 2), (4, 7)])
+DIRECTED_GREEDY_TRAP = dspec(0, [(-1, -1), (-4, -1), (-3, -3), (-3, -4), (0, 2), (-2, 1), (2, -1), (-2, 4)],
+                             [(7, 2), (5, 6), (2, 5), (1, 0), (0, 4), (1, 7), (7, 6), (1, 3), (4, 2), (0, 5), (6, 2)])
+STAR = [(0, 0), (4, 0), (0, 4), (-4, 0), (0, -4)]
+SEARCH_TRAP = gspec(0, [(4, 0), (5, 1), (3, 0), (5, 2), (-1, 0), (-3, -1), (0, 2), (4, 3), (2, -2), (-2, -4), (2, 1), (-2, -3),
+                        (5, -1), (5, -4)],
+                    [(6, 9), (6, 12), (1, 5), (10, 4), (11, 12), (13, 6), (8, 11), (0, 9), (2, 3), (1, 4), (2, 10), (9, 5),
+                     (6, 4), (0, 7), (13, 8), (12, 0), (9, 4), (8, 0), (9, 3), (10, 1), (1, 6)])
+DIRECTED_SEARCH_TRAP = dspec(0, [(0, -5), (5, -1), (5, -3), (-5, 3), (2, -3), (-2, 1), (1, -5), (-4, -1), (-5, 2), (-3, 1),
+                                 (-4, -4), (-5, 1), (-5, -3)],
+                             [(1, 4), (8, 10), (3, 10), (1, 7), (1, 6), (7, 9), (8, 4), (3, 9), (10, 12), (12, 10), (4, 5), (2, 10),
+                              (2, 6), (0, 8), (6, 3), (1, 2), (6, 8), (8, 7), (10, 2), (0, 7), (4, 0), (9, 11), (6, 11), (5, 4),
+                              (11, 6), (6, 9), (4, 1), (7, 2), (8, 6)])
+GRID5 = [(x, y) for y in range(5) for x in range(5)]
+GRID5_EDGES = [(i, i + 1) for i in range(25) if i % 5 != 4] + [(i, i + 5) for i in range(20)]
+cov_cases = []
+for name, desc, spec in [
+    ("empty", "The empty graph: its minimum cover is empty.", gspec(0, [], [])),
+    ("single-vertex", "A single vertex covers itself.", gspec(0, [(3, 3)], [])),
+    ("acute-triangle", "Acute triangle: every vertex is in the kernel, so one beacon covers it.",
+     gspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
+    ("playground", "The explainer playground graph: its kernel {5, 8} is not empty, so one beacon covers it.", gspec(0, PG, PGE)),
+    ("two-triangles", "Two separate acute triangles: one beacon each.",
+     gspec(0, [(0, 0), (4, 0), (2, 3), (10, 0), (14, 0), (12, 3)], [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])),
+    ("components-mixed", "Three components, each with a kernel vertex: the playground graph, an isolated vertex and a "
+     "three-vertex path.", gspec(0, PG + [(30, 30), (40, 0), (42, 3), (44, 0)], PGE + [(10, 11), (11, 12)])),
+    ("tie-at-vertex", "The tie graph: vertex 0 is stuck under beacon 1.",
+     gspec(0, [(0, 0), (4, 0), (3, 1), (3, -1)], [(0, 2), (0, 3), (2, 1), (3, 1)])),
+    ("grid-3x3", "A 3×3 grid.", gspec(0, grid, grid_edges)),
+    ("cut-wheel-8", "The thesis's cut wheel with 4 spokes: each inner vertex is attracted only by itself and its rim vertex, "
+     "so it needs 4 beacons, half its 8 vertices.", cut_wheel(4)),
+    ("cut-wheel-12", "The cut wheel with 6 spokes: 6 beacons, half its 12 vertices.", cut_wheel(6)),
+    ("grid-5x5", "A 5×5 grid: no reduction decides it, and the search of MODEL.md §9 must prove that 5 beacons are needed.",
+     gspec(0, GRID5, GRID5_EDGES)),
+    ("search-beats-greedy", "The reductions of MODEL.md §9 do not decide this graph, and a greedy cover of what they leave "
+     "takes one beacon more than the minimum: the search has to find it.", SEARCH_TRAP),
+    ("greedy-not-minimum", f"A graph whose greedy cover (each time the beacon that attracts the most vertices not yet "
+     f"covered, the smallest id on ties) takes {greedy_cover_size(Graph(GREEDY_TRAP))} beacons, one more than the minimum.",
+     GREEDY_TRAP),
+    # directed graphs
+    ("directed-one-way-street", "Directed: the arcs 0→1, 1→2 and 2→1 on a line: its kernel {1, 2} is not empty.",
+     dspec(0, STREET, [(0, 1), (1, 2), (2, 1)])),
+    ("directed-two-sinks", "Directed: vertex 1 sends arcs to 0 and 2, which send none: each sink is attracted only by itself, "
+     "and either one attracts 1.", dspec(0, [(0, 0), (2, 1), (4, 0)], [(1, 0), (1, 2)])),
+    ("directed-out-star", "Directed: four arcs leave a center: no arc leaves a leaf, so only itself attracts it, and the cover "
+     "needs all four leaves, more than half the vertices (MODEL.md §6, result 9).", dspec(0, STAR, [(0, k) for k in range(1, 5)])),
+    ("directed-in-star", "Directed: the same star with the arcs reversed: the center attracts every leaf.",
+     dspec(0, STAR, [(k, 0) for k in range(1, 5)])),
+    ("directed-one-way-triangle", "Directed: an acute triangle with one arc per side, one way around: each vertex stops the "
+     "others at dead points.", dspec(0, [(0, 0), (4, 0), (2, 3)], [(0, 1), (1, 2), (2, 0)])),
+    ("directed-greedy-not-minimum", f"Directed: a graph whose greedy cover takes "
+     f"{greedy_cover_size(Graph(DIRECTED_GREEDY_TRAP))} beacons, one more than the minimum.", DIRECTED_GREEDY_TRAP),
+    ("directed-search-beats-greedy", "Directed: the reductions do not decide this graph, and a greedy cover of what they "
+     "leave takes one beacon more than the minimum.", DIRECTED_SEARCH_TRAP),
+    ("directed-playground-one-way", "Directed: the playground graph with each edge as one arc, as listed.", dspec(0, PG, PGE)),
+    ("random-geometric-2d", "120 random points in 2D, each joined to those within the radius of average degree 6.",
+     random_geometric_spec(120, 2, 6, seed=9000)),
+    ("directed-random-geometric-2d", "The same graph, each edge one arc either way or both arcs.",
+     random_geometric_spec(120, 2, 6, seed=9000, directed=True)),
+    ("random-geometric-3d", "80 random points in 3D, each joined to those within the radius of average degree 8.",
+     random_geometric_spec(80, 3, 8, seed=9001)),
+    ("random-geometric-2d-sparse", "60 random points in 2D at average degree 3: many small components.",
+     random_geometric_spec(60, 2, 3, seed=9002)),
+]:
+    G = Graph(spec)
+    assert not G.violations(), name
+    cov_cases.append({"name": name, "description": desc, "graph": spec, "expected": {"cover_size": G.cover_size()}})
+assert greedy_cover_size(Graph(GREEDY_TRAP)) == Graph(GREEDY_TRAP).cover_size() + 1
+assert greedy_cover_size(Graph(DIRECTED_GREEDY_TRAP)) == Graph(DIRECTED_GREEDY_TRAP).cover_size() + 1
+write("covers/covers.json", "The size of a minimum cover (MODEL.md §6, \"Cover\"). Any minimum cover passes.", cov_cases)

@@ -43,10 +43,10 @@ and discussion.
 - One type per file, named after the type (nested private types in tests are fine). An
   interface's extension class goes in the interface's file (`IGraphView.cs` holds
   `GraphViewExtensions`).
-- Library layout: one folder per API topic (`Graph/`, `Attraction/`, `Kernel/`) holds that
-  topic's public and internal types, all in namespace `BeaconAttraction` (the attraction
-  builders are in `Attraction/`). A topic folder may group related types in a subfolder,
-  still in that namespace: `Graph/Violations/` (the violations and
+- Library layout: one folder per API topic (`Graph/`, `Attraction/`, `Kernel/`, `Cover/`)
+  holds that topic's public and internal types, all in namespace `BeaconAttraction` (the
+  attraction builders are in `Attraction/`). A topic folder may group related types in a
+  subfolder, still in that namespace: `Graph/Violations/` (the violations and
   `GraphValidationException`) and `Graph/Engines/` (the internal engines behind the public
   graph classes, and `IGraphView`). Shared internal machinery has a folder and a matching
   sub-namespace (`Indexes/`, `Numerics/`, `Parallelism/`, `Validation/`).

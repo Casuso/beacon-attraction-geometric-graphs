@@ -18,6 +18,7 @@ points, ties, right angles and dead points frequent, which is where exact arithm
 | Recipe | Graphs |
 |---|---|
 | **Small** | 1 to 9 distinct points with integer coordinates in [−3, 3]^d, d = 2 and 3. Undirected: up to 20 random edges. Directed: up to 24 random links, about a third of them two-way. Links that would make the graph invalid are skipped. |
+| **Medium** | 12 to 20 distinct points of [−4, 4]^d and 30 to 90 random edges, d = 2 and 3; directed: each edge's two arcs, then each arc removed with probability 0.3. Links that would make the graph invalid are skipped. About one undirected 2D graph in eight needs the cover's search after its reductions. |
 | **Grid** | Up to 20 distinct points of [−4, 4]² with up to 80 random edges (2D), or up to 40 points of [−3, 3]^d with up to 300 (d = 3 to 6). Each graph also scaled by 2^40, so the arithmetic changes (MODEL.md §8.2) but no result may. |
 | **Hub** | One vertex at the origin with 20 to 80 neighbors at random points of [−1000, 1000]^d, and up to 20 more vertices as beacons, d = 3 to 6. |
 | **Large** | 1,100 to 1,500 distinct random points of [−10⁴, 10⁴]^d (d = 2 to 4), each joined to 1 to 6 random vertices, and one vertex to 60 more. Built without validation: only the comparison matters. |
@@ -54,6 +55,14 @@ Checked for **every beacon** of each graph.
 | The vertex kernel and each component kernel are exactly the vertices whose attracted set is the whole graph, or the whole component; the yes-or-no queries agree. | attracted sets, by definition | Small | same |
 | The fast arithmetic path gives the results of unbounded integers. Only for implementations with a fixed-width path. | reference mode | Small | same |
 
+## Covers (MODEL.md §6, "Cover")
+
+| Property | Oracle | Recipe | C# test |
+|---|---|---|---|
+| The cover attracts every vertex and has the size of a minimum cover. | brute force over sets of beacons, from the attracted sets | Small and Medium, undirected and directed | `CoverProperties.Cover_IsMinimum…` |
+| With no time to search, the cover still attracts every vertex, and its lower bound and size bracket the minimum. Only for implementations with a time limit. | the brute force | Small and Medium | same |
+| The mutable graph, its frozen copy, its precomputed copy and its directed copy give the same cover. Only for implementations whose cover does not depend on the form. | the mutable graph | Medium | `EveryFormOfTheGraph_GivesTheSameCover` |
+
 ## Directed graphs (MODEL.md §2, M1)
 
 | Property | Oracle | Recipe | C# test |
@@ -79,5 +88,5 @@ Only for implementations with parallel queries.
 
 | Property | Oracle | Recipe | C# test |
 |---|---|---|---|
-| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels | `ParallelProperties` |
+| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries, and covers; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels; random geometric graphs of 100 to 250 vertices for covers | `ParallelProperties` |
 | A frozen copy queried from many threads at once gives every query the result it gives alone. | the query run alone | Large | `FrozenCopy_QueriedFromManyThreads_GivesTheSameResults` |

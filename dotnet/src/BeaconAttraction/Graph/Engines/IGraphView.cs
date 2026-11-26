@@ -108,6 +108,78 @@ internal static class GraphViewExtensions
         return sorted;
     }
 
+    /// <summary>
+    /// The component of <paramref name="start"/>, in no particular order: its connected
+    /// component, or in a directed graph its weakly connected one (the arcs taken either way).
+    /// Attraction never leaves it (MODEL.md §6).
+    /// </summary>
+    public static int[] Component(this IGraphView graph, int start)
+    {
+        var component = new HashSet<int>();
+        graph.AddReachable(start, forward: true, backward: graph.Kind == GraphKind.Directed, component);
+        return [.. component];
+    }
+
+    /// <summary>
+    /// Every component of the graph, as <see cref="Component"/> gives them, each with its
+    /// vertices ascending, in the order of their smallest vertex.
+    /// </summary>
+    public static IEnumerable<int[]> Components(this IGraphView graph)
+    {
+        var found = new bool[graph.VertexCount];
+        for (var v = 0; v < graph.VertexCount; v++)
+        {
+            if (found[v])
+            {
+                continue;
+            }
+
+            var component = graph.Component(v);
+            Array.Sort(component);
+            foreach (var u in component)
+            {
+                found[u] = true;
+            }
+
+            yield return component;
+        }
+    }
+
+    /// <summary>
+    /// Adds <paramref name="start"/> to <paramref name="found"/>, which does not hold it yet,
+    /// with every vertex it reaches through vertices not in it: along the arcs when
+    /// <paramref name="forward"/>, against them when <paramref name="backward"/>, or both
+    /// ways (in an undirected graph the two are the same).
+    /// </summary>
+    public static void AddReachable(this IGraphView graph, int start, bool forward, bool backward, HashSet<int> found)
+    {
+        found.Add(start);
+        var stack = new Stack<int>([start]);
+        while (stack.TryPop(out var u))
+        {
+            if (forward)
+            {
+                Visit(graph.OutNeighborSpan(u), found, stack);
+            }
+
+            if (backward)
+            {
+                Visit(graph.InNeighborSpan(u), found, stack);
+            }
+        }
+
+        static void Visit(ReadOnlySpan<int> neighbors, HashSet<int> found, Stack<int> stack)
+        {
+            foreach (var v in neighbors)
+            {
+                if (found.Add(v))
+                {
+                    stack.Push(v);
+                }
+            }
+        }
+    }
+
     /// <summary>Every edge of an undirected graph once, smaller id first.</summary>
     public static IEnumerable<Edge> EnumerateEdges(this IGraphView graph)
     {

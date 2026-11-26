@@ -200,13 +200,20 @@ list of properties and the recipe for their graphs.
 - [ ] `CITATION.cff` (citable software referencing the thesis).
 - [ ] Publish the explainer as part of the documentation.
 
-### Phase 5: Coverage (later)
-- [ ] Coverage as set cover over precomputed `A_V(b)` sets.
-- [ ] Heuristics: greedy (`H(n)` approximation), the `⌊n/2⌋` spanning-tree 2-coloring
-      construction for the vertex variant.
-- [ ] Exact solving (ILP or SAT) for small graphs.
+### Phase 5: Coverage
+- [x] Exact minimum cover for small graphs (`Cover`, MODEL.md §6 and §9): the vertex
+      variant only, as set cover over the attracted sets `A_V(b)`. A kernel vertex covers a
+      component alone; otherwise reductions (forced beacons, dominated beacons and vertices),
+      independent parts, then a branch and bound of our own (no ILP or SAT solver), with an
+      optional time limit. Conformance checks only the cover's size.
+- [ ] Heuristics for large graphs, where computing every `A_V(b)` is too costly: for
+      example a greedy over a few candidate beacons per uncovered vertex (each vertex and its
+      out-neighbors attract it, MODEL.md §6, result 8), with the `⌊n/2⌋` spanning-tree
+      2-coloring as a guarantee on undirected graphs. To be designed and measured against the
+      exact cover on graphs where both run.
+- [ ] Export of the reduced set cover instance, for external solvers.
 - [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
-      reductions).
+      reductions). The cut wheel is in the conformance cases.
 
 ### Phase 6: Python (later)
 - [ ] Pure Python implementation passing the conformance suite, testing the shared

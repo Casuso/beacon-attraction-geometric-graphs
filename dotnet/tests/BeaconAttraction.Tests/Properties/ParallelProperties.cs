@@ -158,6 +158,28 @@ public class ParallelProperties
     }
 
     /// <summary>
+    /// Covers of random geometric graphs of 100 to 250 vertices, and of their directed copies
+    /// with up to a third of their arcs removed. Their largest components usually have more than
+    /// 64 vertices and no kernel vertex, so their attracted sets are computed in parallel. Fewer
+    /// graphs than the other tests: each cover computes a beacon tree per vertex.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Cover_InParallel_IsTheSame(int dimension)
+    {
+        Gen.Select(Gen.Int[100, 250], Gen.UInt, Gen.Int[0, 3]).Sample((n, seed, removed) =>
+        {
+            var g = RandomGeometric(dimension, n, (int)seed);
+            var d = RandomGraphs.WithoutSomeArcs(g.ToDirected(), (int)seed, removed / 10.0);
+            foreach (IAttractionGraph graph in new IAttractionGraph[] { g, g.ToFrozen(), d, d.ToFrozen() })
+            {
+                Assert.Equal(graph.Cover().Beacons, graph.Cover(parallel: _parallel).Beacons);
+            }
+        }, iter: 5);
+    }
+
+    /// <summary>
     /// Attracted trees on grids, where trees are large and their levels wide. In an exact 2D
     /// king's grid there are no ties, and the center beacon attracts the whole grid, with levels
     /// past 256 vertices, so the parallel phase runs. Jittered grids add dead points and uneven
@@ -218,6 +240,46 @@ public class ParallelProperties
                 Assert.Equal(Describe(graph.AttractionTree(beacon, vertex)), Describe(graph.AttractionTree(beacon, vertex, _parallel)));
             }
         }, iter: Iterations);
+    }
+
+    /// <summary>
+    /// <paramref name="n"/> distinct random points of [0, 10⁴]^d, each joined to every point
+    /// within the radius of average degree 6. Built without validation, like the other graphs
+    /// here: only the comparison matters.
+    /// </summary>
+    private static GeometricGraph RandomGeometric(int dimension, int n, int seed)
+    {
+        const double Extent = 10_000;
+        var random = new Random(seed);
+        var g = new GeometricGraph(dimension, decimals: 0, validate: false);
+        var points = new List<int[]>();
+        var seen = new HashSet<string>();
+        while (points.Count < n)
+        {
+            var p = Enumerable.Range(0, dimension).Select(_ => random.Next(0, (int)Extent + 1)).ToArray();
+            if (seen.Add(string.Join(",", p)))
+            {
+                points.Add(p);
+                g.AddVertex([.. p.Select(x => (decimal)x)]);
+            }
+        }
+
+        // The ball of radius r holds 6 points on average: n · ball(r) / Extent^d = 6.
+        var unitBall = dimension == 2 ? Math.PI : 4 * Math.PI / 3;
+        var radius = Extent * Math.Pow(6 / (n * unitBall), 1.0 / dimension);
+        for (var u = 0; u < n; u++)
+        {
+            for (var v = u + 1; v < n; v++)
+            {
+                var squaredDistance = points[u].Zip(points[v]).Sum(p => Math.Pow(p.First - p.Second, 2));
+                if (squaredDistance <= radius * radius)
+                {
+                    g.AddEdge(u, v);
+                }
+            }
+        }
+
+        return g;
     }
 
     /// <summary>The most vertices at one depth of the tree, counting from the vertices directly under its end.</summary>

@@ -29,7 +29,7 @@ internal static class Kernels
             return [];
         }
 
-        var component = Component(graph, 0);
+        var component = graph.Component(0);
         if (component.Length < graph.VertexCount)
         {
             return [];   // disconnected
@@ -40,7 +40,7 @@ internal static class Kernels
 
     /// <summary>The vertex kernel of the component containing <paramref name="vertex"/>, ascending.</summary>
     public static int[] ComponentKernel(IGraphView graph, int vertex, ParallelOptions? parallel) =>
-        Kernel(graph, Component(graph, vertex), parallel);
+        Kernel(graph, graph.Component(vertex), parallel);
 
     /// <summary>
     /// Whether <paramref name="beacon"/> is in the vertex kernel of the graph.
@@ -52,7 +52,20 @@ internal static class Kernels
 
     /// <summary>Whether <paramref name="beacon"/> is in the kernel of its own component.</summary>
     public static bool IsInComponentKernel(IGraphView graph, int beacon, ParallelOptions? parallel) =>
-        IsInKernel(graph, beacon, Component(graph, beacon), parallel);
+        IsInKernel(graph, beacon, graph.Component(beacon), parallel);
+
+    /// <summary>
+    /// The smallest vertex in the kernel of <paramref name="component"/>, or -1 when its kernel
+    /// is empty. The candidates are tested in ascending order, and the first that passes is the
+    /// answer: the rest are not tested.
+    /// </summary>
+    /// <param name="graph">The graph.</param>
+    /// <param name="component">A component of the graph, as from <see cref="GraphViewExtensions.Component"/>.</param>
+    /// <param name="parallel">Options test each candidate's witnesses in parallel once it has passed the first ones.</param>
+    public static int SmallestKernelVertex(IGraphView graph, int[] component, ParallelOptions? parallel) =>
+        graph.QueryArithmetic == ArithmeticPath.Int128
+            ? SmallestKernelVertex<Int128>(graph, component, parallel)
+            : SmallestKernelVertex<BigInteger>(graph, component, parallel);
 
     /// <summary>
     /// The kernel of <paramref name="component"/>: its candidates (<see cref="Candidates"/>) get
@@ -156,6 +169,29 @@ internal static class Kernels
     }
 
     /// <summary>
+    /// The candidates of <paramref name="component"/> in ascending order, each given the
+    /// early-exit test of <see cref="IsInKernel{T}"/> until one passes. Each candidate keeps
+    /// the witnesses in their order by out-degree: a move-to-front order would cost two arrays
+    /// of the graph's size, which a small component of a large graph should not pay.
+    /// </summary>
+    private static int SmallestKernelVertex<T>(IGraphView graph, int[] component, ParallelOptions? parallel)
+        where T : IBinaryInteger<T>
+    {
+        int[] candidates = [.. Candidates(graph, component)];
+        Array.Sort(candidates);
+        var witnesses = ByOutDegree(graph, component);
+        foreach (var candidate in candidates)
+        {
+            if (IsInKernel<T>(graph, candidate, witnesses, parallel))
+            {
+                return candidate;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     /// Whether witness <paramref name="v"/> keeps <paramref name="beacon"/> out of the kernel:
     /// its steepest step does not reach a neighbor.
     /// </summary>
@@ -194,66 +230,20 @@ internal static class Kernels
             if (!found.Contains(v))
             {
                 last = v;
-                Search(graph, v, forward: false, backward: true, found);
+                graph.AddReachable(v, forward: false, backward: true, found);
             }
         }
 
         var reachingLast = new HashSet<int>();
-        Search(graph, last, forward: false, backward: true, reachingLast);
+        graph.AddReachable(last, forward: false, backward: true, reachingLast);
         if (reachingLast.Count < component.Length)
         {
             return [];   // two or more parts that no arc leaves
         }
 
         var part = new HashSet<int>();
-        Search(graph, last, forward: true, backward: false, part);
+        graph.AddReachable(last, forward: true, backward: false, part);
         return [.. part];
-    }
-
-    /// <summary>
-    /// The component of <paramref name="start"/>, in no particular order: its connected
-    /// component, or in a directed graph its weakly connected one.
-    /// </summary>
-    private static int[] Component(IGraphView graph, int start)
-    {
-        var seen = new HashSet<int>();
-        Search(graph, start, forward: true, backward: graph.Kind == GraphKind.Directed, seen);
-        return [.. seen];
-    }
-
-    /// <summary>
-    /// Adds <paramref name="start"/> to <paramref name="found"/>, which does not hold it yet,
-    /// with every vertex it reaches through vertices not in it: along the arcs when
-    /// <paramref name="forward"/>, against them when <paramref name="backward"/>, or both
-    /// ways (in an undirected graph the two are the same).
-    /// </summary>
-    private static void Search(IGraphView graph, int start, bool forward, bool backward, HashSet<int> found)
-    {
-        found.Add(start);
-        var stack = new Stack<int>([start]);
-        while (stack.TryPop(out var u))
-        {
-            if (forward)
-            {
-                Visit(graph.OutNeighborSpan(u), found, stack);
-            }
-
-            if (backward)
-            {
-                Visit(graph.InNeighborSpan(u), found, stack);
-            }
-        }
-
-        static void Visit(ReadOnlySpan<int> neighbors, HashSet<int> found, Stack<int> stack)
-        {
-            foreach (var v in neighbors)
-            {
-                if (found.Add(v))
-                {
-                    stack.Push(v);
-                }
-            }
-        }
     }
 
     /// <summary>

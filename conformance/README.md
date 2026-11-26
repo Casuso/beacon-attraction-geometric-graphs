@@ -13,6 +13,7 @@ the expected values. The behavior being tested is specified in
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
+| `covers/` | the size of a minimum cover |
 
 These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
 including hubs of 64 neighbors from 2D to 6D, so that every implementation's neighbor index
@@ -209,6 +210,16 @@ The tree of the beacon is first; the others follow in the order of their smalles
 
 `component_kernels` has one entry per connected component (vertices ascending; weakly
 connected, in a directed graph), listed by smallest vertex id. Runners compare it as a set of components. Both fields are optional.
+
+## Cover cases
+
+```json
+{"name": "...", "graph": { ... }, "expected": {"cover_size": 4}}
+```
+
+`cover_size` is the size of a minimum cover (MODEL.md §6, "Cover"). A graph can have several
+minimum covers, so runners check the size of the one they find, and that its beacons
+attract every vertex.
 
 ## Generating the files
 

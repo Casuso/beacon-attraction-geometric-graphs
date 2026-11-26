@@ -416,6 +416,86 @@ precomputed steps the sort was 68–88% of `IsInKernel` (`docs/research/precompu
 A search is created for one beacon, so `Kernel()` creates one per candidate (a few small
 arrays, next to the candidate's `O(V)` steps).
 
+## Cover
+
+```csharp
+var cover = graph.Cover();         // a minimum cover (MODEL.md §6, "Cover")
+cover.Beacons                      // [0, 1, 2, 3, 4, 5]: ascending; together they attract every vertex
+cover.LowerBound                   // 6: no cover has fewer beacons
+cover.IsOptimal                    // true: Beacons.Count == LowerBound
+
+var quick = graph.Cover(TimeSpan.FromSeconds(10));   // the best cover found in about 10 s
+quick.IsOptimal                                      // false when the search stopped before proving it
+```
+
+(The cut wheel of MODEL.md §6, result 9, with six spokes: the rim is a minimum cover.)
+
+```csharp
+public sealed class Cover
+{
+    public IReadOnlyList<int> Beacons { get; }   // ascending
+    public int LowerBound { get; }               // proven: no cover has fewer beacons
+    public bool IsOptimal { get; }               // Beacons.Count == LowerBound
+}
+
+Cover Cover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);   // on IAttractionGraph
+```
+
+The method and its result share the name `Cover`, which C# allows (as in `Color Color`). A
+later heuristic for large graphs would get names of its own.
+
+- **Exact, for small graphs.** A minimum cover is NP-hard to find (MODEL.md §6). Each
+  component with a kernel vertex is covered by its smallest one, found by the early-exit
+  test. Any other component of `n` vertices costs `n` beacon trees (quadratic, like the
+  kernel) and `2·n²` bits for the attracted sets and their attractors (100 MB at 20,000
+  vertices), then the reductions and the search of MODEL.md §9, which is exponential in the
+  worst case.
+- **The time limit** stops the search once that much time has passed since the call began,
+  and the call returns the best cover found with the lower bound proven so far. The kernel
+  tests, the attracted sets and the reductions always run in full, so a call can take longer
+  than the limit. `TimeSpan.Zero` skips the search: each part keeps its greedy cover, a
+  quick cover with a proven gap. Without a limit, the call returns a minimum cover, however
+  long it takes. A negative limit throws `ArgumentOutOfRangeException`.
+- **Cancellation** throws `OperationCanceledException`, as everywhere ("Parallel
+  execution"). The token is checked at each beacon tree, each pass of the reductions and
+  each node of the search. The two are different requests: the limit asks for the best
+  cover so far, the token for nothing.
+- **The same cover** every time, without a time limit: sequential or parallel, mutable or
+  frozen, steps computed or precomputed, undirected or as a directed copy. Which minimum
+  cover is returned is not part of the spec: conformance checks only its size.
+- **Disconnected graphs** get a cover of every component; `Kernel()` is empty for them.
+
+Internals (folder `Cover/`, namespace `BeaconAttraction`):
+
+- `Covers` runs the algorithm (MODEL.md §9): it finds the components, takes a kernel vertex
+  where there is one (`Kernels.SmallestKernelVertex`), computes the attracted sets
+  otherwise, and puts the parts' covers together, with the lower bounds added up.
+- `SetCover` is a set cover in its own terms: sets and elements numbered `0` to `n − 1`,
+  the elements of each set (`Covered`), the sets of each element (`CoveredBy`), the
+  candidate sets left and the elements still to cover. It applies the reductions, then
+  splits what is left into parts. It knows nothing of beacons or geometry: for a component,
+  `Covers` makes set `i` the attracted set of vertex `component[i]`, and element `i` that
+  vertex.
+- `CoverSearch` is the branch and bound of one part: the greedy start, the branching on the
+  element covered by the fewest sets, and the two lower bounds (volume and packing).
+- `BitSet` is a set of the numbers `0` to `n − 1` as bits in 64-bit words, so an
+  intersection or a count costs `n / 64` word operations. Every set in `SetCover` and
+  `CoverSearch` is one: the elements of a set, or the sets of an element.
+
+Example of the search, on made-up attracted sets of six vertices (a unit test,
+`CoverTests.Search_BeatsTheGreedyCover`):
+
+| `b` | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| `A_V(b)` | {0, 4} | {1, 2} | {0, 2, 3} | {2, 3, 4, 5} | {1, 4, 5} | {1, 3, 5} |
+
+No reduction applies. Greedy takes 3 (four vertices), then 0 and 1: three beacons. The lower
+bound is 2: the volume is ⌈6 / 4⌉ = 2, and vertices 0 and 1 share no attractor. The search
+branches on vertex 0, whose attractors are 0 and 2, and tries 2 first, since it attracts more.
+Then vertex 1 is left with attractors 1, 4 and 5; beacon 4 covers everything left, so `{2, 4}`
+is a cover of two beacons. That meets the lower bound, so the search stops: the branch of
+beacon 0 is never opened.
+
 ## Precomputed steps
 
 ```csharp
@@ -643,7 +723,7 @@ var frozen = graph.ToFrozen(new ParallelOptions { MaxDegreeOfParallelism = 4 });
 ```
 
 - `ToFrozen`, `AttractionTree`, `AttractionBeaconTree`, `AttractionForest`, `Kernel`,
-  `IsInKernel`, `ComponentKernel` and `IsInComponentKernel` take an optional last parameter
+  `IsInKernel`, `ComponentKernel`, `IsInComponentKernel` and `Cover` take an optional last parameter
   `ParallelOptions? parallel = null`, the standard .NET options; `MaxDegreeOfParallelism`
   limits the threads. `AttractionPath` has no parallel form: each step needs the previous
   one.
@@ -688,8 +768,9 @@ var options = new ParallelOptions { CancellationToken = token };
 var kernel = await Task.Run(() => frozen.Kernel(options), token);
 ```
 
-The kernel queries are the ones worth this: they are quadratic in the number of vertices
-(MODEL.md §9). The others are near-linear in the size of the graph.
+The kernel queries and `Cover` are the ones worth this: they are quadratic in the number of
+vertices (MODEL.md §9), and `Cover` can search for longer. The others are near-linear in the
+size of the graph.
 
 ### Strategies
 
@@ -701,6 +782,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the computed steps in a `Dictionary` (stored steps are looked up again instead), so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its in-neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. With a `PrecomputedIndex` the steps are stored, so the tree keeps none: the sequential phase looks each step up again, and the parallel pass claims nothing. Each vertex of the level reads its in-neighbors' steps and adds those that move to it; a vertex has one next vertex, so only one thread adds it, with no atomics. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest out-neighbors first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
+| `Cover` | A component's kernel candidates one at a time, ascending, each as `IsInKernel(b)`. The attracted sets in parallel over the beacons (from 64, like the kernel's candidates: a beacon tree can cost as much as a candidate), each beacon tree sequential and writing only its own set. The reductions and the search are sequential. |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step

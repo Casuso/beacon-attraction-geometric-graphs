@@ -386,3 +386,30 @@ class Graph:
             assert component_kernels[0]["kernel"] == by_definition
         assert set(by_definition) <= set(self.reached_by_all())
         return {"vertex_kernel": by_definition, "component_kernels": component_kernels}
+
+    def cover_size(self):
+        """The size of a minimum cover (MODEL.md section 6, "Cover"): the fewest beacons whose
+        attracted sets together hold every vertex. Brute force, one component at a time (their
+        sizes add up): for k = 1, 2, ..., is there a cover of k beacons? Every cover holds an
+        attractor of the smallest uncovered vertex, so the search tries each of them."""
+        n = len(self.P)
+        attracted = [set(self.attraction(b, full=False)["attracted_vertices"]) for b in range(n)]
+        attractors = [[b for b in range(n) if v in attracted[b]] for v in range(n)]
+
+        def covers_with(uncovered, k):
+            if not uncovered:
+                return True
+            if k == 0:
+                return False
+            v = min(uncovered)
+            return any(covers_with(uncovered - attracted[b], k - 1) for b in attractors[v])
+
+        total = 0
+        for comp in self.components():
+            k = 1
+            while not covers_with(frozenset(comp), k):
+                k += 1
+            # Self-check (result 7): one beacon covers a component exactly when it has a kernel vertex.
+            assert (k == 1) == any(self.in_component_kernel(b, comp) for b in comp), comp
+            total += k
+        return total

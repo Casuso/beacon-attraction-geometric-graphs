@@ -342,6 +342,9 @@ internal sealed class MutableGraph : IGraphView
         return Unchanged(Version, Kernels.IsInComponentKernel(this, beacon, parallel));
     }
 
+    public Cover Cover(TimeSpan? timeLimit, ParallelOptions? parallel) =>
+        Unchanged(Version, Covers.Cover(this, timeLimit, parallel));
+
     public ReadOnlyMemory<int> VerticesByOutDegree() => this.SortByOutDegree([.. Enumerable.Range(0, VertexCount)]);
 
     public ReadOnlySpan<int> OutNeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_outNeighbors[vertex]);

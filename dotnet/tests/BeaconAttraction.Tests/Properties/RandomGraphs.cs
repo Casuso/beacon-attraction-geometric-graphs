@@ -60,6 +60,32 @@ internal static class RandomGraphs
         });
 
     /// <summary>
+    /// 12 to 20 distinct points of a grid of side 9 and 30 to 90 random edges: big enough that
+    /// a cover often needs the search after its reductions (about one graph in eight, in 2D),
+    /// small enough for a brute-force cover.
+    /// </summary>
+    public static Gen<GeometricGraph> Medium(int dimension) =>
+        Gen.Select(Gen.Int[-4, 4].Array[dimension].Array[12, 20], Gen.Select(Gen.Int[0, 19], Gen.Int[0, 19]).Array[30, 90])
+        .Select((points, edges) =>
+        {
+            var g = new GeometricGraph(dimension, decimals: 0);
+            foreach (var p in points.DistinctBy(p => string.Join(",", p)))
+            {
+                Try(() => g.AddVertex([.. p.Select(x => (decimal)x)]));
+            }
+
+            foreach (var (u, v) in edges)
+            {
+                if (u < g.VertexCount && v < g.VertexCount)
+                {
+                    Try(() => g.AddEdge(u, v));
+                }
+            }
+
+            return g;
+        });
+
+    /// <summary>
     /// Removes each arc of <paramref name="graph"/> with probability <paramref name="chance"/>,
     /// so that some two-way links become one-way, and returns it.
     /// </summary>

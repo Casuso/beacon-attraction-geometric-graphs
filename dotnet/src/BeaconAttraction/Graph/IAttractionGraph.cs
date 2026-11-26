@@ -107,4 +107,26 @@ public interface IAttractionGraph
     /// </param>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
     bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null);
+
+    /// <summary>
+    /// A minimum cover (MODEL.md §6, "Cover"): the fewest beacons that together attract every
+    /// vertex, ascending. Finding one is NP-hard, so this is meant for small graphs: it computes
+    /// the attracted set of every vertex of each component without a kernel vertex (quadratic in
+    /// the component's size), then searches.
+    /// </summary>
+    /// <param name="timeLimit">
+    /// <see langword="null"/> (the default) searches until the cover is proven minimum. With a
+    /// limit, the search stops once that much time has passed since the call began and returns
+    /// the best cover found, with a lower bound; <see cref="BeaconAttraction.Cover.IsOptimal"/>
+    /// tells whether it is minimum. The attracted sets are always computed in full first, so a
+    /// call can take longer than the limit. <see cref="TimeSpan.Zero"/> skips the search.
+    /// </param>
+    /// <param name="parallel">
+    /// <see langword="null"/> (the default) runs sequentially. Options compute the attracted sets
+    /// in parallel; the search itself is sequential. The cover is the same either way, when the
+    /// search has no time limit.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeLimit"/> is negative.</exception>
+    /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
+    Cover Cover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);
 }

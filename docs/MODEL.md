@@ -31,7 +31,8 @@ The library answers, for a geometric graph, undirected or directed (M1):
 - **Attraction:** where does every vertex end up when a single beacon is active? Which
   vertices are attracted?
 - **Kernel:** which vertices attract every vertex of the graph on their own?
-- *(Later)* **Coverage:** small sets of beacons that together attract every vertex.
+- **Cover:** the fewest beacons that together attract every vertex, computed exactly for
+  small graphs.
 
 Routing problems are out of scope.
 
@@ -278,7 +279,7 @@ turns `t` into `1 − t`), while the dead point does not.
 P1 and P3 are the same parabola `D(s)`: P1 is its slope at the start, and `t` is the
 location of its minimum.
 
-## 6. Ends, paths, attraction trees, kernel
+## 6. Ends, paths, attraction trees, kernel, cover
 
 **End.** An object that starts at a vertex under beacon `b` follows steepest steps until it
 stops. Where it stops is its **end**, one of:
@@ -418,6 +419,45 @@ A consequence used to compute the kernel (not stated in the thesis):
    a dead vertex. With both arcs of each link instead, the whole graph is one part and the
    kernel is `{0, 1, 2}`, as for the undirected path. With only the arcs `1→0` and `1→2`,
    the parts `{0}` and `{2}` are both sink parts, so the kernel is empty.
+
+**Cover.** A **cover** is a set of beacons `B` that together attract every vertex: each
+vertex is in `A_V(b)` for some `b ∈ B` (the thesis's *cobertura por beacons*, in its vertex
+variant). A **minimum cover** has the fewest beacons, and their number is the **cover
+number**. Every vertex attracts itself, so the set of all vertices is a cover, and the
+empty graph's minimum cover is empty. A graph can have several minimum covers: an
+implementation returns one, and conformance checks only the cover number. Finding a
+minimum cover is NP-hard (thesis, chapter 5, by a reduction from Set Cover), so the exact
+algorithm (§9) is meant for small graphs. The **attractors** of a vertex `v` are the beacons
+that attract it: the `b` with `v ∈ A_V(b)`.
+
+6. **Components.** Attraction never leaves a component, so a minimum cover is the union of
+   a minimum cover of each component, and the cover number is the sum of theirs.
+
+7. **One beacon.** A component's cover number is 1 exactly when its component kernel is not
+   empty: a beacon that attracts the whole component is in its kernel, by definition.
+
+8. **Neighbors.** A beacon `b` attracts every vertex `u` with an arc `u→b` (an edge `u–b`,
+   in an undirected graph).
+
+   *Proof.* The direction `ub` points straight at `b`, so it passes P1 and no direction is
+   steeper. Another out-neighbor `w` as steep would lie on the ray from `u` through `b`, so
+   `w` would be inside the segment of `u` and `b`, or `b` inside that of `u` and `w`: M2
+   excludes both. So the step from `u` follows `ub`, and P3 gives `n = m` (`t = 1`): `u`
+   reaches `b`. ∎
+
+9. **Bounds.** A connected undirected graph with `n ≥ 2` vertices has cover number at most
+   `⌊n/2⌋` (thesis): color a spanning tree's vertices in two colors, adjacent vertices
+   differing, and take the smaller color class. By result 8, each vertex of the other class
+   is attracted by a neighbor in the tree.
+
+   The bound is tight. In the thesis's **cut wheel**, `k` vertices on a circle are joined in
+   a cycle, and each has a spoke to a vertex near the center, on its own ray (there is no
+   center vertex). Each inner vertex is attracted only by itself and its rim vertex, so the
+   cover number is `k`, half the vertices.
+
+   A directed graph has no such bound. In an out-star, with arcs from a center to `n − 1`
+   leaves, no arc leaves a leaf, so only the leaf itself attracts it: the cover number is
+   `n − 1`.
 
 ## 7. Dimensions
 
@@ -645,6 +685,50 @@ fails.
 algorithm on `C` (candidates and witnesses from `C` only). Its cost follows the component,
 not the graph: `O(|C|·E_C)` by linear scan.
 
+**Cover algorithm.** Each component `C` gets a minimum cover of its own (§6, result 6):
+
+1. **One beacon.** Test the component's kernel candidates in ascending order with the
+   early-exit test (§6, result 3). The first that passes is a minimum cover (result 7).
+2. **Attracted sets.** Otherwise compute `A_V(b)` for every vertex `b` of `C`, one attraction
+   tree each: `O(|C|·E_C)` by linear scan. Keeping them takes `|C|²` bits, and as many for
+   each vertex's attractors.
+3. **Reductions**, repeated until none applies. The beacons they choose, with a minimum
+   cover of what they leave, always make a minimum cover:
+   - **Forced beacon.** A vertex still to cover with a single candidate attractor can only
+     be covered by it: choose it, and its attracted vertices are covered.
+   - **Dominated beacon.** When every vertex still to cover that the candidate `b` attracts
+     is also attracted by another candidate `b'`, drop `b`: in any cover, `b'` can take its
+     place. Of two candidates that attract the same such vertices, drop the larger id.
+   - **Dominated vertex.** When every candidate attractor of a vertex `v` still to cover also
+     attracts another such vertex `w`, set `w` aside: whatever covers `v` covers `w`. Of two
+     vertices with the same candidate attractors, set aside the larger id.
+4. **Parts.** Split the vertices still to cover into groups that share no candidate
+   attractor. The cover numbers of the groups add up.
+5. **Search**, for each part, by branch and bound. The best cover starts as the greedy one:
+   each time, the candidate that attracts the most uncovered vertices, the smallest id on
+   ties. A node takes the uncovered vertex with the fewest candidate attractors left: every
+   cover holds one of them, so it branches on each, those that attract the most uncovered
+   vertices first, and each later branch leaves out the ones tried before it. A node is cut
+   when its beacons and a lower bound on those still needed cannot beat the best cover. The
+   lower bound is the larger of two:
+   - **volume:** the uncovered vertices divided by the most of them one beacon attracts,
+     rounded up;
+   - **packing:** uncovered vertices that share no attractor, which need a beacon each,
+     picked greedily, the vertices with the fewest attractors first.
+
+   The search stops when the best cover meets the part's lower bound at the start.
+6. **Result.** The chosen beacons and each part's cover. A lower bound on the cover number
+   adds up the chosen beacons and each part's bound (its cover number, when its search
+   finished), and is at least 2 when the component has no kernel vertex.
+
+Example: in the cut wheel (§6, result 9), each inner vertex is attracted by itself and its
+rim vertex, which attracts it and more, so every inner vertex is dropped as a beacon. Each
+inner vertex is then left with a single attractor, its rim vertex, which is forced. The rim
+is a minimum cover, found with no search.
+
+The search is exponential in the worst case. An implementation may stop it after a time
+limit, and report the best cover found with the lower bound.
+
 ## 10. Correspondence with the thesis
 
 | Thesis | This spec |
@@ -658,6 +742,7 @@ not the graph: `O(|C|·E_C)` by linear scan.
 | Punto muerto | dead vertex or dead point |
 | `A_V`, `E_b`, `F_b`, `T_b` | same symbols (Section 6) |
 | `K_V` | vertex kernel (Section 6) |
+| Cobertura por Beacons, variante de vértices | minimum cover (Section 6); *cubrir* is attract |
 
 **Corrections to the thesis:**
 
@@ -673,6 +758,9 @@ not the graph: `O(|C|·E_C)` by linear scan.
 - Directed graphs (§2, M1): arcs, validity by segments (M2), steps along the arcs that
   leave a vertex (§4), and where a directed kernel can be (§6, result 5). The thesis
   treats undirected graphs only.
+- Covers (§6, results 6 to 9; §9): the exact algorithm, by reductions and branch and bound
+  (the thesis proves the problem NP-hard, and the bounds), and that the `⌊n/2⌋` bound does
+  not hold for directed graphs.
 
 ## 11. Open questions
 

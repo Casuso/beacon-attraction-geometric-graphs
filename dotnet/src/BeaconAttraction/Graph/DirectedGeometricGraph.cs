@@ -152,4 +152,7 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
     /// <inheritdoc/>
     public bool IsInComponentKernel(int beacon, ParallelOptions? parallel = null) =>
         _graph.IsInComponentKernel(beacon, parallel);
+
+    /// <inheritdoc/>
+    public Cover Cover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null) => _graph.Cover(timeLimit, parallel);
 }
