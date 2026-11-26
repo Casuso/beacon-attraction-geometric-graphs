@@ -5,7 +5,8 @@ namespace BeaconAttraction;
 
 /// <summary>
 /// A minimum cover of the graph (MODEL.md §6, "Cover"; §9): the minimum covers of its
-/// components, put together. Attraction never leaves a component, so they add up.
+/// components, put together. Attraction never leaves a component, so they add up, and the
+/// components can be covered in parallel.
 /// </summary>
 /// <remarks>
 /// For each component:
@@ -28,7 +29,11 @@ internal static class Covers
     /// How long after the call began the searches stop; <see langword="null"/> for no limit. The
     /// kernel tests, the attracted sets and the reductions always run in full.
     /// </param>
-    /// <param name="parallel">The attracted sets are computed in parallel with these options; the token cancels any stage.</param>
+    /// <param name="parallel">
+    /// With these options, the components are covered in parallel, and within each one its kernel
+    /// tests and attracted sets; the thread limit holds for all of them together. The token
+    /// cancels any stage.
+    /// </param>
     public static Cover Cover(IGraphView graph, TimeSpan? timeLimit, ParallelOptions? parallel)
     {
         if (timeLimit < TimeSpan.Zero)
@@ -38,15 +43,20 @@ internal static class Covers
 
         var start = Stopwatch.GetTimestamp();
         var limit = timeLimit ?? TimeSpan.MaxValue;
-        var beacons = new List<int>();
-        var lowerBound = 0;
-        foreach (var component in graph.Components())
-        {
-            var cover = ComponentCover(graph, component, start, limit, parallel);
-            beacons.AddRange(cover.Beacons);
-            lowerBound += cover.LowerBound;
-        }
+        var shared = ParallelLoop.WithSharedLimit(parallel);   // the loops below nest
 
+        // Each component writes only its own cover. Their costs differ a lot, from an isolated
+        // vertex to a component that needs the search, so the loop goes parallel from two.
+        var components = graph.Components().ToArray();
+        var covers = new Cover[components.Length];
+        ParallelLoop.For(
+            components.Length,
+            shared,
+            i => covers[i] = ComponentCover(graph, components[i], start, limit, shared),
+            minParallelCount: 2);
+
+        var beacons = covers.SelectMany(cover => cover.Beacons);
+        var lowerBound = covers.Sum(cover => cover.LowerBound);
         return new Cover(beacons, lowerBound);
     }
 

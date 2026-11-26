@@ -88,5 +88,5 @@ Only for implementations with parallel queries.
 
 | Property | Oracle | Recipe | C# test |
 |---|---|---|---|
-| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries, and covers; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels; random geometric graphs of 100 to 250 vertices for covers | `ParallelProperties` |
+| Every parallel query gives the sequential result: forests, trees, kernels and the yes-or-no kernel queries, and covers; a frozen copy built in parallel is the sequential one. | the sequential run | Large; exact and jittered king's grids for wide trees; lines of 200 to 400 vertices for kernels; random geometric graphs of 100 to 250 vertices at average degree 2 to 6 for covers, with and without a thread limit | `ParallelProperties` |
 | A frozen copy queried from many threads at once gives every query the result it gives alone. | the query run alone | Large | `FrozenCopy_QueriedFromManyThreads_GivesTheSameResults` |

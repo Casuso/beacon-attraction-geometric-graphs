@@ -122,9 +122,10 @@ public interface IAttractionGraph
     /// call can take longer than the limit. <see cref="TimeSpan.Zero"/> skips the search.
     /// </param>
     /// <param name="parallel">
-    /// <see langword="null"/> (the default) runs sequentially. Options compute the attracted sets
-    /// in parallel; the search itself is sequential. The cover is the same either way, when the
-    /// search has no time limit.
+    /// <see langword="null"/> (the default) runs sequentially. Options cover the components in
+    /// parallel, and compute each one's attracted sets in parallel; the thread limit holds for the
+    /// whole call. The reductions and each part's search are sequential. The cover is the same
+    /// either way, when the search has no time limit.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeLimit"/> is negative.</exception>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>

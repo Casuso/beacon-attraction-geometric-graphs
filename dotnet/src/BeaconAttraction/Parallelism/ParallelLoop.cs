@@ -17,6 +17,36 @@ internal static class ParallelLoop
     /// </summary>
     public const int MinParallelCount = 256;
 
+    /// <summary>
+    /// The options for parallel loops nested in other parallel loops, so that together they keep
+    /// the caller's thread limit. <see cref="ParallelOptions.MaxDegreeOfParallelism"/> limits each
+    /// loop on its own: a loop of 4 threads whose items run loops of 4 could use 16. With a
+    /// limit, the options returned carry a scheduler that runs at most that many tasks at a time
+    /// for every loop given them: the concurrent scheduler of a
+    /// <see cref="ConcurrentExclusiveSchedulerPair"/>, the runtime's way to keep one limit across
+    /// loops. A nested loop still makes progress when every thread is busy: it runs on the thread
+    /// that started it, which holds a place in the limit already. Without options, or without a
+    /// limit, they are returned as they are: the thread pool shares its threads between nested
+    /// loops by itself.
+    /// </summary>
+    public static ParallelOptions? WithSharedLimit(ParallelOptions? parallel)
+    {
+        if (parallel is null || parallel.MaxDegreeOfParallelism == -1)
+        {
+            return parallel;   // sequential, or no limit to keep
+        }
+
+        // The caller's scheduler still runs the tasks; null stands for the current one.
+        var underlying = parallel.TaskScheduler ?? TaskScheduler.Current;
+        var schedulers = new ConcurrentExclusiveSchedulerPair(underlying, parallel.MaxDegreeOfParallelism);
+        return new ParallelOptions
+        {
+            MaxDegreeOfParallelism = parallel.MaxDegreeOfParallelism,
+            CancellationToken = parallel.CancellationToken,
+            TaskScheduler = schedulers.ConcurrentScheduler,
+        };
+    }
+
     /// <summary>Runs <paramref name="body"/> for every index.</summary>
     public static void For(int count, ParallelOptions? parallel, Action<int> body, int minParallelCount = MinParallelCount)
     {

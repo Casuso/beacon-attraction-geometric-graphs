@@ -158,23 +158,28 @@ public class ParallelProperties
     }
 
     /// <summary>
-    /// Covers of random geometric graphs of 100 to 250 vertices, and of their directed copies
-    /// with up to a third of their arcs removed. Their largest components usually have more than
-    /// 64 vertices and no kernel vertex, so their attracted sets are computed in parallel. Fewer
-    /// graphs than the other tests: each cover computes a beacon tree per vertex.
+    /// Covers of random geometric graphs of 100 to 250 vertices at average degree 2 to 6, and of
+    /// their directed copies with up to a third of their arcs removed. At low degree a graph has
+    /// many components, covered in parallel; at higher degree its largest components usually
+    /// have more than 64 vertices and no kernel vertex, so their attracted sets are computed in
+    /// parallel too, nested in the loop over components. With a thread limit, which the nested
+    /// loops share, and without one. Fewer graphs than the other tests: each cover computes a
+    /// beacon tree per vertex.
     /// </summary>
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
     public void Cover_InParallel_IsTheSame(int dimension)
     {
-        Gen.Select(Gen.Int[100, 250], Gen.UInt, Gen.Int[0, 3]).Sample((n, seed, removed) =>
+        Gen.Select(Gen.Int[100, 250], Gen.Int[2, 6], Gen.UInt, Gen.Int[0, 3]).Sample((n, degree, seed, removed) =>
         {
-            var g = RandomGeometric(dimension, n, (int)seed);
+            var g = RandomGeometric(dimension, n, degree, (int)seed);
             var d = RandomGraphs.WithoutSomeArcs(g.ToDirected(), (int)seed, removed / 10.0);
             foreach (IAttractionGraph graph in new IAttractionGraph[] { g, g.ToFrozen(), d, d.ToFrozen() })
             {
-                Assert.Equal(graph.Cover().Beacons, graph.Cover(parallel: _parallel).Beacons);
+                var cover = graph.Cover().Beacons;
+                Assert.Equal(cover, graph.Cover(parallel: _parallel).Beacons);
+                Assert.Equal(cover, graph.Cover(parallel: new ParallelOptions()).Beacons);
             }
         }, iter: 5);
     }
@@ -244,10 +249,10 @@ public class ParallelProperties
 
     /// <summary>
     /// <paramref name="n"/> distinct random points of [0, 10⁴]^d, each joined to every point
-    /// within the radius of average degree 6. Built without validation, like the other graphs
-    /// here: only the comparison matters.
+    /// within the radius of average degree <paramref name="degree"/>. Built without validation,
+    /// like the other graphs here: only the comparison matters.
     /// </summary>
-    private static GeometricGraph RandomGeometric(int dimension, int n, int seed)
+    private static GeometricGraph RandomGeometric(int dimension, int n, int degree, int seed)
     {
         const double Extent = 10_000;
         var random = new Random(seed);
@@ -264,9 +269,9 @@ public class ParallelProperties
             }
         }
 
-        // The ball of radius r holds 6 points on average: n · ball(r) / Extent^d = 6.
+        // The ball of radius r holds `degree` points on average: n · ball(r) / Extent^d = degree.
         var unitBall = dimension == 2 ? Math.PI : 4 * Math.PI / 3;
-        var radius = Extent * Math.Pow(6 / (n * unitBall), 1.0 / dimension);
+        var radius = Extent * Math.Pow(degree / (n * unitBall), 1.0 / dimension);
         for (var u = 0; u < n; u++)
         {
             for (var v = u + 1; v < n; v++)

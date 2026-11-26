@@ -782,7 +782,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `AttractionBeaconTree`, `AttractionTree` | Reverse search level by level (a level is the tree vertices at one depth). Sequential while the levels are narrow, with the computed steps in a `Dictionary` (stored steps are looked up again instead), so small and medium trees never go parallel and cost only their own size. At the first level of at least 256 vertices it hands off, once, to arrays of the graph's size (the steps and next vertices found so far are copied in). Each level then takes one parallel pass: each vertex claims the steps of its in-neighbors that no thread has claimed yet (read first, then an atomic `CompareExchange`, so each step has one writer) and computes them, one search per thread. A claimed vertex whose step moves into the current level joins the next one, added by the thread that claimed it; a vertex claimed in an earlier level is added by the thread of the vertex it moves to. Claims record their level, so each thread knows which case it is in, and each vertex joins exactly once. The next level is collected in per-thread buffers, and the tree is read off the array of next vertices in vertex order, so it needs no sort. Nothing needs a lock. With a `PrecomputedIndex` the steps are stored, so the tree keeps none: the sequential phase looks each step up again, and the parallel pass claims nothing. Each vertex of the level reads its in-neighbors' steps and adds those that move to it; a vertex has one next vertex, so only one thread adds it, with no atomics. Measured against a shared `ConcurrentDictionary` (slower than sequential on 2D trees), a shared work pool (slower still) and two passes per level with a final sort; `docs/research/parallel-benchmarks.md`, sections 3 and 9. |
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest out-neighbors first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
-| `Cover` | A component's kernel candidates one at a time, ascending, each as `IsInKernel(b)`. The attracted sets in parallel over the beacons (from 64, like the kernel's candidates: a beacon tree can cost as much as a candidate), each beacon tree sequential and writing only its own set. The reductions and the search are sequential. |
+| `Cover` | The components in parallel (from two: their costs differ a lot, from an isolated vertex to a component that needs the search), each writing only its own cover, joined in component order. Within a component: the kernel candidates one at a time, ascending, each as `IsInKernel(b)`; the attracted sets in parallel over the beacons (from 64, like the kernel's candidates: a beacon tree can cost as much as a candidate), each beacon tree sequential and writing only its own set. The reductions and each part's search are sequential. These loops nest, so with a thread limit they share one scheduler that holds it for all of them (below). |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step
@@ -795,6 +795,20 @@ search, which is not thread-safe; sequentially, one state serves the whole loop.
 loop checks the options' cancellation token at each index, as `Parallel.For` does. Two
 loops of steps run outside it and check the token too: the attracted tree's sequential
 levels (once per level) and `IsInKernel`'s first witnesses (at each witness).
+
+**Nested loops.** `MaxDegreeOfParallelism` limits each parallel loop on its own: an outer
+loop of 4 threads whose items run inner loops of 4 can run 16 bodies at once. `Cover` nests
+its loops (components, then each one's kernel tests and attracted sets), so it passes its
+options through `ParallelLoop.WithSharedLimit` first. With a limit, that returns options with
+the concurrent scheduler of a `ConcurrentExclusiveSchedulerPair` holding the limit, which the
+runtime's source names as the way to keep one limit "across a bunch of tasks, parallel loops,
+dataflow blocks". Every loop of the call gets them, so together they run at most that many
+tasks at a time. A nested loop still makes progress when every thread is busy: the scheduler
+runs a task inline only on a thread already running one of its tasks, and a loop's calling
+thread runs any of its parts that has not started. Without a limit, the options stay as they
+are: the thread pool shares its threads between nested loops by itself. A unit test runs
+8 × 8 nested bodies with a limit of 2: with plain options, 4 run at once; with the shared
+limit, 2.
 
 The measurements of the implementation, and the speedups of each method, are in
 [`docs/research/parallel-benchmarks.md`](research/parallel-benchmarks.md). Earlier, the cost
