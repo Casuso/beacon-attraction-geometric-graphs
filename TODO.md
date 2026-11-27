@@ -17,17 +17,6 @@ definitions; ties and right angles follow R2, R3 and R9.
       such as the CI runners of Phase 4: Rosetta 2 on Apple Silicon translates x64 code, so
       it would time the translator.
 
-## Covers
-
-Open questions from the heuristics research
-([`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md), section 5).
-
-- [ ] **Sparse attracted sets in `MinimumCover`.** On graphs with small basins (trees, sparse
-      random graphs), the `n²` bits of the sets limit it, not the trees: sorted lists would
-      let it go much further.
-- [ ] **Farthest-first seeds** for the greedy: better on denser random graphs, but they need
-      the distances to every chosen beacon.
-
 ## Possible features (low priority)
 
 Ideas that could make queries faster, not planned.
@@ -74,6 +63,14 @@ Ideas that could make queries faster, not planned.
       Decided: `GreedyCover` is its pool greedy with pruning and swaps (MODEL.md §9). Not
       planned: dominating sets, picks by the hull or by depth, and local search over every
       attracted set.
+- [ ] Possible future analysis: **farthest-first seeds** for the greedy cover, each round's
+      seed the uncovered vertex farthest from the beacons chosen so far. In the research
+      they gave better covers on denser random graphs (1.64 times the minimum against 2.31
+      in 2D at degree 10), but with the early greedy, whose candidates were only the seed
+      and its neighbors; the random candidates and the swaps of the current one may leave
+      little to gain. It costs a pass over every vertex per round, to keep each one's
+      distance to the nearest chosen beacon: about 400 million distances for the 417
+      beacons of `random-geometric-2d-1m`. Worth it only if a measurement shows a clear gain.
 
 ## Project (deferred)
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
