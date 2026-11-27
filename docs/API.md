@@ -491,6 +491,8 @@ Both methods return a `Cover`; the method's name says how it was found.
 
 Internals (folder `Cover/`, namespace `BeaconAttraction`):
 
+- `Covers` holds the two entry points the graphs call, `MinimumCover` and `GreedyCover`,
+  which forward to `MinimumCovers` and `GreedyCovers`.
 - `MinimumCovers` runs the exact algorithm (MODEL.md §9): it finds the components, takes a
   kernel vertex where there is one (`Kernels.SmallestKernelVertex`), computes the attracted
   sets otherwise, and puts the parts' covers together, with the lower bounds added up.
