@@ -3,7 +3,10 @@ strategies. Small integer coordinates make collinear points, ties, right angles 
 frequent, which is where exact arithmetic matters. They are built with validation, so they are
 valid: a link the graph rejects is skipped."""
 
+import math
+import random
 from contextlib import suppress
+from itertools import combinations
 
 from hypothesis import strategies as st
 
@@ -79,3 +82,35 @@ def medium_directed(dimension: int) -> st.SearchStrategy[DirectedGeometricGraph]
 
     removals = st.lists(st.sampled_from([False] * 7 + [True] * 3), min_size=180, max_size=180)
     return st.builds(remove_some, medium(dimension), removals)
+
+
+def random_geometric(dimension: int, n: int, degree: int, seed: int) -> GeometricGraph:
+    """Random geometric: ``n`` distinct random points of [0, 10 000]^d, each joined to the points
+    within the radius whose ball holds ``degree`` points on average. Too large for the brute force,
+    and with components of more than 256 vertices, which the greedy cover does not hand to the
+    exact one. The radius is a float: it only picks the pairs to join."""
+    extent = 10_000
+    generator = random.Random(seed)
+    points: dict[Point, None] = {}  # distinct, in the order drawn
+    while len(points) < n:
+        points[tuple(generator.randint(0, extent) for _ in range(dimension))] = None
+    vertices = list(points)
+    unit_ball = math.pi if dimension == 2 else 4 * math.pi / 3
+    radius = extent * (degree / (n * unit_ball)) ** (1 / dimension)
+    edges = [
+        (u, v)
+        for u, v in combinations(range(n), 2)
+        if math.dist(vertices[u], vertices[v]) <= radius
+    ]
+    return undirected(vertices, edges)
+
+
+def without_some_arcs(
+    graph: DirectedGeometricGraph, seed: int, chance: float
+) -> DirectedGeometricGraph:
+    """``graph``, with each arc removed with probability ``chance``."""
+    generator = random.Random(seed)
+    for u, v in list(graph.arcs()):
+        if generator.random() < chance:
+            graph.remove_arc(u, v)
+    return graph

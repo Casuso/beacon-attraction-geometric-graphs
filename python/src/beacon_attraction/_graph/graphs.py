@@ -12,6 +12,8 @@ from typing import Self, final
 
 from beacon_attraction._attraction import queries
 from beacon_attraction._attraction.results import AttractionForest, AttractionPath, AttractionTree
+from beacon_attraction._cover import covers
+from beacon_attraction._cover.cover import Cover
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._graph.mutable import MutableGraph
 from beacon_attraction._graph.view import GraphView
@@ -96,6 +98,38 @@ class AttractionGraph:
         """Whether ``beacon`` attracts every vertex of its own component."""
         self._view.check_vertex(beacon)
         return kernels.is_in_component_kernel(self._view, beacon)
+
+    def minimum_cover(self, time_limit: float | None = None) -> Cover:
+        """A minimum cover (MODEL.md §6, "Cover"): the fewest beacons that together attract every
+        vertex. Finding one is NP-hard, so this is meant for small graphs: it computes the
+        attracted set of every vertex of each component without a kernel vertex (quadratic in the
+        component's size), then searches. Large graphs need ``greedy_cover``.
+
+        ``time_limit``: ``None`` (the default) searches until the cover is proven minimum. With a
+        limit in seconds, the search stops once that much time has passed since the call began
+        and returns the best cover found, with a lower bound; ``is_optimal`` tells whether it is
+        minimum. The attracted sets are always computed in full first, so a call can take longer
+        than the limit. ``0`` skips the search. A negative or NaN limit raises ``ValueError``.
+        """
+        return covers.minimum_cover(self._view, time_limit)
+
+    def greedy_cover(self, time_limit: float | None = None) -> Cover:
+        """A greedy cover (MODEL.md §9, "Greedy cover algorithm"): beacons that together attract
+        every vertex, for graphs too large for ``minimum_cover``. A component of at most 256
+        vertices gets a minimum cover, as from ``minimum_cover``. A larger one with a kernel
+        vertex gets its smallest one; any other, a greedy over a pool of beacon trees, computed
+        as it goes, that then loses its redundant beacons and swaps two or more of them for one
+        tree of the pool. Its cost follows the trees computed, typically linear in the graph's
+        size. A large component's cover is usually larger than a minimum one, and its share of
+        ``lower_bound`` is weak: two, or its vertices that no arc leaves if more.
+
+        ``time_limit``: ``None`` (the default) searches each small component until its cover is
+        proven minimum. With a limit in seconds, those searches stop once that much time has
+        passed since the call began, and keep the best covers found; the greedy on the larger
+        components always runs in full, so a call can take longer than the limit. A negative or
+        NaN limit raises ``ValueError``.
+        """
+        return covers.greedy_cover(self._view, time_limit)
 
 
 class UndirectedGraph(AttractionGraph):

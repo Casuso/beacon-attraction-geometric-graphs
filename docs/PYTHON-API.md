@@ -167,8 +167,8 @@ len(c); 3 in c; list(c)                # 6, True, the beacons ascending
 
 - **The time limit is in seconds**, `time_limit: float | None = None`, as Python's timeouts
   are (`subprocess.run(timeout=5)`). `0` keeps each part's greedy cover, pruned and swapped;
-  a negative limit raises `ValueError`. Without a limit, the size and the lower bound are
-  those of every implementation, and conformance checks them.
+  a negative limit, or NaN, raises `ValueError`. Without a limit, the size and the lower bound
+  are those of every implementation, and conformance checks them.
 - **`Cover` is a frozen dataclass** with `beacons`, `lower_bound` and the computed
   `is_optimal`, and the protocols of the attraction results: `len`, `in` and iteration.
 - **No cancellation argument.** Ctrl-C raises `KeyboardInterrupt` in the middle of a pure
