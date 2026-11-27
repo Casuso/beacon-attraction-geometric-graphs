@@ -213,12 +213,10 @@ list of properties and the recipe for their graphs.
       the hardest uncovered vertex, of its out-neighbors (each attracts it, MODEL.md §6,
       result 8) and of 16 pseudo-random beacons, then takes the pool's beacon that attracts
       the most uncovered vertices. Then it prunes redundant beacons, and swaps two or more of
-      them for one tree of the pool. Fully specified, random draws included (SplitMix64), so
-      conformance checks its beacons. Both methods return `Cover`. No `⌊n/2⌋` 2-coloring.
-      Components of at most 256 vertices take the exact path, with an optional time limit.
-- [ ] Export of the reduced set cover instance, for external solvers.
-- [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
-      reductions). The cut wheel is in the conformance cases.
+      them for one tree of the pool. Fully specified, random draws included (SplitMix64).
+      Both methods return `Cover`. No `⌊n/2⌋` 2-coloring. Components of at most 256
+      vertices take the exact path, with an optional time limit, and a larger one with a
+      kernel vertex gets its smallest one. Conformance checks the size and lower bound.
 
 ### Phase 6: Python (later)
 - [ ] Pure Python implementation passing the conformance suite, testing the shared

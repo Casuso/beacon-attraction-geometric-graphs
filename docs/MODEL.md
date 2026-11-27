@@ -706,9 +706,10 @@ not the graph: `O(|C|·E_C)` by linear scan.
      vertices with the same candidate attractors, set aside the larger id.
 4. **Parts.** Split the vertices still to cover into groups that share no candidate
    attractor. The cover numbers of the groups add up.
-5. **Search**, for each part, by branch and bound. The best cover starts as the greedy one:
-   each time, the candidate that attracts the most uncovered vertices, the smallest id on
-   ties. A node takes the uncovered vertex with the fewest candidate attractors left: every
+5. **Search**, for each part, by branch and bound. The best cover starts as the greedy one
+   (each time, the candidate that attracts the most uncovered vertices, the smallest id on
+   ties), pruned and swapped as in steps 5 and 6 of the greedy cover algorithm below, with
+   the part's candidates as the pool and its vertices as the ones to cover. A node takes the uncovered vertex with the fewest candidate attractors left: every
    cover holds one of them, so it branches on each, those that attract the most uncovered
    vertices first, and each later branch leaves out the ones tried before it. A node is cut
    when its beacons and a lower bound on those still needed cannot beat the best cover. The

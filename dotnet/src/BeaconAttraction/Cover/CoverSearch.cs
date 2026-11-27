@@ -7,7 +7,7 @@ namespace BeaconAttraction;
 /// (MODEL.md §9). Every cover holds a set that covers each element, so the search takes the
 /// uncovered element covered by the fewest sets and tries each of them in turn. A branch is cut
 /// when its sets and a lower bound on those it still needs cannot beat the best cover found so
-/// far, which starts as the greedy cover.
+/// far, which starts as the greedy cover, pruned and swapped (<see cref="CoverCleanup"/>).
 /// </summary>
 internal sealed class CoverSearch
 {
@@ -47,7 +47,7 @@ internal sealed class CoverSearch
     /// </summary>
     public (List<int> Sets, int LowerBound) Run()
     {
-        _best = Greedy();
+        _best = StartingCover();
         _rootLowerBound = LowerBound(_elements, _sets);
         if (_best.Count > _rootLowerBound)
         {
@@ -116,6 +116,19 @@ internal sealed class CoverSearch
                 return;   // out of time, or the best cover is proven minimum
             }
         }
+    }
+
+    /// <summary>
+    /// The first best cover of the search: the greedy cover, pruned and swapped, with the part's
+    /// sets as the pool and its elements as the ones to cover. The fewer its sets, the more
+    /// branches the search cuts.
+    /// </summary>
+    private List<int> StartingCover()
+    {
+        var greedy = Greedy();
+        var pool = _sets.ToDictionary(set => set, set => _covered[set].Intersection(_elements).ToArray());
+        var cleanup = new CoverCleanup(pool, _elements.Capacity, _token);
+        return cleanup.Run(greedy);
     }
 
     /// <summary>

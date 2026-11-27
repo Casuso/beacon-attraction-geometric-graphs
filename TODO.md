@@ -22,9 +22,6 @@ definitions; ties and right angles follow R2, R3 and R9.
 Open questions from the heuristics research
 ([`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md), section 5).
 
-- [ ] **`MinimumCover`'s starting cover.** The greedy cover its search starts from is neither
-      pruned nor swapped. Both would tighten the search, and improve the result whenever the
-      time limit stops it.
 - [ ] **Sparse attracted sets in `MinimumCover`.** On graphs with small basins (trees, sparse
       random graphs), the `n²` bits of the sets limit it, not the trees: sorted lists would
       let it go much further.

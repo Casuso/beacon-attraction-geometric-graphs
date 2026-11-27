@@ -157,9 +157,10 @@ public class CoverTests
     [Fact]
     public void Search_BeatsTheGreedyCover()
     {
-        // No reduction applies. Greedy takes 3 (4 elements), then 0 and 1: three sets. The
-        // lower bound is 2: elements 0 and 1 share no set. The search tries the sets that cover
-        // element 0, 2 first (it covers more), and then 4 covers the rest: {2, 4}.
+        // No reduction applies. Greedy takes 3 (4 elements), then 0 and 1: three sets, which
+        // neither the prune nor a swap makes fewer. The lower bound is 2: elements 0 and 1
+        // share no set. The search tries the sets that cover element 0, 2 first (it covers
+        // more), and then 4 covers the rest: {2, 4}.
         var setCover = new SetCover(Sets(6, [0, 4], [1, 2], [0, 2, 3], [2, 3, 4, 5], [1, 4, 5], [1, 3, 5]));
         var token = TestContext.Current.CancellationToken;
         setCover.Reduce(token);
@@ -169,10 +170,28 @@ public class CoverTests
         var minimum = new CoverSearch(setCover, elements, sets, Stopwatch.GetTimestamp(), TimeSpan.MaxValue, token).Run();
 
         Assert.Empty(setCover.Chosen);
-        Assert.Equal([3, 0, 1], greedy.Sets);
+        Assert.Equal([0, 1, 3], greedy.Sets);
         Assert.Equal(2, greedy.LowerBound);
         Assert.Equal([2, 4], minimum.Sets);
         Assert.Equal(2, minimum.LowerBound);
+    }
+
+    [Fact]
+    public void StartingCover_IsPrunedAndSwapped()
+    {
+        // Not reduced, so the search starts from the greedy cover of the part of elements 0, 1, 3
+        // and 4. Greedy takes 1 (two elements, the smallest of the ties), then 0 and 3: three
+        // sets, none redundant. Set 4 holds the elements that 0 and 1 cover alone, 0 and 4, so it
+        // replaces both: {3, 4}, which meets the lower bound of 2, with no search.
+        var setCover = new SetCover(Sets(5, [0], [1, 4], [2], [1, 3], [0, 4]));
+        var (elements, sets) = setCover.Parts()[0];
+
+        var start = new CoverSearch(
+            setCover, elements, sets, Stopwatch.GetTimestamp(), TimeSpan.Zero, TestContext.Current.CancellationToken).Run();
+
+        Assert.Equal([0, 1, 3, 4], elements);
+        Assert.Equal([3, 4], start.Sets);
+        Assert.Equal(2, start.LowerBound);
     }
 
     [Fact]

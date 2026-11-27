@@ -458,7 +458,7 @@ Both methods return a `Cover`; the method's name says how it was found.
   since the call began, and the call returns the best cover found with the lower bound
   proven so far. The kernel tests, the attracted sets and the reductions always run in
   full, so a call can take longer than the limit. `TimeSpan.Zero` skips the search: each
-  part keeps its greedy cover, a quick cover with a proven gap. Without a limit, the call
+  part keeps its greedy cover, pruned and swapped, a quick cover with a proven gap. Without a limit, the call
   returns a minimum cover, however long it takes. A negative limit throws
   `ArgumentOutOfRangeException`.
 - **`GreedyCover`: a greedy, for large graphs** (MODEL.md §9). Each component takes one of
@@ -511,8 +511,9 @@ Internals (folder `Cover/`, namespace `BeaconAttraction`):
   splits what is left into parts. It knows nothing of beacons or geometry: for a component,
   `MinimumCovers` makes set `i` the attracted set of vertex `component[i]`, and element `i` that
   vertex.
-- `CoverSearch` is the branch and bound of one part: the greedy start, the branching on the
-  element covered by the fewest sets, and the two lower bounds (volume and packing).
+- `CoverSearch` is the branch and bound of one part: the greedy start, pruned and swapped by
+  `CoverCleanup`, the branching on the element covered by the fewest sets, and the two lower
+  bounds (volume and packing).
 - `BitSet` is a set of the numbers `0` to `n − 1` as bits in 64-bit words, so an
   intersection or a count costs `n / 64` word operations. Every set in `SetCover` and
   `CoverSearch` is one: the elements of a set, or the sets of an element.
@@ -524,13 +525,15 @@ Internals (folder `Cover/`, namespace `BeaconAttraction`):
   pool maps each set computed so far to its elements, as an array (a pool set is usually
   small next to `n`, so a `BitSet` per set would cost too much). Gains are lazy: a priority
   queue holds each set's gain when last counted, and the first set whose gain, counted
-  again, has not changed is the best, since gains only shrink. For the prune and the swaps it
-  keeps, for each element, the sets of the cover that cover it, and for each set of the cover,
-  how many elements it covers alone. A set is redundant when it covers none alone, and a set
-  of the pool can only replace the sets whose elements covered alone it holds. So most sets
-  of the pool are ruled out by reading those counts, without touching the cover: on sparse
-  graphs of 32,000 to 128,000 vertices, that took the swaps from 0.6 to 2.2 s down to 13 to
-  170 ms, with the same covers.
+  again, has not changed is the best, since gains only shrink. `CoverCleanup` then prunes and
+  swaps the cover.
+- `CoverCleanup` is the prune and the swaps of a set cover, for the greedy cover and for the
+  search's starting cover. It keeps, for each element, the sets of the cover that cover it,
+  and for each set of the cover, how many elements it covers alone. A set is redundant when
+  it covers none alone, and a set of the pool can only replace the sets whose elements
+  covered alone it holds. So most sets of the pool are ruled out by reading those counts,
+  without touching the cover: on sparse graphs of 32,000 to 128,000 vertices, that took the
+  swaps from 0.6 to 2.2 s down to 13 to 170 ms, with the same covers.
 - `SplitMix64` is the specified generator of the random draws.
 
 Example of the search, on made-up attracted sets of six vertices (a unit test,
