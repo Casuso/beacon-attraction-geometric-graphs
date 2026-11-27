@@ -16,72 +16,88 @@ type Point = tuple[int, ...]
 type Link = tuple[int, int]
 
 
-def distinct_points(
-    dimension: int, side: int, min_size: int, max_size: int
-) -> st.SearchStrategy[list[Point]]:
-    coordinates = st.integers(-side, side)
-    return st.lists(
-        st.tuples(*[coordinates] * dimension), min_size=min_size, max_size=max_size, unique=True
+def sized_lists[T](
+    elements: st.SearchStrategy[T], fewest: int, most: int, unique: bool = False
+) -> st.SearchStrategy[list[T]]:
+    """Lists of ``fewest`` to ``most`` elements, every length about as likely. Hypothesis's own
+    lists favor short ones, and its bounded integers their lower bound, which would leave many
+    graphs with a vertex or two; ``sampled_from`` draws the length evenly and still shrinks it
+    toward ``fewest``."""
+    return st.sampled_from(range(fewest, most + 1)).flatmap(
+        lambda n: st.lists(elements, min_size=n, max_size=n, unique=unique)
     )
 
 
-def undirected(points: list[Point], links: list[Link]) -> GeometricGraph:
-    """A graph with these points and the links among them that it accepts."""
+def distinct_points(
+    dimension: int, side: int, fewest: int, most: int
+) -> st.SearchStrategy[list[Point]]:
+    """``fewest`` to ``most`` distinct points of [−side, side]^d."""
+    coordinates = st.integers(-side, side)
+    return sized_lists(st.tuples(*[coordinates] * dimension), fewest, most, unique=True)
+
+
+def links(n: int, fewest: int, most: int) -> st.SearchStrategy[list[Link]]:
+    """``fewest`` to ``most`` random links among ``n`` vertices."""
+    vertex = st.integers(0, n - 1)
+    return sized_lists(st.tuples(vertex, vertex), fewest, most)
+
+
+def undirected(points: list[Point], edges: list[Link]) -> GeometricGraph:
+    """A graph with these points and the edges among them that it accepts."""
     graph = GeometricGraph(len(points[0]), 0)
     for point in points:
         graph.add_vertex(*point)
-    for u, v in links:
-        if u < len(points) and v < len(points):
-            with suppress(GraphValidationError):
-                graph.add_edge(u, v)
+    for u, v in edges:
+        with suppress(GraphValidationError):
+            graph.add_edge(u, v)
     return graph
 
 
-def directed(points: list[Point], links: list[tuple[int, int, bool]]) -> DirectedGeometricGraph:
+def directed(points: list[Point], chosen: list[tuple[int, int, bool]]) -> DirectedGeometricGraph:
     """A directed graph with these points and the links it accepts: one arc, or both ways."""
     graph = DirectedGeometricGraph(len(points[0]), 0)
     for point in points:
         graph.add_vertex(*point)
-    for u, v, both_ways in links:
-        if u < len(points) and v < len(points):
-            with suppress(GraphValidationError):
-                graph.add_arc(u, v)
-                if both_ways:
-                    graph.add_arc(v, u)
+    for u, v, both_ways in chosen:
+        with suppress(GraphValidationError):
+            graph.add_arc(u, v)
+            if both_ways:
+                graph.add_arc(v, u)
     return graph
 
 
-def small(dimension: int) -> st.SearchStrategy[GeometricGraph]:
+@st.composite
+def small(draw: st.DrawFn, dimension: int) -> GeometricGraph:
     """Small: 1 to 9 distinct points of [−3, 3]^d and up to 20 random edges."""
-    edges = st.lists(st.tuples(st.integers(0, 8), st.integers(0, 8)), max_size=20)
-    return st.builds(undirected, distinct_points(dimension, 3, 1, 9), edges)
+    points = draw(distinct_points(dimension, 3, 1, 9))
+    return undirected(points, draw(links(len(points), 0, 20)))
 
 
-def small_directed(dimension: int) -> st.SearchStrategy[DirectedGeometricGraph]:
+@st.composite
+def small_directed(draw: st.DrawFn, dimension: int) -> DirectedGeometricGraph:
     """Small, directed: up to 24 random links, about a third of them two-way."""
+    points = draw(distinct_points(dimension, 3, 1, 9))
+    vertex = st.integers(0, len(points) - 1)
     two_way = st.sampled_from([False, False, True])
-    links = st.lists(st.tuples(st.integers(0, 8), st.integers(0, 8), two_way), max_size=24)
-    return st.builds(directed, distinct_points(dimension, 3, 1, 9), links)
+    return directed(points, draw(sized_lists(st.tuples(vertex, vertex, two_way), 0, 24)))
 
 
-def medium(dimension: int) -> st.SearchStrategy[GeometricGraph]:
+@st.composite
+def medium(draw: st.DrawFn, dimension: int) -> GeometricGraph:
     """Medium: 12 to 20 distinct points of [−4, 4]^d and 30 to 90 random edges."""
-    edges = st.lists(st.tuples(st.integers(0, 19), st.integers(0, 19)), min_size=30, max_size=90)
-    return st.builds(undirected, distinct_points(dimension, 4, 12, 20), edges)
+    points = draw(distinct_points(dimension, 4, 12, 20))
+    return undirected(points, draw(links(len(points), 30, 90)))
 
 
-def medium_directed(dimension: int) -> st.SearchStrategy[DirectedGeometricGraph]:
+@st.composite
+def medium_directed(draw: st.DrawFn, dimension: int) -> DirectedGeometricGraph:
     """Medium, directed: each edge's two arcs, then each arc removed with probability 0.3."""
-
-    def remove_some(graph: GeometricGraph, removals: list[bool]) -> DirectedGeometricGraph:
-        d = graph.to_directed()
-        for (u, v), remove in zip(list(d.arcs()), removals, strict=False):
-            if remove:
-                d.remove_arc(u, v)
-        return d
-
-    removals = st.lists(st.sampled_from([False] * 7 + [True] * 3), min_size=180, max_size=180)
-    return st.builds(remove_some, medium(dimension), removals)
+    graph = draw(medium(dimension)).to_directed()
+    removed = st.sampled_from([False] * 7 + [True] * 3)
+    for u, v in list(graph.arcs()):
+        if draw(removed):
+            graph.remove_arc(u, v)
+    return graph
 
 
 def random_geometric(dimension: int, n: int, degree: int, seed: int) -> GeometricGraph:

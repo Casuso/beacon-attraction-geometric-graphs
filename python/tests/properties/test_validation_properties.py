@@ -22,6 +22,7 @@ from beacon_attraction import (
     VertexInsideSegment,
     Violation,
 )
+from tests.support.graphs import sized_lists
 
 type Point = tuple[int, ...]
 
@@ -93,9 +94,7 @@ def operations(dimension: int, spacing: int, arcs: bool) -> st.SearchStrategy[li
     move = st.tuples(st.just("move"), st.integers(0, 9), point)
     remove = st.tuples(st.just("remove"), ids, ids)
     removals = [remove] * (4 if arcs else 1)
-    return st.lists(
-        st.one_of(*[add_vertex] * 4, *[add_link] * 5, *[move] * 2, *removals), max_size=30
-    )
+    return sized_lists(st.one_of(*[add_vertex] * 4, *[add_link] * 5, *[move] * 2, *removals), 1, 30)
 
 
 def run(dimension: int, decimals: int, ops: list[tuple], directed: bool) -> None:  # type: ignore[type-arg]
