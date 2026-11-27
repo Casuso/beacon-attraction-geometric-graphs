@@ -475,9 +475,9 @@ Both methods return a `Cover`; the method's name says how it was found.
   beacons are swapped for one tree of the pool while one can be.
   - **Cost:** the trees computed, about 13 to 150 times `n` tree vertices on the families
     measured ([`research/cover-heuristics.md`](research/cover-heuristics.md)), so roughly
-    linear. On the benchmark scenarios, on eight threads: 0.15 to 2 s where one beacon covers
-    the graph, up to a million vertices, and 22 to 26 s on the random graphs of a million
-    vertices ([`PERFORMANCE.md`](PERFORMANCE.md), "Covers").
+    linear. On the benchmark scenarios, on eight threads: 10 to 133 ms where one beacon
+    covers the graph, up to a million vertices, found by the kernel test, and 18 to 26 s on
+    the random graphs of a million vertices ([`PERFORMANCE.md`](PERFORMANCE.md), "Covers").
   - **Memory:** the pool's trees, 4 bytes per tree vertex, kept to the end for the swaps.
   - **Quality:** within 1.0 to 1.4 times the minimum on most families of 2,000 vertices; on
     triangulations and grids, one beacon, which is minimum.
