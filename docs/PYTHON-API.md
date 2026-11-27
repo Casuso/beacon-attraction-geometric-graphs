@@ -145,5 +145,31 @@ g.is_in_component_kernel(11)    # whether 11 is in the kernel of its own compone
 - The attracted set stays with attraction: `g.attraction_beacon_tree(b).vertices`, and its
   size `len(...)`.
 
-Still open: the covers, and which neighbor indexes the first version implements (the
-results are the same with any of them).
+## Covers (agreed)
+
+The two covers of the C# API, with the same algorithms and constants (MODEL.md §9): the
+greedy cover's small components of at most 256 vertices take the exact algorithm, and its
+rounds draw 16 random candidates. The cut wheel of MODEL.md §6:
+
+```python
+c = g.minimum_cover()                  # Cover(beacons=(0, 1, 2, 3, 4, 5), lower_bound=6)
+c.beacons                              # (0, 1, 2, 3, 4, 5): ascending
+c.lower_bound                          # 6
+c.is_optimal                           # True: len(c.beacons) == c.lower_bound
+q = g.minimum_cover(time_limit=10)     # the best cover found in about 10 seconds
+gc = g.greedy_cover(time_limit=10)     # the limit stops only the small components' searches
+
+len(c); 3 in c; list(c)                # 6, True, the beacons ascending
+```
+
+- **The time limit is in seconds**, `time_limit: float | None = None`, as Python's timeouts
+  are (`subprocess.run(timeout=5)`). `0` keeps each part's greedy cover, pruned and swapped;
+  a negative limit raises `ValueError`. Without a limit, the size and the lower bound are
+  those of every implementation, and conformance checks them.
+- **`Cover` is a frozen dataclass** with `beacons`, `lower_bound` and the computed
+  `is_optimal`, and the protocols of the attraction results: `len`, `in` and iteration.
+- **No cancellation argument.** Ctrl-C raises `KeyboardInterrupt` in the middle of a pure
+  Python loop, and the time limit returns the best cover so far.
+
+Still open: which neighbor indexes the first version implements (the results are the same
+with any of them).
