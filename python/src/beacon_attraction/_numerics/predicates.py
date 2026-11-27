@@ -27,7 +27,12 @@ class P3Region(Enum):
 
 def p1(pq: Sequence[int], pb: Sequence[int]) -> bool:
     """P1: moving along ``pq`` decreases the distance to the beacon, ``pq·pb > 0``."""
-    return dot(pq, pb) > 0
+    return p1_from_dot(dot(pq, pb))
+
+
+def p1_from_dot(dot_q: int) -> bool:
+    """P1 from the direction's number ``pq·pb``, which a search also needs for P2 and P3."""
+    return dot_q > 0
 
 
 def p2_tangent(dot_q: int, cross_q: int, dot_r: int, cross_r: int) -> int:

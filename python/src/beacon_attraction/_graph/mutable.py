@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 from beacon_attraction._graph.validation import GraphValidator
 from beacon_attraction._graph.view import GraphView, Position
 from beacon_attraction._graph.violations import GraphValidationError, PrecisionExceeded, SelfLoop
+from beacon_attraction._indexes.linear import LinearIndex
 from beacon_attraction._numerics.precision import Coordinate, Precision
 
 
@@ -39,6 +40,7 @@ class MutableGraph:
             self._in_neighbors,
             arc_count=0,
         )
+        self.view.index = LinearIndex(self.view)  # a mutable graph changes too often to index
 
     @property
     def validates(self) -> bool:

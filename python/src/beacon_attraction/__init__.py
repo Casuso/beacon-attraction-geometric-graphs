@@ -4,6 +4,16 @@ predicates (docs/MODEL.md; the Python API is in docs/PYTHON-API.md).
 Everything public is imported from here; the modules beneath are internal.
 """
 
+from beacon_attraction._attraction.results import (
+    AttractionEnd,
+    AttractionForest,
+    AttractionPath,
+    AttractionTree,
+    BeaconEnd,
+    DeadPointEnd,
+    DeadVertexEnd,
+    StuckReason,
+)
 from beacon_attraction._graph.graphs import (
     AttractionGraph,
     DirectedGeometricGraph,
@@ -23,8 +33,15 @@ from beacon_attraction._graph.violations import (
 )
 
 __all__ = [
+    "AttractionEnd",
+    "AttractionForest",
     "AttractionGraph",
+    "AttractionPath",
+    "AttractionTree",
+    "BeaconEnd",
     "CoincidentVertices",
+    "DeadPointEnd",
+    "DeadVertexEnd",
     "DirectedGeometricGraph",
     "DirectedGraph",
     "FrozenDirectedGeometricGraph",
@@ -33,6 +50,7 @@ __all__ = [
     "GraphValidationError",
     "PrecisionExceeded",
     "SelfLoop",
+    "StuckReason",
     "UndirectedGraph",
     "VertexInsideSegment",
     "Violation",

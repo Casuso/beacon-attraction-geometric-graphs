@@ -10,6 +10,8 @@ from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal
 from typing import Self, final
 
+from beacon_attraction._attraction import queries
+from beacon_attraction._attraction.results import AttractionForest, AttractionPath, AttractionTree
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._graph.mutable import MutableGraph
 from beacon_attraction._graph.view import GraphView
@@ -44,6 +46,32 @@ class AttractionGraph:
         self._view.check_vertex(vertex)
         to_decimal = self._view.precision.to_decimal
         return tuple(map(to_decimal, self._view.coordinates[vertex]))
+
+    def attraction_path(self, beacon: int, vertex: int) -> AttractionPath:
+        """The path of ``vertex`` under ``beacon``: the vertices it visits, in travel order, then
+        its end (MODEL.md §6). Only that vertex's steps are computed."""
+        self._view.check_vertex(beacon)
+        self._view.check_vertex(vertex)
+        return queries.path(self._view, beacon, vertex)
+
+    def attraction_tree(self, beacon: int, vertex: int) -> AttractionTree:
+        """The tree ``vertex`` belongs to under ``beacon``: every vertex with the same end. It
+        costs that tree and its neighbors only."""
+        self._view.check_vertex(beacon)
+        self._view.check_vertex(vertex)
+        return queries.tree(self._view, beacon, vertex)
+
+    def attraction_beacon_tree(self, beacon: int) -> AttractionTree:
+        """The tree of ``beacon`` itself: its vertices are the attracted set ``A_V(b)``. It costs
+        that tree and its neighbors only, at most ``O(E)``."""
+        self._view.check_vertex(beacon)
+        return queries.beacon_tree(self._view, beacon)
+
+    def attraction_forest(self, beacon: int) -> AttractionForest:
+        """Every vertex's next vertex and end under ``beacon``: one steepest step per vertex,
+        ``O(E)``. Its trees cover every vertex once."""
+        self._view.check_vertex(beacon)
+        return queries.forest(self._view, beacon)
 
 
 class UndirectedGraph(AttractionGraph):

@@ -1,8 +1,12 @@
 """What the algorithms read from a graph: the counterpart of C#'s ``IGraphView``."""
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from beacon_attraction._numerics.precision import Precision
+
+if TYPE_CHECKING:
+    from beacon_attraction._indexes.search import NeighborIndex
 
 type Position = tuple[int, ...]
 """A vertex position in scaled coordinates, ``value × 10ᵏ`` (MODEL.md §8.1)."""
@@ -14,7 +18,8 @@ class GraphView:
     The algorithms work on arcs: a step from ``u`` follows an arc ``u→v``. An undirected graph
     has both arcs of every edge, so its in-neighbors are its out-neighbors, the same lists. A
     mutable graph keeps one view and changes its lists in place; a frozen copy's view holds
-    tuples and keeps the vertices in order of out-degree.
+    tuples and keeps the vertices in order of out-degree. Its ``index`` finds the steps: the
+    graph sets it right after creating the view, since the index reads the view.
     """
 
     __slots__ = (
@@ -24,9 +29,12 @@ class GraphView:
         "dimension",
         "directed",
         "in_neighbors",
+        "index",
         "out_neighbors",
         "precision",
     )
+
+    index: NeighborIndex
 
     def __init__(
         self,
