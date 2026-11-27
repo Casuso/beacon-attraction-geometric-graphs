@@ -62,7 +62,7 @@ Checked for **every beacon** of each graph.
 | The minimum cover attracts every vertex and has the size of a minimum cover. | brute force over sets of beacons, from the attracted sets | Small and Medium, undirected and directed | `CoverProperties.MinimumCover_IsMinimum…` |
 | With no time to search, the exact algorithm still returns a cover, and its lower bound and size bracket the minimum. Only for implementations with a time limit. | the brute force | Small and Medium | same |
 | The greedy cover attracts every vertex; each of its beacons attracts a vertex that no other of its beacons attracts; the minimum lies between its lower bound and its size. | the attracted sets, and the brute force | Small and Medium, undirected and directed | `CoverProperties.GreedyCover_IsAnIrredundantCover…` |
-| The mutable graph, its frozen copy, its precomputed copy and its directed copy give the same covers. For the minimum cover, only for implementations whose cover does not depend on the form. | the mutable graph | Medium | `EveryFormOfTheGraph_GivesTheSameMinimumCover`, `…GreedyCover` |
+| The mutable graph, its frozen copy, its precomputed copy and its directed copy give the same covers. For the minimum cover and the greedy cover's small components, only for implementations whose minimum cover does not depend on the form. | the mutable graph | Medium | `EveryFormOfTheGraph_GivesTheSameMinimumCover`, `…GreedyCover` |
 
 ## Directed graphs (MODEL.md §2, M1)
 

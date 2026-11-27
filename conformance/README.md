@@ -13,7 +13,7 @@ the expected values. The behavior being tested is specified in
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
-| `covers/` | the size of a minimum cover; the greedy cover's beacons, and the generator of its random draws |
+| `covers/` | the size of a minimum cover; the greedy cover's size and lower bound, and the generator of its random draws |
 
 These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
 including hubs of 64 neighbors from 2D to 6D, so that every implementation's neighbor index
@@ -222,12 +222,13 @@ connected, in a directed graph), listed by smallest vertex id. Runners compare i
 minimum covers, so runners check the size of the one they find, and that its beacons
 attract every vertex.
 
-`greedy-covers.json` fixes the greedy cover (MODEL.md §9, "Greedy cover algorithm"). Every
-step is specified, random draws included, so runners check the beacons themselves (ascending)
-and the lower bound:
+`greedy-covers.json` fixes the greedy cover without a time limit (MODEL.md §9, "Greedy cover
+algorithm"): its size and its lower bound. Components of at most 256 vertices get a minimum
+cover, which can be any of them; larger ones follow specified steps, random draws included.
+Runners also check that the beacons attract every vertex:
 
 ```json
-{"name": "...", "graph": { ... }, "expected": {"beacons": [11, 13, 18, 30, 34, 71], "lower_bound": 4}}
+{"name": "...", "graph": { ... }, "expected": {"cover_size": 27, "lower_bound": 21}}
 ```
 
 `random-draws.json` fixes the generator of those draws, SplitMix64 (MODEL.md §9, "Random

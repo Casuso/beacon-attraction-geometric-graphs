@@ -60,8 +60,17 @@ internal static class MinimumCovers
         return new Cover(beacons, lowerBound);
     }
 
-    /// <summary>The cover of one component, given by its vertices, ascending.</summary>
-    private static Cover ComponentCover(
+    /// <summary>
+    /// The minimum cover of one component, given by its vertices, ascending, or with a time
+    /// limit the best cover found and a lower bound. <see cref="GreedyCovers"/> uses it for
+    /// small components.
+    /// </summary>
+    /// <param name="graph">The graph.</param>
+    /// <param name="component">The component's vertices, ascending.</param>
+    /// <param name="start">When the cover query began, as a <see cref="Stopwatch"/> timestamp.</param>
+    /// <param name="timeLimit">How long after <paramref name="start"/> the searches stop.</param>
+    /// <param name="parallel">Options for the kernel tests and the attracted sets.</param>
+    public static Cover ComponentCover(
         IGraphView graph, int[] component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
     {
         // One beacon covers the component exactly when it is a kernel vertex (MODEL.md §6, result 7).

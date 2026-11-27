@@ -428,9 +428,9 @@ empty graph's minimum cover is empty. A graph can have several minimum covers: a
 implementation returns one, and conformance checks only the cover number. Finding a
 minimum cover is NP-hard (thesis, chapter 5, by a reduction from Set Cover), so the exact
 algorithm (§9) is meant for small graphs. For large graphs, the **greedy cover** (§9)
-computes only some attraction trees. Its every step is fixed, so every implementation
-returns the same greedy cover, and conformance checks its beacons. The **attractors** of a
-vertex `v` are the beacons that attract it: the `b` with `v ∈ A_V(b)`.
+computes only some attraction trees, except in components small enough for the exact
+algorithm. Without a time limit its size is fixed, and conformance checks it. The
+**attractors** of a vertex `v` are the beacons that attract it: the `b` with `v ∈ A_V(b)`.
 
 6. **Components.** Attraction never leaves a component, so a minimum cover is the union of
    a minimum cover of each component, and the cover number is the sum of theirs.
@@ -737,10 +737,15 @@ goes. The **pool** holds the beacons whose trees have been computed; it starts e
 is **covered** once a chosen beacon attracts it. For a component `C` of `n` vertices, with
 `k = 16`:
 
-1. **Seeds.** Order the vertices of `C` by out-degree, fewest first, the smaller id first on
+1. **Small components.** A component of at most 256 vertices gets the exact algorithm's
+   cover, which tests its kernel first. The steps below are for larger components.
+2. **One beacon.** Test the component's kernel candidates in ascending order with the
+   early-exit test, as in step 1 of the exact algorithm. The first that passes is the cover,
+   minimum (§6, result 7), and the steps below are skipped.
+3. **Seeds.** Order the vertices of `C` by out-degree, fewest first, the smaller id first on
    ties. A vertex with few out-neighbors tends to have few attractors, so the hardest come
    first.
-2. **Rounds**, while some vertex is uncovered:
+4. **Rounds**, while some vertex is uncovered:
    1. The **seed** is the first uncovered vertex in that order.
    2. Its candidates are the seed, its out-neighbors (each attracts it, §6, result 8) and
       `k` vertices drawn at random (below). Each candidate outside the pool joins it, and its
@@ -748,16 +753,23 @@ is **covered** once a chosen beacon attracts it. For a component `C` of `n` vert
    3. Choose the beacon of the pool that attracts the most uncovered vertices, the smallest
       id on ties, and cover its vertices. It covers at least one, since the seed is in the
       pool. A seed left uncovered is the seed of the next round too.
-3. **Prune.** Walk the chosen beacons from the last chosen to the first, and remove each one
+5. **Prune.** Walk the chosen beacons from the last chosen to the first, and remove each one
    whose vertices are all attracted by the other beacons left.
-4. **Swaps.** Walk the pool in ascending id, and take each beacon `p` outside the cover at
+6. **Swaps.** Walk the pool in ascending id, and take each beacon `p` outside the cover at
    that point. Add `p` to the cover. Then walk the beacons of the cover that attract a vertex
    `p` attracts, in ascending id, and remove each one whose vertices are all attracted by the
    other beacons left, `p` among them. If two or more were removed, the cover keeps `p`, one
    beacon smaller at least; otherwise it goes back to what it was. Repeat the walk until one
    changes nothing.
-5. **Result.** The beacons left. The lower bound is 1, or the number of vertices of `C` that
-   no arc leaves, if larger: such a vertex is attracted only by itself.
+7. **Result.** The beacons left. No single beacon covers `C`, so the lower bound is 2, or the
+   number of vertices of `C` that no arc leaves, if larger: such a vertex is attracted only
+   by itself.
+
+An implementation may stop the small components' searches after a time limit, as in the exact
+algorithm, and keep the best covers found, with their lower bounds. Without a limit, the
+greedy cover's size and lower bound are fixed: the small components' covers are minimum, and
+every step of the larger ones' is specified, so conformance checks the size and the lower
+bound. Which minimum cover a small component gets is not fixed, as in the exact algorithm.
 
 **Random draws.** Each component has its own SplitMix64 generator (Steele, Lea and Flood,
 2014), starting at state 0. A draw advances the generator and takes the vertex at position
@@ -775,11 +787,9 @@ z ← z ⊕ (z >> 31)
 From state 0, the first three outputs are `0xE220A8397B1DCDAF`, `0x6E789E6AA1B965F4` and
 `0x06C45D188009454F`.
 
-The algorithm tests no kernel. A component with a kernel vertex gets a single beacon when the
-pool finds one, which is almost certain when kernel vertices are common (as in
-triangulations), but can fail when they are rare.
-
-**Cost.** Each tree is computed at most once, so the trees cost at most what the exact
+**Cost.** The kernel test costs one step per vertex for a passing candidate, and usually a
+few for a failing one, which stops at its first failing vertex. Each tree is computed at most
+once, so the trees cost at most what the exact
 algorithm's attracted sets cost, `O(|C|·E_C)` by linear scan. A swap walk reads each tree of
 the pool about once, and each swap makes the cover smaller, so there are at most as many
 walks as chosen beacons, plus one; two or three in practice. The pool stays small: on the

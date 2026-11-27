@@ -6,7 +6,9 @@ prototypes and raw data stayed in the session's scratchpad; this note keeps the 
 numbers.
 
 **Outcome:** the recommended algorithm (section 4) became `GreedyCover`, specified in MODEL.md
-§9 with `k = 16` and SplitMix64 for the random draws.
+§9 with `k = 16` and SplitMix64 for the random draws. It later gained a first step, the kernel
+test of `MinimumCover`, which closes the gap on small kernels (section 5), and sends the
+components of at most 256 vertices to the exact algorithm.
 
 The questions:
 1. Which heuristics are worth considering: general set-cover heuristics, and geometric ones?

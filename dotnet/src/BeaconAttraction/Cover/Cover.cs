@@ -28,7 +28,7 @@ public sealed class Cover
     /// <summary>
     /// Whether the cover is proven minimum: it has <see cref="LowerBound"/> beacons. Always so
     /// for <see cref="IAttractionGraph.MinimumCover"/> without a time limit; for a greedy cover,
-    /// only in easy cases, such as one beacon per component.
+    /// when its large components have one or two beacons each.
     /// </summary>
     public bool IsOptimal => Beacons.Count == LowerBound;
 }

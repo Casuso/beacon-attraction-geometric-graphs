@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BeaconAttraction.Parallelism;
 
 namespace BeaconAttraction;
@@ -9,8 +10,11 @@ namespace BeaconAttraction;
 /// cost follows the trees computed rather than the square of its size.
 /// </summary>
 /// <remarks>
-/// Each component is a set cover in its own numbering (vertex <c>component[i]</c> is
-/// <c>i</c>), covered by <see cref="GreedySetCover"/>:
+/// A component of at most <see cref="ExactUpTo"/> vertices gets the exact cover of
+/// <see cref="MinimumCovers"/>, which tests its kernel first. A larger one with a kernel vertex
+/// is covered by its smallest one, found by the same early-exit test. Any other component is a
+/// set cover in its own numbering (vertex <c>component[i]</c> is <c>i</c>), covered by
+/// <see cref="GreedySetCover"/>:
 /// <list type="bullet">
 /// <item>set <c>i</c> is the attracted set of vertex <c>i</c>, one beacon tree computed when the
 /// greedy asks for it, and element <c>i</c> is that vertex;</item>
@@ -21,15 +25,34 @@ namespace BeaconAttraction;
 /// </remarks>
 internal static class GreedyCovers
 {
+    /// <summary>
+    /// The components of at most this many vertices get the exact cover (MODEL.md §9, step 1):
+    /// at that size its tree per vertex costs at most 65,536 tree vertices and its sets 16 KB,
+    /// a few times the greedy's trees, for a minimum cover.
+    /// </summary>
+    public const int ExactUpTo = 256;
+
     /// <summary>The greedy cover, with its lower bound.</summary>
     /// <param name="graph">The graph.</param>
-    /// <param name="parallel">
-    /// With these options, the components are covered in parallel, and within each one the trees
-    /// of each round; the thread limit holds for all of them together. The token cancels any
-    /// stage.
+    /// <param name="timeLimit">
+    /// How long after the call began the small components' searches stop;
+    /// <see langword="null"/> for no limit. The greedy on the larger components always runs in
+    /// full.
     /// </param>
-    public static Cover GreedyCover(IGraphView graph, ParallelOptions? parallel)
+    /// <param name="parallel">
+    /// With these options, the components are covered in parallel, and within each one its
+    /// kernel tests and its trees; the thread limit holds for all of them together. The token
+    /// cancels any stage.
+    /// </param>
+    public static Cover GreedyCover(IGraphView graph, TimeSpan? timeLimit, ParallelOptions? parallel)
     {
+        if (timeLimit < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeLimit), timeLimit, "The time limit cannot be negative.");
+        }
+
+        var start = Stopwatch.GetTimestamp();
+        var limit = timeLimit ?? TimeSpan.MaxValue;
         var shared = ParallelLoop.WithSharedLimit(parallel);   // the loops below nest
 
         // Each component writes only its own cover. Their costs differ a lot, from an isolated
@@ -39,7 +62,7 @@ internal static class GreedyCovers
         ParallelLoop.For(
             components.Length,
             shared,
-            i => covers[i] = ComponentCover(graph, components[i], shared),
+            i => covers[i] = ComponentCover(graph, components[i], start, limit, shared),
             minParallelCount: 2);
 
         var beacons = covers.SelectMany(cover => cover.Beacons);
@@ -48,8 +71,22 @@ internal static class GreedyCovers
     }
 
     /// <summary>The cover of one component, given by its vertices, ascending.</summary>
-    private static Cover ComponentCover(IGraphView graph, int[] component, ParallelOptions? parallel)
+    private static Cover ComponentCover(
+        IGraphView graph, int[] component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
     {
+        if (component.Length <= ExactUpTo)
+        {
+            return MinimumCovers.ComponentCover(graph, component, start, timeLimit, parallel);
+        }
+
+        // One beacon covers the component exactly when it is a kernel vertex (MODEL.md §6,
+        // result 7). The early-exit test is cheap next to the trees the rounds would compute.
+        var kernelVertex = Kernels.SmallestKernelVertex(graph, component, parallel);
+        if (kernelVertex >= 0)
+        {
+            return new Cover([kernelVertex], lowerBound: 1);
+        }
+
         var token = parallel?.CancellationToken ?? CancellationToken.None;
         var seeds = Seeds(graph, component);
         var greedy = new GreedySetCover(
@@ -66,7 +103,7 @@ internal static class GreedyCovers
     }
 
     /// <summary>
-    /// The component's vertices, as indices, fewest out-neighbors first (MODEL.md §9, step 1).
+    /// The component's vertices, as indices, fewest out-neighbors first (MODEL.md §9, step 3).
     /// The sort is stable, so ties keep the ascending indices, which are the ascending ids.
     /// </summary>
     private static int[] Seeds(IGraphView graph, int[] component) =>
@@ -117,12 +154,13 @@ internal static class GreedyCovers
     }
 
     /// <summary>
-    /// No cover of the component has fewer beacons than this: one, or its vertices that no arc
-    /// leaves, if more. Such a vertex is attracted only by itself (MODEL.md §9, step 5).
+    /// No cover of the component, which has no kernel vertex, has fewer beacons than this: two,
+    /// or its vertices that no arc leaves, if more. Such a vertex is attracted only by itself
+    /// (MODEL.md §9, step 7).
     /// </summary>
     private static int LowerBound(IGraphView graph, int[] component)
     {
         var sinks = component.Count(v => graph.OutNeighborSpan(v).Length == 0);
-        return Math.Max(1, sinks);
+        return Math.Max(2, sinks);
     }
 }

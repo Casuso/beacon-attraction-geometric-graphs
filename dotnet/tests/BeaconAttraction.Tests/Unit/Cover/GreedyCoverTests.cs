@@ -13,6 +13,60 @@ public class GreedyCoverTests
     }
 
     [Fact]
+    public void AGraphWithAKernel_IsCoveredByItsSmallestKernelVertex()
+    {
+        // (0,0) – (2,3) – (4,0): only the middle vertex attracts both ends.
+        var g = new GeometricGraph(2, 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(2, 3);
+        g.AddVertex(4, 0);
+        g.AddEdge(0, 1);
+        g.AddEdge(1, 2);
+
+        var cover = g.GreedyCover();
+
+        Assert.Equal([1], cover.Beacons);
+        Assert.Equal(1, cover.LowerBound);
+    }
+
+    [Fact]
+    public void NegativeTimeLimit_Throws()
+    {
+        var g = new GeometricGraph(2, 0);
+        g.AddVertex(0, 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => g.GreedyCover(TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact]
+    public void CutWheel_IsSmall_SoItGetsAMinimumCover()
+    {
+        // MODEL.md §6, result 9: the rim, 6 beacons, is a minimum cover. The wheel has 12
+        // vertices, at most 256, so it gets the exact cover, proven minimum.
+        const int spokes = 6;
+        var g = new GeometricGraph(2, 0);
+        foreach (var radius in new[] { 1000, 60 })
+        {
+            for (var i = 0; i < spokes; i++)
+            {
+                var angle = 2 * Math.PI * i / spokes;
+                g.AddVertex((decimal)Math.Round(radius * Math.Cos(angle)), (decimal)Math.Round(radius * Math.Sin(angle)));
+            }
+        }
+
+        for (var i = 0; i < spokes; i++)
+        {
+            g.AddEdge(i, (i + 1) % spokes);
+            g.AddEdge(i, spokes + i);
+        }
+
+        var cover = g.GreedyCover();
+
+        Assert.Equal([0, 1, 2, 3, 4, 5], cover.Beacons);
+        Assert.True(cover.IsOptimal);
+    }
+
+    [Fact]
     public void ADisconnectedGraph_GetsABeaconPerComponent()
     {
         // Two separate acute triangles: every vertex of each attracts all of it.

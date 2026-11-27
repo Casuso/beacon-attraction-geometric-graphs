@@ -107,7 +107,7 @@ public class CancellationTests
         "ComponentKernel" => g.ComponentKernel(center, parallel),
         "IsInComponentKernel" => g.IsInComponentKernel(center, parallel),
         "MinimumCover" => g.MinimumCover(parallel: parallel),
-        "GreedyCover" => g.GreedyCover(parallel),
+        "GreedyCover" => g.GreedyCover(parallel: parallel),
         _ => throw new ArgumentException($"Unknown query '{query}'.", nameof(query)),
     };
 

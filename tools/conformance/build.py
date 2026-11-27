@@ -578,57 +578,35 @@ def greedy(name, desc, spec, check=lambda cover, stats: True):
     stats = {}
     cover = G.greedy_cover(stats=stats)
     assert check(cover, stats), (name, cover, stats)
-    if name in COVER_GRAPHS:
-        assert len(cover["beacons"]) >= COVER_GRAPHS[name][1] >= cover["lower_bound"], name
+    if name in COVER_GRAPHS:  # components of at most 256 vertices: the minimum cover
+        assert cover == {"cover_size": COVER_GRAPHS[name][1], "lower_bound": COVER_GRAPHS[name][1]}, name
     return {"name": name, "description": desc, "graph": spec, "expected": cover}
 
 
-def size(cover):
-    return len(cover["beacons"])
+def exercises(*keys):
+    return lambda cover, stats: all(stats[key] >= 1 for key in keys)
 
 
-greedy_cases = [
-    greedy("empty", "The empty graph: no beacon.", COVER_GRAPHS["empty"][0]),
-    greedy("single-vertex", "A single vertex: its first round chooses it.", COVER_GRAPHS["single-vertex"][0]),
-    greedy("acute-triangle", "Acute triangle: every vertex is in the kernel, so the first round covers all of it.",
-           COVER_GRAPHS["acute-triangle"][0], lambda cover, stats: size(cover) == 1 and stats["rounds"] == 1),
-    greedy("playground", "The explainer playground graph: the first round's pool holds a vertex of its kernel {5, 8}, "
-           "which covers it alone.", COVER_GRAPHS["playground"][0], lambda cover, stats: cover["beacons"] in ([5], [8])),
-    greedy("components-mixed", "Three components, each with its own generator from state 0: one beacon each.",
-           COVER_GRAPHS["components-mixed"][0], lambda cover, stats: size(cover) == 3 and cover["lower_bound"] == 3),
-    greedy("cut-wheel-12", "The cut wheel with 6 spokes: each inner vertex is attracted only by itself and its rim vertex, "
-           "so a cover needs 6 beacons.", COVER_GRAPHS["cut-wheel-12"][0], lambda cover, stats: size(cover) == 6),
-    greedy("grid-5x5", "A 5×5 grid: the cover has 5 beacons, as a minimum cover does.", COVER_GRAPHS["grid-5x5"][0],
-           lambda cover, stats: size(cover) == 5),
-    greedy("search-beats-greedy", "The graph where a greedy over every attracted set takes one beacon more than the minimum "
-           "of 3: this greedy finds 3.", COVER_GRAPHS["search-beats-greedy"][0], lambda cover, stats: size(cover) == 3),
-    greedy("directed-out-star", "Directed: four arcs leave a center. No arc leaves a leaf, so each leaf must be a beacon: the "
-           "lower bound is 4, and the cover meets it.", COVER_GRAPHS["directed-out-star"][0],
-           lambda cover, stats: cover == {"beacons": [1, 2, 3, 4], "lower_bound": 4}),
-    greedy("directed-two-sinks", "Directed: vertex 1 sends arcs to 0 and 2, which send none: both are beacons, and either "
-           "one attracts 1.", COVER_GRAPHS["directed-two-sinks"][0],
-           lambda cover, stats: cover == {"beacons": [0, 2], "lower_bound": 2}),
-    greedy("random-geometric-2d", "120 random points in 2D at average degree 6. A seed is left uncovered and is the seed of "
-           "the next round too, and draws hit beacons already in the pool.", COVER_GRAPHS["random-geometric-2d"][0],
-           lambda cover, stats: stats["seed_again"] >= 1 and stats["drawn_known"] >= 1),
-    greedy("directed-random-geometric-2d", "The same graph, each edge one arc either way or both arcs.",
-           COVER_GRAPHS["directed-random-geometric-2d"][0]),
-    greedy("random-geometric-3d", "80 random points in 3D at average degree 8.", COVER_GRAPHS["random-geometric-3d"][0]),
-    greedy("random-geometric-2d-sparse", "60 random points in 2D at average degree 3: many small components.",
-           COVER_GRAPHS["random-geometric-2d-sparse"][0]),
-    greedy("random-geometric-2d-300", "300 random points in 2D at average degree 6: the prune removes a chosen beacon.",
-           random_geometric_spec(300, 2, 6, seed=9100), lambda cover, stats: stats["pruned"] >= 1),
-    greedy("random-geometric-2d-300-sparse", "300 random points in 2D at average degree 4: the prune removes a chosen "
-           "beacon, and swaps replace two or more beacons by one, after many tries undone.",
-           random_geometric_spec(300, 2, 4, seed=9101),
-           lambda cover, stats: stats["pruned"] >= 1 and stats["swaps"] >= 1 and stats["swaps_undone"] >= 1),
-    greedy("directed-random-geometric-2d-300-sparse", "The same graph, each edge one arc either way or both arcs.",
-           random_geometric_spec(300, 2, 4, seed=9101, directed=True)),
-    greedy("random-geometric-3d-200", "200 random points in 3D at average degree 6.",
-           random_geometric_spec(200, 3, 6, seed=9102)),
+greedy_cases = [greedy(name, f"Every component has at most 256 vertices, so the cover is minimum: the case of "
+                             f"covers.json of the same name.", COVER_GRAPHS[name][0])
+                for name in ["empty", "single-vertex", "playground", "components-mixed", "cut-wheel-12", "grid-5x5",
+                             "search-beats-greedy", "directed-out-star", "random-geometric-2d", "random-geometric-2d-sparse"]]
+greedy_cases += [
+    greedy("random-geometric-2d-500", "500 random points in 2D at average degree 5: a component of 364 vertices takes the "
+           "greedy, where seeds are tried again and the prune removes beacons; 17 smaller ones get their minimum cover.",
+           random_geometric_spec(500, 2, 5, seed=9200), exercises("large", "exact", "seed_again", "drawn_known", "pruned")),
+    greedy("directed-random-geometric-2d-500", "The same graph, each edge one arc either way or both arcs: swaps replace "
+           "two or more beacons by one.", random_geometric_spec(500, 2, 5, seed=9200, directed=True),
+           exercises("large", "pruned", "swaps", "swaps_undone")),
+    greedy("random-geometric-2d-600", "600 random points in 2D at average degree 6: one component of 586 vertices, where "
+           "the prune removes a beacon and a swap replaces two.", random_geometric_spec(600, 2, 6, seed=9201),
+           exercises("large", "pruned", "swaps")),
+    greedy("random-geometric-3d-400", "400 random points in 3D at average degree 7: one component of 388 vertices, with "
+           "swaps.", random_geometric_spec(400, 3, 7, seed=9202), exercises("large", "swaps")),
 ]
-write("covers/greedy-covers.json", "The greedy cover (MODEL.md §9, \"Greedy cover algorithm\"): its beacons, ascending, and "
-      "its lower bound. Every step is specified, so only these beacons pass.", greedy_cases)
+write("covers/greedy-covers.json", "The greedy cover without a time limit (MODEL.md §9, \"Greedy cover algorithm\"): its "
+      "size and its lower bound. Components of at most 256 vertices get a minimum cover, which can be any of them.",
+      greedy_cases)
 
 
 # ---------------- random draws ----------------

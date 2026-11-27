@@ -30,5 +30,5 @@ public class GreedyCoverBenchmarks
     }
 
     [Benchmark]
-    public int GreedyCover() => _graph.GreedyCover(_parallel).Beacons.Count;
+    public int GreedyCover() => _graph.GreedyCover(parallel: _parallel).Beacons.Count;
 }

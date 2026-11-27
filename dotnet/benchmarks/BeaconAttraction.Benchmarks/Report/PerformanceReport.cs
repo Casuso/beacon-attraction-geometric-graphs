@@ -138,8 +138,8 @@ internal static class PerformanceReport
         }
 
         var greedy = Median(runs, () => frozen.GreedyCover());
-        var greedyEight = Median(runs, () => frozen.GreedyCover(_eight));
-        var greedyCover = frozen.GreedyCover(_eight);
+        var greedyEight = Median(runs, () => frozen.GreedyCover(parallel: _eight));
+        var greedyCover = frozen.GreedyCover(parallel: _eight);
         Console.WriteLine($"| `{name}` | {scenario.VertexCount:N0} | {scenario.Links.Length:N0} | {minimumColumns} | " +
                           $"{Time(greedy)} / {Time(greedyEight)} | {greedyCover.Beacons.Count:N0} |");
     }

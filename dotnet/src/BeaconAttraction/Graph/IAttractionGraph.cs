@@ -133,19 +133,28 @@ public interface IAttractionGraph
 
     /// <summary>
     /// A greedy cover (MODEL.md §9, "Greedy cover algorithm"): beacons that together attract
-    /// every vertex, ascending, for graphs too large for <see cref="MinimumCover"/>. Each
-    /// component gets a greedy over a pool of beacon trees, computed as it goes, then loses its
-    /// redundant beacons and swaps two or more of them for one tree of the pool. Its cost
-    /// follows the trees computed, typically linear in the graph's size. The cover is usually
-    /// larger than a minimum one, and its <see cref="BeaconAttraction.Cover.LowerBound"/> is
-    /// weak: one per component, or its vertices that no arc leaves if more.
+    /// every vertex, ascending, for graphs too large for <see cref="MinimumCover"/>. A component
+    /// of at most 256 vertices gets a minimum cover, as from <see cref="MinimumCover"/>. A larger
+    /// one with a kernel vertex gets its smallest one; any other, a greedy over a pool of beacon
+    /// trees, computed as it goes, that then loses its redundant beacons and swaps two or more
+    /// of them for one tree of the pool. Its cost follows the trees computed, typically linear
+    /// in the graph's size. A large component's cover is usually larger than a minimum one, and
+    /// its share of <see cref="BeaconAttraction.Cover.LowerBound"/> is weak: two, or its
+    /// vertices that no arc leaves if more.
     /// </summary>
+    /// <param name="timeLimit">
+    /// <see langword="null"/> (the default) searches each small component until its cover is
+    /// proven minimum. With a limit, those searches stop once that much time has passed since
+    /// the call began, and keep the best covers found; the greedy on the larger components
+    /// always runs in full, so a call can take longer than the limit.
+    /// </param>
     /// <param name="parallel">
     /// <see langword="null"/> (the default) runs sequentially. Options cover the components in
-    /// parallel, and compute the trees of each round in parallel; the thread limit holds for the
-    /// whole call. The rounds, the pruning and the swaps are sequential. The cover is the same
-    /// either way.
+    /// parallel, and compute the trees of each round, or each small component's attracted
+    /// sets, in parallel; the thread limit holds for the whole call. The cover is the same
+    /// either way, when there is no time limit.
     /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeLimit"/> is negative.</exception>
     /// <exception cref="OperationCanceledException">The token in <paramref name="parallel"/> was cancelled.</exception>
-    Cover GreedyCover(ParallelOptions? parallel = null);
+    Cover GreedyCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);
 }

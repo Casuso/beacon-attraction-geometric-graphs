@@ -345,8 +345,8 @@ internal sealed class MutableGraph : IGraphView
     public Cover MinimumCover(TimeSpan? timeLimit, ParallelOptions? parallel) =>
         Unchanged(Version, Covers.MinimumCover(this, timeLimit, parallel));
 
-    public Cover GreedyCover(ParallelOptions? parallel) =>
-        Unchanged(Version, Covers.GreedyCover(this, parallel));
+    public Cover GreedyCover(TimeSpan? timeLimit, ParallelOptions? parallel) =>
+        Unchanged(Version, Covers.GreedyCover(this, timeLimit, parallel));
 
     public ReadOnlyMemory<int> VerticesByOutDegree() => this.SortByOutDegree([.. Enumerable.Range(0, VertexCount)]);
 

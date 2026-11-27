@@ -429,7 +429,7 @@ quick.IsOptimal                                             // false when the se
 
 var greedy = graph.GreedyCover();  // a greedy cover, for large graphs (MODEL.md §9)
 greedy.Beacons                     // [0, 1, 2, 3, 4, 5]: the rim here too
-greedy.LowerBound                  // 1: weak, one per component
+greedy.LowerBound                  // 2: no single beacon covers the wheel
 ```
 
 (The cut wheel of MODEL.md §6, result 9, with six spokes: the rim is a minimum cover.)
@@ -443,7 +443,7 @@ public sealed class Cover
 }
 
 Cover MinimumCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);   // on IAttractionGraph
-Cover GreedyCover(ParallelOptions? parallel = null);                                // on IAttractionGraph
+Cover GreedyCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null);    // on IAttractionGraph
 ```
 
 Both methods return a `Cover`; the method's name says how it was found.
@@ -461,12 +461,18 @@ Both methods return a `Cover`; the method's name says how it was found.
   part keeps its greedy cover, a quick cover with a proven gap. Without a limit, the call
   returns a minimum cover, however long it takes. A negative limit throws
   `ArgumentOutOfRangeException`.
-- **`GreedyCover`: a greedy, for large graphs** (MODEL.md §9). Each component gets a greedy
-  over a pool of beacon trees, computed as it goes. Each round adds the trees of the
-  uncovered vertex with the fewest out-neighbors, of its out-neighbors and of 16 vertices
-  drawn at random, then takes the pool's beacon that attracts the most uncovered vertices.
-  Then the redundant beacons go, and two or more beacons are swapped for one tree of the
-  pool while one can be. No kernel is tested.
+- **`GreedyCover`: a greedy, for large graphs** (MODEL.md §9). Each component takes one of
+  three routes:
+  - **At most 256 vertices:** `MinimumCover`'s exact cover, kernel test first. At that size
+    a tree per vertex costs at most 65,536 tree vertices and the sets 16 KB.
+  - **Larger, with a kernel vertex:** its smallest one, found by the same early-exit test.
+  - **Larger, without one:** the greedy below.
+
+  The greedy works over a pool of beacon trees, computed as it goes. Each
+  round adds the trees of the uncovered vertex with the fewest out-neighbors, of its
+  out-neighbors and of 16 vertices drawn at random, then takes the pool's beacon that
+  attracts the most uncovered vertices. Then the redundant beacons go, and two or more
+  beacons are swapped for one tree of the pool while one can be.
   - **Cost:** the trees computed, about 13 to 150 times `n` tree vertices on the families
     measured ([`research/cover-heuristics.md`](research/cover-heuristics.md)), so roughly
     linear. On the benchmark scenarios, on eight threads: 0.15 to 2 s where one beacon covers
@@ -475,9 +481,12 @@ Both methods return a `Cover`; the method's name says how it was found.
   - **Memory:** the pool's trees, 4 bytes per tree vertex, kept to the end for the swaps.
   - **Quality:** within 1.0 to 1.4 times the minimum on most families of 2,000 vertices; on
     triangulations and grids, one beacon, which is minimum.
-  - **Lower bound:** weak. One per component, or its vertices that no arc leaves, which only
-    themselves attract, if more. So `IsOptimal` holds only in easy cases, such as one beacon
-    per component.
+  - **Lower bound:** a small component's is its search's, as in `MinimumCover`; a large one
+    with a kernel vertex has one. For any other, two, or its vertices that no arc leaves,
+    which only themselves attract, if more. So a large component's cover is proven minimum
+    when it has one or two beacons, and rarely otherwise.
+  - **The time limit** works as `MinimumCover`'s, for the small components' searches only;
+    the greedy on the large ones always runs in full.
 - **Cancellation** throws `OperationCanceledException`, as everywhere ("Parallel
   execution"). The token is checked at each beacon tree, at each pass of the reductions and
   at each node of the search; in the greedy, at each round and each swap tried. The time
@@ -485,8 +494,8 @@ Both methods return a `Cover`; the method's name says how it was found.
   token for nothing.
 - **The same cover** every time: sequential or parallel, mutable or frozen, steps computed
   or precomputed, undirected or as a directed copy (for `MinimumCover`, without a time
-  limit). Which minimum cover `MinimumCover` returns is not part of the spec: conformance
-  checks only its size. The greedy cover is: conformance checks its beacons.
+  limit). Which minimum cover a small component gets is not part of the spec: conformance
+  checks only the covers' sizes and lower bounds.
 - **Disconnected graphs** get a cover of every component; `Kernel()` is empty for them.
 
 Internals (folder `Cover/`, namespace `BeaconAttraction`):
@@ -845,7 +854,7 @@ How each method runs in parallel (internal; thresholds tuned by benchmarks):
 | `Kernel`, `ComponentKernel` | Candidates in parallel (from 64 candidates), handed out by `Parallel.For`. Each worker thread has its own move-to-front list (no sharing; two arrays of the graph's size per thread). Each candidate writes only its own entry; the kernel is sorted at the end. |
 | `IsInKernel(b)`, `IsInComponentKernel(b)` | The first 128 witnesses sequentially, fewest out-neighbors first (failing candidates fail at the first witnesses or test hundreds); if `b` survives, the rest in parallel (from 64 witnesses, `ParallelLoop.Any`), all stopped at the first failure. |
 | `MinimumCover` | The components in parallel (from two: their costs differ a lot, from an isolated vertex to a component that needs the search), each writing only its own cover, joined in component order. Within a component: the kernel candidates one at a time, ascending, each as `IsInKernel(b)`; the attracted sets in parallel over the beacons (from 64, like the kernel's candidates: a beacon tree can cost as much as a candidate), each beacon tree sequential and writing only its own set. The reductions and each part's search are sequential. These loops nest, so with a thread limit they share one scheduler that holds it for all of them (below). |
-| `GreedyCover` | The components in parallel (from two), as for `MinimumCover`. Within a component the rounds are sequential, since each depends on what the previous ones covered. Each round computes the trees it adds to the pool in parallel (from two: a round asks for about twenty, and each is a whole tree), each tree sequential and writing only its own set. The prune and the swaps are sequential. The loops nest, and share the thread limit as `MinimumCover`'s do. |
+| `GreedyCover` | The components in parallel (from two), as for `MinimumCover`. Within a component, the kernel candidates one at a time, ascending, each as `IsInKernel(b)`, as for `MinimumCover`; then the rounds are sequential, since each depends on what the previous ones covered. Each round computes the trees it adds to the pool in parallel (from two: a round asks for about twenty, and each is a whole tree), each tree sequential and writing only its own set. The prune and the swaps are sequential. The loops nest, and share the thread limit as `MinimumCover`'s do. |
 
 `ToFrozen(parallel)` builds its index in parallel over the vertices: each vertex writes only
 its own run (and, from 3D on, its own face starts), and `Build` keeps no shared state. A step

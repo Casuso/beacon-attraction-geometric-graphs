@@ -215,7 +215,7 @@ list of properties and the recipe for their graphs.
       the most uncovered vertices. Then it prunes redundant beacons, and swaps two or more of
       them for one tree of the pool. Fully specified, random draws included (SplitMix64), so
       conformance checks its beacons. Both methods return `Cover`. No `⌊n/2⌋` 2-coloring.
-      Later, after measurements: the exact path for components small enough.
+      Components of at most 256 vertices take the exact path, with an optional time limit.
 - [ ] Export of the reduced set cover instance, for external solvers.
 - [ ] Generators for the thesis families (wheel family, nested triangles, Set Cover
       reductions). The cut wheel is in the conformance cases.

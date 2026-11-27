@@ -1,9 +1,10 @@
 namespace BeaconAttraction.Tests.Conformance;
 
 /// <summary>
-/// conformance/covers/greedy-covers.json: the greedy cover's beacons and lower bound (MODEL.md
-/// §9, "Greedy cover algorithm"). Every step of the algorithm is specified, random draws
-/// included, so the beacons are fixed; the runner also checks that they attract every vertex.
+/// conformance/covers/greedy-covers.json: the greedy cover's size and lower bound, without a
+/// time limit (MODEL.md §9, "Greedy cover algorithm"). A component of at most 256 vertices can
+/// get any of its minimum covers, so only the size is fixed; the runner also checks that the
+/// beacons attract every vertex.
 /// </summary>
 [Trait("Category", "Conformance")]
 public class GreedyCoverConformanceTests
@@ -28,12 +29,12 @@ public class GreedyCoverConformanceTests
             .Single(x => x.GetProperty("name").GetString() == name);
         var graph = ConformanceGraphs.Build(c.GetProperty("graph"), form);
         var expected = c.GetProperty("expected");
-        var beacons = expected.GetProperty("beacons").EnumerateArray().Select(b => b.GetInt32()).ToArray();
+        var size = expected.GetProperty("cover_size").GetInt32();
         var lowerBound = expected.GetProperty("lower_bound").GetInt32();
 
         var cover = graph.GreedyCover();
 
-        Assert.Equal(beacons, cover.Beacons);
+        Assert.Equal(size, cover.Beacons.Count);
         Assert.Equal(lowerBound, cover.LowerBound);
         var attracted = cover.Beacons.SelectMany(b => graph.AttractionBeaconTree(b).Vertices).ToHashSet();
         Assert.Equal(graph.VertexCount, attracted.Count);

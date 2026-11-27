@@ -11,6 +11,6 @@ internal static class Covers
         MinimumCovers.MinimumCover(graph, timeLimit, parallel);
 
     /// <inheritdoc cref="GreedyCovers.GreedyCover"/>
-    public static Cover GreedyCover(IGraphView graph, ParallelOptions? parallel) =>
-        GreedyCovers.GreedyCover(graph, parallel);
+    public static Cover GreedyCover(IGraphView graph, TimeSpan? timeLimit, ParallelOptions? parallel) =>
+        GreedyCovers.GreedyCover(graph, timeLimit, parallel);
 }

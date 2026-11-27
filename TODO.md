@@ -22,14 +22,6 @@ definitions; ties and right angles follow R2, R3 and R9.
 Open questions from the heuristics research
 ([`docs/research/cover-heuristics.md`](docs/research/cover-heuristics.md), section 5).
 
-- [ ] **Kernels in the greedy cover.** When kernel vertices are rare (about 1% of them on 2D
-      random geometric graphs of degree 14), `GreedyCover` can return two beacons where one
-      is enough. A kernel test with a budget, such as the steps the greedy spent, would close
-      the gap. It would also make it faster where kernel vertices are common: on `line-2k`
-      and `king-grid-2k`, `MinimumCover` finds one in 0.3 to 0.6 ms with the early-exit test,
-      while `GreedyCover` takes 8 to 17 ms, since its first round computes about twenty
-      whole trees. It could come with the hybrid of PLAN.md, Phase 5: the exact path for the
-      components small enough.
 - [ ] **`MinimumCover`'s starting cover.** The greedy cover its search starts from is neither
       pruned nor swapped. Both would tighten the search, and improve the result whenever the
       time limit stops it.

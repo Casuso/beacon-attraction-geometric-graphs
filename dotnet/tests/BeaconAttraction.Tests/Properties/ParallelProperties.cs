@@ -203,8 +203,8 @@ public class ParallelProperties
             foreach (IAttractionGraph graph in new IAttractionGraph[] { g, g.ToFrozen(), d, d.ToFrozen() })
             {
                 var cover = graph.GreedyCover().Beacons;
-                Assert.Equal(cover, graph.GreedyCover(_parallel).Beacons);
-                Assert.Equal(cover, graph.GreedyCover(new ParallelOptions()).Beacons);
+                Assert.Equal(cover, graph.GreedyCover(parallel: _parallel).Beacons);
+                Assert.Equal(cover, graph.GreedyCover(parallel: new ParallelOptions()).Beacons);
             }
         }, iter: 10);
     }

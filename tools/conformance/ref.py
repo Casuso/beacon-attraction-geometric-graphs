@@ -411,9 +411,12 @@ class Graph:
         attracted sets together hold every vertex. Brute force, one component at a time (their
         sizes add up): for k = 1, 2, ..., is there a cover of k beacons? Every cover holds an
         attractor of the smallest uncovered vertex, so the search tries each of them."""
-        n = len(self.P)
-        attracted = [set(self.attraction(b, full=False)["attracted_vertices"]) for b in range(n)]
-        attractors = [[b for b in range(n) if v in attracted[b]] for v in range(n)]
+        return sum(self.component_cover_size(comp) for comp in self.components())
+
+    def component_cover_size(self, comp):
+        """The size of a minimum cover of one component, by the brute force of cover_size."""
+        attracted = {b: set(self.attraction(b, full=False)["attracted_vertices"]) for b in comp}
+        attractors = {v: [b for b in comp if v in attracted[b]] for v in comp}
 
         def covers_with(uncovered, k):
             if not uncovered:
@@ -423,25 +426,36 @@ class Graph:
             v = min(uncovered)
             return any(covers_with(uncovered - attracted[b], k - 1) for b in attractors[v])
 
-        total = 0
-        for comp in self.components():
-            k = 1
-            while not covers_with(frozenset(comp), k):
-                k += 1
-            # Self-check (result 7): one beacon covers a component exactly when it has a kernel vertex.
-            assert (k == 1) == any(self.in_component_kernel(b, comp) for b in comp), comp
-            total += k
-        return total
+        k = 1
+        while not covers_with(frozenset(comp), k):
+            k += 1
+        # Self-check (result 7): one beacon covers a component exactly when it has a kernel vertex.
+        assert (k == 1) == any(self.in_component_kernel(b, comp) for b in comp), comp
+        return k
 
-    def greedy_cover(self, k=16, stats=None):
-        """The greedy cover (MODEL.md section 9, "Greedy cover algorithm"), step by step as the
-        spec states it, with plain sets: its beacons, ascending, and its lower bound. With a
-        dict as stats, it also counts what the steps did, to show which cases exercise them."""
+    def greedy_cover(self, k=16, exact_up_to=256, stats=None):
+        """The greedy cover (MODEL.md section 9, "Greedy cover algorithm"), without a time
+        limit, step by step as the spec states it, with plain sets: its size and its lower
+        bound. A small component's minimum cover is not fixed, so only its size is computed, by
+        brute force. With a dict as stats, it also counts what the steps did, to show which
+        cases exercise them."""
         stats = {} if stats is None else stats
-        for key in ("rounds", "seed_again", "drawn_known", "pruned", "swaps", "swaps_undone"):
+        for key in ("exact", "large", "rounds", "seed_again", "drawn_known", "pruned", "swaps", "swaps_undone"):
             stats.setdefault(key, 0)
-        beacons, lower_bound = [], 0
+        size, lower_bound = 0, 0
         for comp in self.components():
+            if len(comp) <= exact_up_to:  # the exact algorithm's cover: minimum, so proven
+                stats["exact"] += 1
+                minimum = self.component_cover_size(comp)
+                size += minimum
+                lower_bound += minimum
+                continue
+            stats["large"] += 1
+            kernel_vertex = next((b for b in comp if self.in_component_kernel(b, comp)), None)
+            if kernel_vertex is not None:  # one beacon covers the component
+                size += 1
+                lower_bound += 1
+                continue
             n = len(comp)
             random = SplitMix64(0)
             pool = {}  # each beacon whose tree is computed, with the vertices it attracts
@@ -489,6 +503,6 @@ class Graph:
                     elif removed:
                         stats["swaps_undone"] += 1
             assert attracted_by(cover) == set(comp), comp
-            beacons += cover
-            lower_bound += max(1, sum(1 for v in comp if not self.adj[v]))
-        return {"beacons": sorted(beacons), "lower_bound": lower_bound}
+            size += len(cover)
+            lower_bound += max(2, sum(1 for v in comp if not self.adj[v]))
+        return {"cover_size": size, "lower_bound": lower_bound}

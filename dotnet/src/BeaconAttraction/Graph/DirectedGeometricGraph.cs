@@ -158,5 +158,6 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
         _graph.MinimumCover(timeLimit, parallel);
 
     /// <inheritdoc/>
-    public Cover GreedyCover(ParallelOptions? parallel = null) => _graph.GreedyCover(parallel);
+    public Cover GreedyCover(TimeSpan? timeLimit = null, ParallelOptions? parallel = null) =>
+        _graph.GreedyCover(timeLimit, parallel);
 }

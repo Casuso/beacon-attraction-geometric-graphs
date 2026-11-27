@@ -114,7 +114,7 @@ internal sealed class GreedySetCover
     }
 
     /// <summary>
-    /// The rounds, until every element is covered (MODEL.md §9, step 2). Returns the sets
+    /// The rounds, until every element is covered (MODEL.md §9, step 4). Returns the sets
     /// chosen, in the order chosen.
     /// </summary>
     private List<int> ChooseGreedily()
@@ -216,7 +216,7 @@ internal sealed class GreedySetCover
 
     /// <summary>
     /// Removes each chosen set whose elements the other sets left all cover, from the last
-    /// chosen to the first (MODEL.md §9, step 3).
+    /// chosen to the first (MODEL.md §9, step 5).
     /// </summary>
     private void Prune(List<int> chosen)
     {
@@ -231,7 +231,7 @@ internal sealed class GreedySetCover
 
     /// <summary>
     /// Walks the pool by set number, trying to swap each set outside the cover for two or more
-    /// sets of it, and walks it again until a walk swaps nothing (MODEL.md §9, step 4). Each
+    /// sets of it, and walks it again until a walk swaps nothing (MODEL.md §9, step 6). Each
     /// swap makes the cover smaller, so the walks end.
     /// </summary>
     private void Swap()
