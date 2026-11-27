@@ -125,5 +125,25 @@ a = g.attraction_beacon_tree(0)  # the attracted set A_V(0): a.vertices == (0, 1
 f = g.attraction_forest(0)       # one end per tree, each vertex's next vertex and end
 ```
 
-Still open: the kernel, the covers, and which neighbor indexes the first version implements
-(the results are the same with any of them).
+## Kernel (agreed)
+
+The four queries of the C# API, on all four graph classes, with the same early-exit test and
+algorithms (MODEL.md §6, result 3; §9). The playground graph of MODEL.md §6:
+
+```python
+g.kernel()                      # (5, 8): ascending; () if the graph is disconnected, or is
+                                # directed with two or more sink parts
+g.is_in_kernel(5)               # True: tests vertex 5 only, and stops at its first failure
+g.component_kernel(11)          # the kernel of the component containing vertex 11
+g.is_in_component_kernel(11)    # whether 11 is in the kernel of its own component
+```
+
+- **Tuples, ascending**, as in C# and in the conformance files, and immutable.
+- **Methods, not properties:** a kernel can cost up to `V²` steps, and a method call shows
+  the cost (`g.kernel()`). `is_in_kernel(b)` is cheaper than `b in g.kernel()`: it tests
+  one vertex and stops early.
+- The attracted set stays with attraction: `g.attraction_beacon_tree(b).vertices`, and its
+  size `len(...)`.
+
+Still open: the covers, and which neighbor indexes the first version implements (the
+results are the same with any of them).
