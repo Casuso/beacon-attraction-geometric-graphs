@@ -635,11 +635,21 @@ In 2D, if every scaled coordinate lies within `±2³⁰`, every predicate runs i
 - Possible later optimization (TODO.md): a floating-point filter (double plus a proven error bound)
   in front of the exact evaluation. Ties and right angles always reach the exact path.
 
-### 8.3 Python (later)
+### 8.3 Python
 
 Python integers are unbounded, so the Python implementation stores plain `int` values
-(`value × 10ᵏ`) and needs no size tiers, bounds or checked mode. `float` input is read as
-`Decimal(repr(x))`.
+(`value × 10ᵏ`) and needs no size tiers, bounds or checked mode. `0 ≤ k ≤ 28` still holds, so
+a graph built in Python also loads in C#.
+
+- Input (Python): `int`, `Decimal`, `str` (a decimal number, such as `"2.25"`) and `float`,
+  read as `Decimal(repr(x))`, so `0.1` is the number as written, not its binary expansion.
+  `bool` is rejected, though Python counts it as an integer. A coordinate with more than `k`
+  decimals is rejected, as in every implementation.
+
+- Outputs (Python): a vertex coordinate is a `Decimal`, `X / 10ᵏ` exactly. A dead point's
+  coordinates are `Fraction`s: the exact rationals of §5, unrounded, as conformance stores
+  them (`"16/17"`). Python cannot add a `Decimal` to a `Fraction`; one is converted first,
+  for example `Fraction(d)` or `float(f)`.
 
 ## 9. Algorithms (reference complexities)
 

@@ -30,6 +30,7 @@ beacon-attraction-geometric-graphs/
 ├── docs/
 │   ├── MODEL.md               # the specification
 │   ├── API.md                 # the C# API design
+│   ├── PYTHON-API.md          # the Python API design
 │   ├── PERFORMANCE.md         # measured numbers on the benchmark scenarios, for users
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)

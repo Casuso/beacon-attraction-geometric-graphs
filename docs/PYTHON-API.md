@@ -1,0 +1,106 @@
+# Python API
+
+How the Python implementation exposes the model (`python/`, package `beacon_attraction`).
+The model itself is in [`MODEL.md`](MODEL.md); the C# API is in [`API.md`](API.md). This file
+grows as each part is discussed and agreed; parts not here yet are still open.
+
+## Principles (agreed)
+
+- **The C# concepts and names, with Python idioms.** The same graphs, queries and results as
+  the C# API, so its documentation and MODEL.md translate directly. Names follow Python's
+  conventions: `attraction_path` for `AttractionPath`, `vertices` for `Vertices`.
+- **Python idioms where they are natural:** results as frozen dataclasses holding tuples;
+  ends matched with `match`; `v in tree`, `len(tree)` and iteration instead of `Contains` and
+  `Count`.
+- **Nothing that exists only because of C#:** no `ParallelOptions` and no cancellation
+  tokens. A way to run in parallel, if threads pay off, comes later.
+
+## Numbers (agreed; MODEL.md §8.3)
+
+| Where | Type | Example (`k = 2`) |
+|---|---|---|
+| Input coordinates | `int`, `Decimal`, `str`, `float` (read as `Decimal(repr(x))`); not `bool` | `4`, `Decimal("2.25")`, `"2.25"`, `2.25` |
+| Inside, every decision | `int`, `value × 10ᵏ` | `225` |
+| Output vertex coordinates | `Decimal`, exact | `Decimal("2.25")` |
+| Output dead points | `Fraction`, exact | `Fraction(16, 17)` |
+
+`0 ≤ k ≤ 28`, as in C#. A `Decimal` and a `Fraction` cannot be added; convert one first
+(`Fraction(d)`, or `float(f)`).
+
+## Graph lifecycle (agreed)
+
+Four classes, as in C#: undirected or directed, mutable or frozen.
+
+```python
+g = GeometricGraph(dimension=2, decimals=1)          # mutable, validated; decimals is required
+d = DirectedGeometricGraph(dimension=2, decimals=1)
+f = g.to_frozen()                                    # FrozenGeometricGraph: immutable, indexed
+fd = d.to_frozen()                                   # FrozenDirectedGeometricGraph
+p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # every step computed once and kept
+g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, as networkx names them
+```
+
+- **Shared behavior** sits in base classes, the counterpart of C#'s interfaces:
+  `AttractionGraph`, and under it `UndirectedGraph` and `DirectedGraph`.
+- **Building**, as in C#, plus a bulk constructor that adds the vertices first, then the
+  links (the cheap order to validate):
+
+  ```python
+  v = g.add_vertex("0.5", 2)          # the coordinates as arguments; returns the new id
+  g.add_edge(0, 1)                    # True if new, False if it already existed
+  g.move_vertex(0, 1, 1)
+  g.remove_edge(0, 1)                 # True if it existed
+  d.add_arc(0, 1); d.remove_arc(0, 1)
+
+  g = GeometricGraph.from_points([(0, 0), (2, 0), (4, 1)], edges=[(0, 1), (1, 2)], decimals=0)
+  d = DirectedGeometricGraph.from_points(points, arcs=[(0, 1), (1, 0)], decimals=0)
+  ```
+
+  `validate=False` is keyword-only. Vertices cannot be removed.
+- **Errors.** A rejected operation raises `GraphValidationError`, a `ValueError`, with every
+  violation it would cause, and leaves the graph unchanged:
+
+  ```python
+  e.violations    # (VertexInsideSegment(vertex=3, segment=(0, 1)),)
+  ```
+
+  The violations are dataclasses: `CoincidentVertices(first, second)`,
+  `VertexInsideSegment(vertex, segment)`, `PrecisionExceeded(vertex)`, `SelfLoop(vertex)`.
+  C#'s `CoordinateOutOfRange` has no counterpart: Python integers have no limit. Misuse
+  raises Python's usual exceptions: an unknown vertex id `IndexError`; the wrong number of
+  coordinates, NaN or infinity `ValueError`; a `bool` coordinate `TypeError`.
+- **Edges, arcs and segments are tuples** of two vertex ids. An edge or a segment puts the
+  smaller id first, `(3, 4)`; an arc keeps its direction, `(4, 3)` from 4 to 3.
+- **Reading a graph:** `dimension`, `decimals`, `vertex_count`, `coordinates(v)` (`Decimal`s);
+  undirected `edges`, `edge_count`, `neighbors(v)`, `has_edge(u, v)`; directed `arcs`,
+  `arc_count`, `out_neighbors(v)`, `in_neighbors(v)`, `has_arc(u, v)`. No `len(g)`: for a
+  graph it is unclear whether it counts vertices or links.
+- **Not needed in Python:** C#'s version counter, which catches a graph changed while a query
+  runs on it; Python queries take no callbacks, so nothing can change the graph mid-query.
+
+## Attraction (agreed in principle)
+
+The four queries of the C# API, with the same results:
+
+```python
+p = g.attraction_path(0, 5)
+p.vertices                       # (5, 3): travel order
+p.end                            # DeadPointEnd(segment=(3, 4), point=(Fraction(0), Fraction(4)))
+
+match p.end:
+    case BeaconEnd(vertex): ...
+    case DeadVertexEnd(vertex, reason): ...
+    case DeadPointEnd(segment, point): ...
+
+t = g.attraction_tree(0, 5)      # the tree vertex 5 belongs to
+t.vertices                       # (3, 4, 5): ascending
+t.nexts                          # (-1, -1, 3)
+t.next_of(5)                     # 3
+5 in t, len(t)                   # True, 3
+
+a = g.attraction_beacon_tree(0)  # the attracted set A_V(0): a.vertices == (0, 1, 2)
+f = g.attraction_forest(0)       # one end per tree, each vertex's next vertex and end
+```
+
+Still open: the kernel, the covers, and which neighbor indexes the first version implements
+(the results are the same with any of them).
