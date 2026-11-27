@@ -13,7 +13,30 @@ grows as each part is discussed and agreed; parts not here yet are still open.
   ends matched with `match`; `v in tree`, `len(tree)` and iteration instead of `Contains` and
   `Count`.
 - **Nothing that exists only because of C#:** no `ParallelOptions` and no cancellation
-  tokens. A way to run in parallel, if threads pay off, comes later.
+  tokens.
+
+## Parallelism (agreed)
+
+The first version is sequential: no query takes a parallel argument.
+
+Later, once measured, the queries that gain from it get an optional `workers` argument,
+with the same results as without it:
+
+```python
+f = g.attraction_forest(0, workers=8)
+```
+
+- **Threads first, for free-threaded Python** (`python3.14t`, supported since 3.14, installed
+  with `uv python install 3.14t`). It has no global lock, so a thread pool runs the loops
+  truly in parallel, the fine ones (a step per vertex) and the coarse ones (a tree or a
+  kernel candidate per item) alike. The frozen graph is immutable, so threads share it
+  safely. On the default build, whose global lock lets one thread run Python code at a
+  time, `workers` would gain nothing.
+- **Processes only if needed** (`ProcessPoolExecutor`): they work on the default build, but
+  each worker gets its own copy of the graph and sends its results back, which pays only
+  for the coarse loops.
+- **Real speed comes from compiled code**, not from Python's parallelism: the Rust core of
+  PLAN.md's later options.
 
 ## Numbers (agreed; MODEL.md §8.3)
 
