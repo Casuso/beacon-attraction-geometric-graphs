@@ -8,9 +8,12 @@ repository (C# first, Python later, possibly Rust). Each implementation states t
 version it implements and must pass the shared conformance suite in `conformance/`.
 When behavior changes, this document changes first.
 
-The model follows the author's MSc thesis, *Cobertura por Beacons en Gráficas
-Geométricas* (UNAM, 2017), restated with vector algebra instead of half-plane case
-analysis. Section 10 maps the two notations.
+The model is inspired by the author's MSc thesis, [*Cobertura por Beacons en Gráficas
+Geométricas*](https://ru.dgb.unam.mx/items/b44ba5a9-7e0f-4080-9e20-f588691a2391) (UNAM,
+2017), and goes its own way where that serves the library: it restates the model with vector
+algebra instead of half-plane case analysis, and extends it (directed graphs, exact
+predicates, the greedy cover). Results proved in the thesis are cited as
+"(thesis)". Section 10 maps the two notations and lists what the library adds.
 
 **Notation.** Points are single letters: `u`, `v`, `w` are vertices, `b` is the beacon,
 and `p`, `q`, `r` are any points (for example, a point inside an edge). A **direction** is
@@ -799,7 +802,10 @@ most doubled from 2,000 to 128,000 vertices
 ([`research/cover-heuristics.md`](research/cover-heuristics.md)). The swaps need the pool's
 trees, so they are kept until the end.
 
-## 10. Correspondence with the thesis
+## 10. Relation to the thesis
+
+The thesis, *Cobertura por Beacons en Gráficas Geométricas* (UNAM, 2017), is in UNAM's
+university repository: [ru.dgb.unam.mx/items/b44ba5a9-7e0f-4080-9e20-f588691a2391](https://ru.dgb.unam.mx/items/b44ba5a9-7e0f-4080-9e20-f588691a2391).
 
 | Thesis | This spec |
 |---|---|
@@ -814,13 +820,7 @@ trees, so they are kept until the end.
 | `K_V` | vertex kernel (Section 6) |
 | Cobertura por Beacons, variante de vértices | minimum cover (Section 6); *cubrir* is attract |
 
-**Corrections to the thesis:**
-
-- The Chapter 4 conjecture (circular sorting in `O(E log(E/V))`) is false: a star graph is
-  a counterexample. The tight bound is `O(E log Δ) ⊆ O(E log V)`.
-- Binary-search bounds should read `O(V(1 + log(E/V)))`.
-
-**Additions to the thesis:**
+**Beyond the thesis:**
 
 - The early-exit kernel test (§6, result 3), a consequence of the forest theorem. The
   thesis computes `|A_V(b)|` for every `b` instead.

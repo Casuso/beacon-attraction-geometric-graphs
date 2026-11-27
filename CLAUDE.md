@@ -5,7 +5,7 @@ Guidance for working in this repository.
 ## Project
 
 A library for **beacon attraction in geometric graphs**: attracted sets, kernels and
-(later) coverage, based on the author's MSc thesis (UNAM, 2017). The thesis is written in
+covers, inspired by the author's MSc thesis (UNAM, 2017). The thesis is written in
 Spanish. **Everything in this repository is in English**: code, docs, comments, commits,
 and discussion.
 
