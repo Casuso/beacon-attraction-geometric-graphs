@@ -100,6 +100,21 @@ def medium_directed(draw: st.DrawFn, dimension: int) -> DirectedGeometricGraph:
     return graph
 
 
+@st.composite
+def grid(draw: st.DrawFn, dimension: int) -> GeometricGraph:
+    """Grid: up to 20 distinct points of [−4, 4]² with up to 80 random edges (2D), or up to 40
+    points of [−3, 3]^d with up to 300 (from 3D). Many edges per vertex, so the indexes search
+    rather than scan. Each graph is also scaled by 2^40: no result may change."""
+    if dimension == 2:
+        side, most_points, most_edges = 4, 20, 80
+    else:
+        side, most_points, most_edges = 3, 40, 300
+    points = draw(distinct_points(dimension, side, 1, most_points))
+    scale = draw(st.sampled_from([1, 2**40]))
+    scaled = [tuple(x * scale for x in p) for p in points]
+    return undirected(scaled, draw(links(len(points), 0, most_edges)))
+
+
 def random_geometric(dimension: int, n: int, degree: int, seed: int) -> GeometricGraph:
     """Random geometric: ``n`` distinct random points of [0, 10 000]^d, each joined to the points
     within the radius whose ball holds ``degree`` points on average. Too large for the brute force,

@@ -213,7 +213,7 @@ def test_a_frozen_copy_reads_like_its_source_and_cannot_change() -> None:
 
     assert isinstance(f, FrozenGeometricGraph)
     assert list(f.edges()) == list(g.edges())
-    assert f.neighbors(1) == g.neighbors(1)
+    assert set(f.neighbors(1)) == set(g.neighbors(1))  # in no particular order
     assert f.coordinates(2) == g.coordinates(2)
     assert not hasattr(f, "add_vertex")
 

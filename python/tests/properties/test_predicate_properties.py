@@ -7,7 +7,14 @@ from fractions import Fraction
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from beacon_attraction._numerics.predicates import P3Region, p2, p2_cosine, p2_tangent, p3
+from beacon_attraction._numerics.predicates import (
+    P3Region,
+    angular_order,
+    p2,
+    p2_cosine,
+    p2_tangent,
+    p3,
+)
 from beacon_attraction._numerics.vectors import cross, dot
 
 COMPONENTS = st.one_of(st.integers(-6, 6), st.integers(-(2**200), 2**200))
@@ -50,3 +57,34 @@ def test_p3_region_follows_t(n: int, m: int) -> None:
     t = Fraction(n, m)
     expected = P3Region.REACH_U if t <= 0 else P3Region.REACH_V if t >= 1 else P3Region.INTERIOR
     assert p3(n, m) is expected
+
+
+def nonzero(pq: tuple[int, ...]) -> tuple[int, ...]:
+    """``pq``, unless it is the zero vector, which has no direction: then it is skipped."""
+    assume(any(pq))
+    return pq
+
+
+@given(vectors(2), vectors(2))
+def test_angular_order_is_antisymmetric(pq: tuple[int, ...], pr: tuple[int, ...]) -> None:
+    pq, pr = nonzero(pq), nonzero(pr)
+    assert angular_order(pq, pr) == -angular_order(pr, pq)
+
+
+def quarter_turns(pq: tuple[int, ...]) -> tuple[int, Fraction]:
+    """An exact key for the angle of ``pq``, independent of the angular order's: the quarter
+    turns clockwise that bring it to ``x > 0, y ≥ 0``, then its slope ``y/x`` there."""
+    x, y = pq
+    turns = 0
+    while not (x > 0 and y >= 0):
+        x, y = y, -x  # a quarter turn clockwise
+        turns += 1
+    return turns, Fraction(y, x)
+
+
+@given(vectors(2), vectors(2))
+def test_angular_order_follows_the_angle(pq: tuple[int, ...], pr: tuple[int, ...]) -> None:
+    pq, pr = nonzero(pq), nonzero(pr)
+    key_q, key_r = quarter_turns(pq), quarter_turns(pr)
+    expected = (key_q > key_r) - (key_q < key_r)
+    assert angular_order(pq, pr) == expected

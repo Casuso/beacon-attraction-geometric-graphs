@@ -356,7 +356,8 @@ class DirectedGeometricGraph(DirectedGraph):
 class FrozenGeometricGraph(UndirectedGraph):
     """An immutable copy of a ``GeometricGraph``, with the same vertex ids: ``g.to_frozen()``, or
     ``FrozenGeometricGraph(g)``, as ``frozenset(s)`` freezes a set. It has no operations, its
-    results never go stale, and any number of threads can query it at once."""
+    results never go stale, and any number of threads can query it at once. In 2D it keeps each
+    vertex's neighbors in angular order, which its steps binary-search (MODEL.md §7)."""
 
     __slots__ = ()
 
@@ -367,7 +368,8 @@ class FrozenGeometricGraph(UndirectedGraph):
 @final
 class FrozenDirectedGeometricGraph(DirectedGraph):
     """An immutable copy of a ``DirectedGeometricGraph``: ``d.to_frozen()``, or
-    ``FrozenDirectedGeometricGraph(d)``."""
+    ``FrozenDirectedGeometricGraph(d)``. In 2D it keeps each vertex's out-neighbors in angular
+    order, which its steps binary-search (MODEL.md §7)."""
 
     __slots__ = ()
 

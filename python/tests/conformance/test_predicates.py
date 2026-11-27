@@ -1,14 +1,23 @@
-"""conformance/predicates: P1, P2 and P3 on explicit integer vectors (MODEL.md §5).
+"""conformance/predicates: P1, P2 and P3 on explicit integer vectors (MODEL.md §5), and the angular
+order of the circular index (MODEL.md §7).
 
-The predicates of the neighbor indexes (the angular order, the cube face and the half-space
-test) are tested when their indexes exist: the first Python version has only the linear scan.
+The predicates of the cone k-d tree (the cube face and the half-space test) are tested when that
+index exists.
 """
 
 from fractions import Fraction
 
 import pytest
 
-from beacon_attraction._numerics.predicates import P3Region, p1, p2, p2_cosine, p2_tangent, p3
+from beacon_attraction._numerics.predicates import (
+    P3Region,
+    angular_order,
+    p1,
+    p2,
+    p2_cosine,
+    p2_tangent,
+    p3,
+)
 from beacon_attraction._numerics.vectors import cross, direction, dot
 from tests.support.conformance import case, case_names, integers
 
@@ -45,3 +54,11 @@ def test_p3(name: str) -> None:
 
     assert p3(n, m) is P3Region(c["expected"]["region"])
     assert Fraction(n, m) == Fraction(c["expected"]["t"])
+
+
+@pytest.mark.parametrize("name", case_names("predicates/angular-order.json"))
+def test_angular_order(name: str) -> None:
+    c = case("predicates/angular-order.json", name)
+    pq, pr = integers(c["pq"]), integers(c["pr"])
+
+    assert angular_order(pq, pr) == c["expected"]

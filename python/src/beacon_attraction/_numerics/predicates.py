@@ -1,9 +1,11 @@
-"""The exact predicates P1–P3 (MODEL.md §5): every decision of the model is one of them.
+"""The exact predicates P1–P3 (MODEL.md §5): every decision of the model is one of them. The
+neighbor indexes add their own, which only choose the neighbors a step considers (MODEL.md §7):
+the angular order of the circular index.
 
 An object at ``p`` may move along ``pq`` (or ``pr``), and ``pb`` points to the beacon. Python
 integers are unbounded (MODEL.md §8.3), so every predicate is exact with no size limit.
 
-Each predicate has two forms: one from the vectors, and one from the numbers a search measures
+Each of P1 and P2 has two forms: one from the vectors, and one from the numbers a search measures
 once per direction (``pq·pb``, and ``|pq × pb|`` or ``|pq|²``), so that a step computes each
 number once (MODEL.md §5, P2).
 """
@@ -76,6 +78,27 @@ def p3(n: int, m: int) -> P3Region:
     if n >= m:
         return P3Region.REACH_V
     return P3Region.INTERIOR
+
+
+def angular_order(pq: Sequence[int], pr: Sequence[int]) -> int:
+    """The angular order of two nonzero 2D directions, counterclockwise from the positive x axis
+    (MODEL.md §7): -1 if ``pq`` comes first, 1 if ``pr`` does, and 0 if they point the same way.
+
+    The upper half (angles in [0°, 180°)) comes first; within a half, ``pq`` comes first when
+    ``pr`` is counterclockwise from it, ``pq × pr > 0``.
+    """
+    pq_upper = _in_upper_half(pq)
+    if pq_upper != _in_upper_half(pr):
+        if pq_upper:
+            return -1
+        return 1
+    return -_sign(cross(pq, pr))
+
+
+def _in_upper_half(pq: Sequence[int]) -> bool:
+    """Angles in [0°, 180°): ``y > 0``, or ``y = 0`` and ``x > 0``."""
+    x, y = pq
+    return y > 0 or (y == 0 and x > 0)
 
 
 def _require_p1(dot_q: int, dot_r: int) -> None:

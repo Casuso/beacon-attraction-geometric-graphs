@@ -81,3 +81,7 @@ and discussion.
   - conformance tests only: `uv run pytest -m conformance`
   - lint and format check: `uv run ruff check` and `uv run ruff format --check`
   - type check: `uv run mypy`
+  - thorough property tests (ten times the examples): `HYPOTHESIS_PROFILE=thorough uv run pytest tests/properties`
+  - benchmarks, plain scripts timed with `time.perf_counter`: one step by degree, each index
+    against the linear scan, `uv run python benchmarks/neighbor_search.py`; the shared
+    scenarios with each index, `uv run python benchmarks/scenarios.py [NAME …]`

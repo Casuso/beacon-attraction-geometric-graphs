@@ -182,9 +182,24 @@ results, and the conformance suite, do not depend on which ones exist.
 1. **First version: the linear scan**, on the mutable and the frozen graphs alike. The frozen
    copy still packs the neighbors, keeps the vertices by out-degree for the kernel tests, and
    cannot change.
-2. **Next: the circular order in 2D**, measured against the scan. In C# it takes about 0.8 of
-   the scan's time at degree 6 and 0.45 at 16, and a Python step, about a microsecond per
-   predicate, gains at least as much.
+2. **The circular order in 2D** (done). `to_frozen()` sorts each vertex's out-neighbors in
+   angular order, so a frozen 2D copy lists its `neighbors(u)` in that order, as in C#, and a
+   step binary-searches them (`bisect` with a key). A vertex with at most 3 out-neighbors is
+   scanned instead: `benchmarks/neighbor_search.py` times one step at a vertex of each degree
+   toward 256 beacons, and the search takes this share of the scan's time (Apple M1 Pro,
+   Python 3.14.7):
+
+   | Degree | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 12 | 16 | 32 | 64 |
+   |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+   | Circular / scan | 1.69 | 1.33 | 1.13 | 0.94 | 0.83 | 0.75 | 0.61 | 0.46 | 0.36 | 0.20 | 0.11 |
+
+   C# scans up to 4, where its search is still 1.16 times its scan. On the 2D scenarios of
+   about 100,000 vertices (`benchmarks/scenarios.py`), the index makes a forest 1.2 to 2.1
+   times faster where vertices have more than 3 neighbors: 0.73 s instead of 1.53 s on
+   `random-geometric-2d-100k`, 0.52 s instead of 0.82 s on `king-grid-90k`. It changes
+   nothing on the sparse graphs, whose vertices are scanned. On `king-grid-2k` the kernel
+   takes 19 s instead of 30 s. The exact sort makes `to_frozen()` cost as much as one to
+   three forests save: 1.41 s on `random-geometric-2d-100k`, nearly all of it the sort.
 3. **Only if a measurement shows the need:** the cone k-d tree from 3D (it searches only from
    12 neighbors in 3D, 42 in 6D, above most graphs' degrees, and is the largest piece to
    port), and the precomputed table (`V²` steps to build, about 20 s for 2,000 vertices in
