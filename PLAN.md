@@ -1,6 +1,6 @@
 # Plan
 
-Library for **beacon attraction in geometric graphs**, based on the author's MSc thesis.
+Library for **beacon attraction in geometric graphs**, inspired by the author's MSc thesis.
 Published on GitHub. C# is the first implementation; a pure Python implementation and a Rust
 implementation follow. Every implementation passes the same conformance suite and is measured
 on the same benchmark scenarios.
@@ -197,7 +197,7 @@ list of properties and the recipe for their graphs.
 - [ ] CI on GitHub Actions: build, format check and tests on Linux, Windows and macOS;
       regenerate `conformance/` with Python and fail if it differs; coverage report.
 - [ ] Public API tracking (Microsoft's public API analyzer) before the first release.
-- [ ] `CITATION.cff` (citable software referencing the thesis).
+- [ ] `CITATION.cff` (citable software, citing the thesis that inspired it).
 - [ ] Publish the explainer as part of the documentation.
 
 ### Phase 5: Coverage

@@ -587,7 +587,7 @@ If you agree, these are the changes to the documents. None of them is made yet:
 |---|---|
 | `MODEL.md` §6 | Add Theorem 1 and Corollary 2 (dead zones) as result 4, because the property tests and both algorithms rely on them. |
 | `MODEL.md` §9 | Note that candidate-side methods need `V − 1` pair tests for each kernel vertex, and describe the `mtf` order. |
-| `MODEL.md` §10 | List dead zones under "Additions to the thesis". |
+| `MODEL.md` §10 | List dead zones under "Beyond the thesis" (then named "Additions to the thesis"). |
 | `PLAN.md`, Phase 2 | Kernel with the `mtf` order and the connectivity check. Property test: the pair test against the 2D sector form of section 2.3, on every pair. |
 | `PLAN.md`, later options | The witness-side search for the 2D frozen copy. |
 
