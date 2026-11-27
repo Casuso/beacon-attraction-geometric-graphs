@@ -77,14 +77,19 @@ def same_point(a: object, b: object) -> bool:
 
 
 def results(graph: AttractionGraph) -> list[object]:
-    """Every result of every beacon, with dead points' coordinates: what two graphs that answer
-    alike must share."""
+    """Every result of every beacon, with dead points' coordinates, and every kernel query: what
+    two graphs that answer alike must share."""
     everything: list[object] = []
     for beacon in range(graph.vertex_count):
         forest = graph.attraction_forest(beacon)
         points = [end.point for end in forest.ends if isinstance(end, DeadPointEnd)]
         paths = [graph.attraction_path(beacon, v) for v in range(graph.vertex_count)]
         everything.append((forest, points, paths))
+    everything.append(graph.kernel())
+    for v in range(graph.vertex_count):
+        everything.append(
+            (graph.is_in_kernel(v), graph.component_kernel(v), graph.is_in_component_kernel(v))
+        )
     return everything
 
 

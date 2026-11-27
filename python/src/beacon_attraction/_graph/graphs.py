@@ -15,6 +15,7 @@ from beacon_attraction._attraction.results import AttractionForest, AttractionPa
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._graph.mutable import MutableGraph
 from beacon_attraction._graph.view import GraphView
+from beacon_attraction._kernel import kernels
 from beacon_attraction._numerics.precision import Coordinate
 
 
@@ -72,6 +73,29 @@ class AttractionGraph:
         ``O(E)``. Its trees cover every vertex once."""
         self._view.check_vertex(beacon)
         return queries.forest(self._view, beacon)
+
+    def kernel(self) -> tuple[int, ...]:
+        """The vertex kernel, ascending: the vertices that attract every vertex (MODEL.md §6).
+        Empty when the graph is disconnected, or is directed with two or more sink parts. It
+        costs up to ``V²`` steps, but tests each candidate only until a vertex fails."""
+        return kernels.kernel(self._view)
+
+    def is_in_kernel(self, beacon: int) -> bool:
+        """Whether ``beacon`` attracts every vertex. Cheaper than ``beacon in g.kernel()``: it
+        tests ``beacon`` only, and stops at the first vertex that fails."""
+        self._view.check_vertex(beacon)
+        return kernels.is_in_kernel(self._view, beacon)
+
+    def component_kernel(self, vertex: int) -> tuple[int, ...]:
+        """The kernel of the component containing ``vertex``, ascending: the component treated as
+        a graph of its own, since attraction never leaves it."""
+        self._view.check_vertex(vertex)
+        return kernels.component_kernel(self._view, vertex)
+
+    def is_in_component_kernel(self, beacon: int) -> bool:
+        """Whether ``beacon`` attracts every vertex of its own component."""
+        self._view.check_vertex(beacon)
+        return kernels.is_in_component_kernel(self._view, beacon)
 
 
 class UndirectedGraph(AttractionGraph):
