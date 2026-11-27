@@ -59,7 +59,7 @@ g = GeometricGraph(dimension=2, decimals=1)          # mutable, validated; decim
 d = DirectedGeometricGraph(dimension=2, decimals=1)
 f = g.to_frozen()                                    # FrozenGeometricGraph: immutable, indexed
 fd = d.to_frozen()                                   # FrozenDirectedGeometricGraph
-p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # every step computed once and kept
+p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # later (below): every step computed once
 g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, as networkx names them
 ```
 
@@ -171,5 +171,26 @@ len(c); 3 in c; list(c)                # 6, True, the beacons ascending
 - **No cancellation argument.** Ctrl-C raises `KeyboardInterrupt` in the middle of a pure
   Python loop, and the time limit returns the best cover so far.
 
-Still open: which neighbor indexes the first version implements (the results are the same
-with any of them).
+## Neighbor indexes (agreed)
+
+How a step finds the steepest neighbor (MODEL.md §7). Every index gives the same step, so the
+results, and the conformance suite, do not depend on which ones exist.
+
+1. **First version: the linear scan**, on the mutable and the frozen graphs alike. The frozen
+   copy still packs the neighbors, keeps the vertices by out-degree for the kernel tests, and
+   cannot change.
+2. **Next: the circular order in 2D**, measured against the scan. In C# it takes about 0.8 of
+   the scan's time at degree 6 and 0.45 at 16, and a Python step, about a microsecond per
+   predicate, gains at least as much.
+3. **Only if a measurement shows the need:** the cone k-d tree from 3D (it searches only from
+   12 neighbors in 3D, 42 in 6D, above most graphs' degrees, and is the largest piece to
+   port), and the precomputed table (`V²` steps to build, about 20 s for 2,000 vertices in
+   pure Python). `NeighborIndexKind` and `to_frozen`'s `index` argument arrive with the
+   table; until then `to_frozen()` takes no argument.
+
+The conformance files of the indexes' own predicates (`angular-order.json`,
+`cube-face.json`, `half-space.json`) are tested when their index arrives. The Python
+benchmarks start with the scenarios of up to about 100,000 vertices: a pure Python cover on
+a million would take hours.
+
+Every part of the API is now agreed.
