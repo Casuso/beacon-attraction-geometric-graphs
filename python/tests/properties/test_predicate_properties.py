@@ -1,0 +1,52 @@
+"""Properties of the predicates (conformance/PROPERTIES.md, "Predicates"), on the "Components"
+recipe: vectors mixing small components, where ties and right angles are frequent, with
+components far beyond any fixed-width integer."""
+
+from fractions import Fraction
+
+from hypothesis import assume, given
+from hypothesis import strategies as st
+
+from beacon_attraction._numerics.predicates import P3Region, p2, p2_cosine, p2_tangent, p3
+from beacon_attraction._numerics.vectors import cross, dot
+
+COMPONENTS = st.one_of(st.integers(-6, 6), st.integers(-(2**200), 2**200))
+
+
+def vectors(dimension: int) -> st.SearchStrategy[tuple[int, ...]]:
+    return st.tuples(*[COMPONENTS] * dimension)
+
+
+def descending(pq: tuple[int, ...], pb: tuple[int, ...]) -> tuple[int, ...]:
+    """``pq``, or its opposite, so that it passes P1; a direction at a right angle is skipped."""
+    product = dot(pq, pb)
+    assume(product != 0)
+    if product < 0:
+        return tuple(-x for x in pq)
+    return pq
+
+
+@given(vectors(2), vectors(2), vectors(2))
+def test_p2_tangent_form_equals_cosine_form(
+    pq: tuple[int, ...], pr: tuple[int, ...], pb: tuple[int, ...]
+) -> None:
+    pq, pr = descending(pq, pb), descending(pr, pb)
+    tangent = p2_tangent(dot(pq, pb), abs(cross(pq, pb)), dot(pr, pb), abs(cross(pr, pb)))
+    cosine = p2_cosine(dot(pq, pb), dot(pq, pq), dot(pr, pb), dot(pr, pr))
+    assert tangent == cosine
+
+
+@given(st.integers(1, 6).flatmap(lambda d: st.tuples(vectors(d), vectors(d), vectors(d))))
+def test_p2_is_antisymmetric(
+    vectors: tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]],
+) -> None:
+    pq, pr, pb = vectors
+    pq, pr = descending(pq, pb), descending(pr, pb)
+    assert p2(pq, pr, pb) == -p2(pr, pq, pb)
+
+
+@given(st.integers(-(2**100), 2**100), st.integers(1, 2**100))
+def test_p3_region_follows_t(n: int, m: int) -> None:
+    t = Fraction(n, m)
+    expected = P3Region.REACH_U if t <= 0 else P3Region.REACH_V if t >= 1 else P3Region.INTERIOR
+    assert p3(n, m) is expected

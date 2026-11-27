@@ -58,6 +58,7 @@ Four classes, as in C#: undirected or directed, mutable or frozen.
 g = GeometricGraph(dimension=2, decimals=1)          # mutable, validated; decimals is required
 d = DirectedGeometricGraph(dimension=2, decimals=1)
 f = g.to_frozen()                                    # FrozenGeometricGraph: immutable, indexed
+f = FrozenGeometricGraph(g)                          # the same, as frozenset(s) freezes a set
 fd = d.to_frozen()                                   # FrozenDirectedGeometricGraph
 p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # later (below): every step computed once
 g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, as networkx names them
@@ -95,9 +96,11 @@ g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, a
 - **Edges, arcs and segments are tuples** of two vertex ids. An edge or a segment puts the
   smaller id first, `(3, 4)`; an arc keeps its direction, `(4, 3)` from 4 to 3.
 - **Reading a graph:** `dimension`, `decimals`, `vertex_count`, `coordinates(v)` (`Decimal`s);
-  undirected `edges`, `edge_count`, `neighbors(v)`, `has_edge(u, v)`; directed `arcs`,
-  `arc_count`, `out_neighbors(v)`, `in_neighbors(v)`, `has_arc(u, v)`. No `len(g)`: for a
-  graph it is unclear whether it counts vertices or links.
+  undirected `edges()`, `edge_count`, `neighbors(v)`, `has_edge(u, v)`; directed `arcs()`,
+  `arc_count`, `out_neighbors(v)`, `in_neighbors(v)`, `has_arc(u, v)`. The counts are
+  properties; `edges()` and `arcs()` are methods, iterators over the whole graph. Neighbor
+  lists come back as tuples. No `len(g)`: for a graph it is unclear whether it counts vertices
+  or links.
 - **Not needed in Python:** C#'s version counter, which catches a graph changed while a query
   runs on it; Python queries take no callbacks, so nothing can change the graph mid-query.
 
