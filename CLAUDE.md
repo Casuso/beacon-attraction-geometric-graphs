@@ -65,3 +65,19 @@ and discussion.
 - Regenerate conformance cases: `python3 tools/conformance/build.py` (repository root).
 - Generate the benchmark scenarios, needed before benchmarks: `python3 tools/scenarios/build.py`
   (repository root; about 400 MB into `scenarios/graphs/`, not committed).
+
+## Python conventions
+
+- Pure Python, no runtime dependencies. Python 3.14 (installed with `uv python install 3.14`),
+  managed by uv: `python/pyproject.toml` holds the project, its dev tools and their settings;
+  `python/uv.lock` pins every version.
+- Layout: `python/src/beacon_attraction/` (the package), `python/tests/` (`unit/`,
+  `properties/`, `conformance/`), `python/benchmarks/`.
+- Tests: pytest (unit, conformance) and Hypothesis (property tests). Lint and format: Ruff.
+  Types: mypy, strict.
+- Commands, from `python/`:
+  - install the environment: `uv sync`
+  - test: `uv run pytest`
+  - conformance tests only: `uv run pytest -m conformance`
+  - lint and format check: `uv run ruff check` and `uv run ruff format --check`
+  - type check: `uv run mypy`
