@@ -115,6 +115,29 @@ def grid(draw: st.DrawFn, dimension: int) -> GeometricGraph:
     return undirected(scaled, draw(links(len(points), 0, most_edges)))
 
 
+@st.composite
+def hub(draw: st.DrawFn, dimension: int) -> GeometricGraph:
+    """Hub: vertex 0 at the origin with 20 to 80 neighbors at random points of [−1000, 1000]^d,
+    and up to 20 more vertices as beacons. Deep trees and few ties. Points and edges the graph
+    rejects are skipped."""
+    point = st.tuples(*[st.integers(-1000, 1000)] * dimension)
+    neighbor_points = draw(sized_lists(point, 20, 80))
+    beacon_points = draw(sized_lists(point, 1, 20))
+    graph = GeometricGraph(dimension, 0)
+    graph.add_vertex(*[0] * dimension)
+    neighbors = []
+    for p in neighbor_points:
+        with suppress(GraphValidationError):
+            neighbors.append(graph.add_vertex(*p))
+    for p in beacon_points:
+        with suppress(GraphValidationError):
+            graph.add_vertex(*p)
+    for v in neighbors:
+        with suppress(GraphValidationError):
+            graph.add_edge(0, v)
+    return graph
+
+
 def random_geometric(dimension: int, n: int, degree: int, seed: int) -> GeometricGraph:
     """Random geometric: ``n`` distinct random points of [0, 10 000]^d, each joined to the points
     within the radius whose ball holds ``degree`` points on average. Too large for the brute force,

@@ -191,24 +191,44 @@ results, and the conformance suite, do not depend on which ones exist.
 
    | Degree | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 12 | 16 | 32 | 64 |
    |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-   | Circular / scan | 1.69 | 1.33 | 1.13 | 0.94 | 0.83 | 0.75 | 0.61 | 0.46 | 0.36 | 0.20 | 0.11 |
+   | Circular / scan | 1.70 | 1.29 | 1.11 | 0.90 | 0.80 | 0.73 | 0.58 | 0.44 | 0.34 | 0.20 | 0.11 |
 
    C# scans up to 4, where its search is still 1.16 times its scan. On the 2D scenarios of
-   about 100,000 vertices (`benchmarks/scenarios.py`), the index makes a forest 1.2 to 2.1
-   times faster where vertices have more than 3 neighbors: 0.73 s instead of 1.53 s on
-   `random-geometric-2d-100k`, 0.52 s instead of 0.82 s on `king-grid-90k`. It changes
-   nothing on the sparse graphs, whose vertices are scanned. On `king-grid-2k` the kernel
-   takes 19 s instead of 30 s. The exact sort makes `to_frozen()` cost as much as one to
-   three forests save: 1.41 s on `random-geometric-2d-100k`, nearly all of it the sort.
-3. **Only if a measurement shows the need:** the cone k-d tree from 3D (it searches only from
-   12 neighbors in 3D, 42 in 6D, above most graphs' degrees, and is the largest piece to
-   port), and the precomputed table (`V²` steps to build, about 20 s for 2,000 vertices in
-   pure Python). `NeighborIndexKind` and `to_frozen`'s `index` argument arrive with the
-   table; until then `to_frozen()` takes no argument.
+   about 100,000 vertices (`benchmarks/scenarios.py`), the index makes a forest 1.3 to 2.0
+   times faster where most vertices have more than 3 neighbors: 0.61 s instead of 1.25 s on
+   `random-geometric-2d-100k`, 0.42 s instead of 0.68 s on `king-grid-90k`. It gains a tenth
+   on `random-geometric-2d-sparse-100k` and nothing on `cycle-100k`, whose vertices are
+   scanned. On `king-grid-2k` the kernel takes 15 s instead of 25 s. The exact sort makes
+   `to_frozen()` cost as much as one to three forests save: 1.24 s on
+   `random-geometric-2d-100k`, nearly all of it the sort.
+3. **The cone k-d tree from 3D** (done). `to_frozen()` arranges the out-neighbors of each
+   vertex it searches as that vertex's tree: grouped by face, then each face sorted part by
+   part, so every part is a range of the run with its cut's neighbor in the middle. The index
+   keeps only where each face starts. As in C#, a vertex with at most `d·(d + 1)`
+   out-neighbors is scanned (12, 20, 30 and 42 in 3D to 6D), and a leaf holds 4 neighbors in
+   3D and 8 above. The tree's time over the scan's, for one step at a vertex of each degree
+   (`benchmarks/neighbor_search.py`):
 
-The conformance files of the indexes' own predicates (`angular-order.json`,
-`cube-face.json`, `half-space.json`) are tested when their index arrives. The Python
-benchmarks start with the scenarios of up to about 100,000 vertices: a pure Python cover on
-a million would take hours.
+   | Degree | 8 | 12 | 16 | 20 | 24 | 32 | 48 | 64 | 96 | 128 |
+   |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+   | 3D, leaf 4 | 1.22 | 0.92 | 0.77 | 0.74 | 0.60 | 0.54 | 0.42 | 0.33 | 0.24 | 0.18 |
+   | 4D, leaf 8 | 1.49 | 1.26 | 1.09 | 0.93 | 0.88 | 0.76 | 0.63 | 0.53 | 0.42 | 0.35 |
+   | 5D, leaf 8 | 1.80 | 1.73 | 1.39 | 1.23 | 1.14 | 0.99 | 0.83 | 0.72 | 0.61 | 0.53 |
+   | 6D, leaf 8 | 1.90 | 1.81 | 1.49 | 1.55 | 1.42 | 1.21 | 1.05 | 0.92 | 0.78 | 0.70 |
+
+   Around the crossover, averaged over three graphs per degree, the scan is faster up to about
+   10, 18, 30 and 48 neighbors, so at `d·(d + 1)` the two differ by at most about 6%. Leaves of
+   4 and 8 tie in 4D. On the 3D scenarios, the tree makes a forest 1.2 to 1.7 times faster
+   (0.93 s instead of 1.57 s on `grid-3d-64k`), and the greedy cover of
+   `random-geometric-3d-50k` takes 45 s instead of 55 s. Arranging the trees is nearly all of
+   `to_frozen()`: 0.86 s on `random-geometric-3d-50k`, 1.95 s on `grid-3d-64k`.
+4. **Only if a measurement shows the need:** the precomputed table (`V²` steps to build,
+   about 20 s for 2,000 vertices in pure Python). `NeighborIndexKind` and `to_frozen`'s
+   `index` argument arrive with it; until then `to_frozen()` takes no argument.
+
+Every index's own predicates are tested against their conformance files
+(`angular-order.json`, `cube-face.json`, `half-space.json`). The Python benchmarks run on
+the scenarios of up to about 100,000 vertices (`benchmarks/scenarios.py`): a pure Python
+cover on a million would take hours.
 
 Every part of the API is now agreed.

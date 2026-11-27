@@ -5,14 +5,14 @@ normalized, so every value here is an exact integer.
 """
 
 from collections.abc import Sequence
-from operator import mul
+from operator import mul, sub
 
 type Vector = tuple[int, ...]
 
 
 def direction(start: Sequence[int], end: Sequence[int]) -> Vector:
     """The direction from ``start`` toward ``end``: ``end − start``."""
-    return tuple(e - s for s, e in zip(start, end, strict=True))
+    return tuple(map(sub, end, start, strict=True))
 
 
 def dot(left: Sequence[int], right: Sequence[int]) -> int:

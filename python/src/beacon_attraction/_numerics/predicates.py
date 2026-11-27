@@ -1,6 +1,7 @@
 """The exact predicates P1–P3 (MODEL.md §5): every decision of the model is one of them. The
 neighbor indexes add their own, which only choose the neighbors a step considers (MODEL.md §7):
-the angular order of the circular index.
+the angular order of the circular index, and the cube face, the face coordinate order and the
+half-space test of the cone k-d tree.
 
 An object at ``p`` may move along ``pq`` (or ``pr``), and ``pb`` points to the beacon. Python
 integers are unbounded (MODEL.md §8.3), so every predicate is exact with no size limit.
@@ -12,6 +13,7 @@ number once (MODEL.md §5, P2).
 
 from collections.abc import Sequence
 from enum import Enum
+from typing import NamedTuple
 
 from beacon_attraction._numerics.vectors import cross, dot
 
@@ -93,6 +95,69 @@ def angular_order(pq: Sequence[int], pr: Sequence[int]) -> int:
             return -1
         return 1
     return -_sign(cross(pq, pr))
+
+
+class CubeFace(NamedTuple):
+    """A face of the cube centered at a vertex (MODEL.md §7, cone k-d tree): face ``(i, s)`` holds
+    the directions whose largest component in absolute value is on axis ``i``, with sign ``s``."""
+
+    axis: int
+    sign: int
+    """1 or -1."""
+
+    @property
+    def number(self) -> int:
+        """The face's number, from 0 to ``2d − 1``: ``2i``, plus 1 on the negative side."""
+        return 2 * self.axis + (self.sign < 0)
+
+    @classmethod
+    def from_number(cls, number: int) -> CubeFace:
+        """The face numbered ``number``."""
+        axis, negative = divmod(number, 2)
+        return cls(axis, 1 - 2 * negative)
+
+
+def face(pq: Sequence[int]) -> CubeFace:
+    """The face of the cube that the nonzero direction ``pq`` points through (MODEL.md §7): the
+    axis of its largest component in absolute value, the lowest such axis on ties, and that
+    component's sign."""
+    magnitudes = [abs(x) for x in pq]
+    axis = magnitudes.index(max(magnitudes))  # the first: the lowest axis on ties
+    if pq[axis] > 0:
+        return CubeFace(axis, 1)
+    return CubeFace(axis, -1)
+
+
+def face_coordinate_order(pq: Sequence[int], pr: Sequence[int], on: CubeFace, axis: int) -> int:
+    """The order of two directions of face ``on`` by their face coordinate on ``axis``
+    (MODEL.md §7): ``pqⱼ / (s·pqᵢ)`` against ``prⱼ / (s·prᵢ)``. -1 if ``pq``'s is smaller, 1 if
+    ``pr``'s is, 0 if they are equal. Both denominators are positive (``s·pqᵢ = |pqᵢ|`` on the
+    face), so cross-multiplying keeps the order."""
+    return _sign(pq[axis] * abs(pr[on.axis]) - pr[axis] * abs(pq[on.axis]))
+
+
+def half_space_less_steep(h: Sequence[int], pq: Sequence[int], pb: Sequence[int]) -> bool:
+    """The half-space test (MODEL.md §7, cone k-d tree): whether every direction ``pr`` with
+    ``h·pr ≥ 0`` is strictly less steep than ``pq``, which must pass P1."""
+    dot_q = dot(pq, pb)
+    if not p1_from_dot(dot_q):
+        raise ValueError("The half-space test compares with a direction that passes P1.")
+    squared_length = dot(pq, pq)
+    sine_term = squared_length * dot(pb, pb) - dot_q * dot_q
+    return half_space_less_steep_from_terms(dot(h, pb), dot(h, h), squared_length, sine_term)
+
+
+def half_space_less_steep_from_terms(
+    h_dot: int, h_squared_length: int, squared_length: int, sine_term: int
+) -> bool:
+    """The half-space test from its numbers: ``h·pb`` and ``|h|²`` for the half-space, then
+    ``|pq|²`` and ``sine_term = |pq|²·|pb|² − (pq·pb)²`` for a ``pq`` that passes P1. A search
+    keeps ``sine_term`` while its steepest neighbor so far stays the same."""
+    if h_dot >= 0:
+        return False  # pb is in the half-space, or on its plane
+    # sin² of the angle from pb to the half-space against sin² of the angle from pb to pq, both
+    # multiplied by |h|²·|pq|²·|pb|²: (h·pb)²·|pq|² > |h|²·(|pq|²·|pb|² − (pq·pb)²).
+    return h_dot * h_dot * squared_length > h_squared_length * sine_term
 
 
 def _in_upper_half(pq: Sequence[int]) -> bool:

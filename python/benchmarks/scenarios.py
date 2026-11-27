@@ -1,7 +1,7 @@
-"""Queries on the shared benchmark scenarios (scenarios/README.md), on the frozen copy with each
-neighbor index the dimension allows: the linear scan, and the circular order in 2D. Every index
-gives the same results, so the timings compare their costs alone. The C# numbers on the same
-scenarios are in docs/PERFORMANCE.md.
+"""Queries on the shared benchmark scenarios (scenarios/README.md), on the frozen copy with its own
+neighbor index (the circular order in 2D, the cone k-d tree in 3D) and with the linear scan.
+Every index gives the same results, so the timings compare their costs alone. The C# numbers on
+the same scenarios are in docs/PERFORMANCE.md.
 
 The scenarios must be generated first, from the repository root: ``python3
 tools/scenarios/build.py``. Then, from ``python/``::
@@ -24,8 +24,13 @@ from pathlib import Path
 from typing import Any
 
 from beacon_attraction import AttractionGraph, DirectedGeometricGraph, GeometricGraph
-from beacon_attraction._graph.view import GraphView
 from beacon_attraction._indexes.circular import CircularIndex, in_angular_order
+from beacon_attraction._indexes.kd_tree import (
+    KDTreeIndex,
+    arrange_all,
+    default_leaf_size,
+    default_scan_out_degree,
+)
 from beacon_attraction._indexes.linear import LinearIndex
 from beacon_attraction._indexes.search import NeighborIndex
 
@@ -38,8 +43,13 @@ QUERY_SCENARIOS = [
     "cycle-100k",
     "directed-king-grid-90k",
     "directed-random-geometric-2d-100k",
+    "random-geometric-3d-50k",
+    "grid-3d-64k",
 ]
 """The scenarios of about 100,000 vertices: forests and beacon trees."""
+
+COVER_SCENARIOS = ["random-geometric-3d-50k", "grid-3d-64k"]
+"""The 3D scenarios, for greedy covers: no 3D scenario is small enough for kernels."""
 
 KERNEL_SCENARIOS = [
     "line-2k",
@@ -50,15 +60,13 @@ KERNEL_SCENARIOS = [
 """The scenarios of about 2,000 vertices: also kernels and greedy covers, which cost up to V²
 steps."""
 
-type Index = Callable[[GraphView], NeighborIndex]
+INDEX_NAMES = {LinearIndex: "linear", CircularIndex: "circular", KDTreeIndex: "k-d tree"}
 
 
-def indexes(dimension: int) -> dict[str, Index]:
-    """The indexes a frozen copy of this dimension can search with."""
-    found: dict[str, Index] = {"linear": LinearIndex}
-    if dimension == 2:
-        found["circular"] = CircularIndex
-    return found
+def indexes(frozen: AttractionGraph) -> dict[str, NeighborIndex]:
+    """The indexes the frozen copy can search with: the linear scan, and its own."""
+    own = frozen._view.index
+    return {"linear": LinearIndex(frozen._view), INDEX_NAMES[type(own)]: own}
 
 
 def load(name: str) -> dict[str, Any]:
@@ -122,22 +130,26 @@ def text(seconds: float) -> str:
     return f"{seconds * 1e6:.0f} µs"
 
 
-def with_index(graph: AttractionGraph, index: Index) -> AttractionGraph:
+def with_index(graph: AttractionGraph, index: NeighborIndex) -> AttractionGraph:
     """The frozen ``graph``, now searching with ``index``: it gives the same results."""
-    graph._view.index = index(graph._view)
+    graph._view.index = index
     return graph
 
 
-def sorting_time(graph: AttractionGraph, runs: int) -> float:
-    """What the circular index adds to freezing: every vertex's out-neighbors sorted in angular
-    order."""
+def arrangement_time(graph: AttractionGraph, runs: int) -> float:
+    """What the frozen copy's index adds to freezing: every vertex's out-neighbors arranged in the
+    order it searches, sorted in angular order in 2D, as cone k-d trees from 3D."""
     view = graph._view
+    dimension = view.dimension
 
-    def sort_all() -> None:
-        for u, neighbors in enumerate(view.out_neighbors):
-            in_angular_order(view.coordinates, u, neighbors)
+    def arrange() -> None:
+        if dimension == 2:
+            for u, neighbors in enumerate(view.out_neighbors):
+                in_angular_order(view.coordinates, u, neighbors)
+        else:
+            arrange_all(view, default_scan_out_degree(dimension), default_leaf_size(dimension))
 
-    return median_time(sort_all, runs)
+    return median_time(arrange, runs)
 
 
 def queries(names: list[str]) -> None:
@@ -150,7 +162,7 @@ def queries(names: list[str]) -> None:
         b = scenario["beacons"][0]
         far = max(range(graph.vertex_count), key=lambda v: abs(v - b))
         size = len(frozen.attraction_beacon_tree(b))
-        for index_name, index in indexes(graph.dimension).items():
+        for index_name, index in indexes(frozen).items():
             f = with_index(frozen, index)
             forest = median_time(partial(f.attraction_forest, b), runs=3)
             tree = median_time(partial(f.attraction_beacon_tree, b), runs=3)
@@ -164,14 +176,17 @@ def queries(names: list[str]) -> None:
 
 
 def freezing(names: list[str]) -> None:
-    print("| Scenario | Vertices | Links | to_frozen | Of which the angular sort |")
+    print("| Scenario | Vertices | Links | to_frozen | Of which the arrangement |")
     print("|---|--:|--:|--:|--:|")
     for name in names:
         graph = build(load(name))
         links = graph.edge_count if isinstance(graph, GeometricGraph) else graph.arc_count
         freeze = median_time(graph.to_frozen, runs=3)
-        sort = sorting_time(graph, runs=3)
-        print(f"| `{name}` | {graph.vertex_count:,} | {links:,} | {text(freeze)} | {text(sort)} |")
+        arrangement = arrangement_time(graph, runs=3)
+        print(
+            f"| `{name}` | {graph.vertex_count:,} | {links:,} | {text(freeze)} | "
+            f"{text(arrangement)} |"
+        )
     print()
 
 
@@ -181,7 +196,7 @@ def kernels_and_covers(names: list[str]) -> None:
     for name in names:
         graph = build(load(name))
         frozen = graph.to_frozen()
-        for index_name, index in indexes(graph.dimension).items():
+        for index_name, index in indexes(frozen).items():
             f = with_index(frozen, index)
             kernel = median_time(f.kernel, runs=3)
             cover = median_time(f.greedy_cover, runs=3)
@@ -192,12 +207,27 @@ def kernels_and_covers(names: list[str]) -> None:
     print()
 
 
+def covers(names: list[str]) -> None:
+    print("| Scenario | Index | Greedy cover | Beacons |")
+    print("|---|---|--:|--:|")
+    for name in names:
+        frozen = build(load(name)).to_frozen()
+        for index_name, index in indexes(frozen).items():
+            f = with_index(frozen, index)
+            cover = median_time(f.greedy_cover, runs=3)
+            print(f"| `{name}` | {index_name} | {text(cover)} | {len(f.greedy_cover())} |")
+    print()
+
+
 if __name__ == "__main__":
     chosen = sys.argv[1:]
     query_names = [n for n in QUERY_SCENARIOS if not chosen or n in chosen]
     kernel_names = [n for n in KERNEL_SCENARIOS if not chosen or n in chosen]
+    cover_names = [n for n in COVER_SCENARIOS if not chosen or n in chosen]
     if query_names:
         freezing(query_names)
         queries(query_names)
     if kernel_names:
         kernels_and_covers(kernel_names)
+    if cover_names:
+        covers(cover_names)

@@ -10,6 +10,10 @@ from hypothesis import strategies as st
 from beacon_attraction._numerics.predicates import (
     P3Region,
     angular_order,
+    face,
+    face_coordinate_order,
+    half_space_less_steep,
+    p1,
     p2,
     p2_cosine,
     p2_tangent,
@@ -88,3 +92,39 @@ def test_angular_order_follows_the_angle(pq: tuple[int, ...], pr: tuple[int, ...
     key_q, key_r = quarter_turns(pq), quarter_turns(pr)
     expected = (key_q > key_r) - (key_q < key_r)
     assert angular_order(pq, pr) == expected
+
+
+@given(st.integers(3, 6).flatmap(lambda d: st.tuples(vectors(d), vectors(d))))
+def test_a_direction_points_through_its_face(
+    vectors: tuple[tuple[int, ...], tuple[int, ...]],
+) -> None:
+    """Every direction of face (i, s) has |pqⱼ| ≤ s·pqᵢ for every axis j, strictly below the
+    lower axes (a tie goes to the lowest); and the face coordinate order is antisymmetric."""
+    pq, pr = nonzero(vectors[0]), nonzero(vectors[1])
+    on = face(pq)
+    i, s = on
+    assert all(abs(x) <= s * pq[i] for x in pq)
+    assert all(abs(pq[j]) < s * pq[i] for j in range(i))
+    if face(pr) == on:
+        for axis in range(len(pq)):
+            if axis != i:
+                order = face_coordinate_order(pq, pr, on, axis)
+                assert order == -face_coordinate_order(pr, pq, on, axis)
+
+
+SMALL = st.integers(-4, 4)
+SMALL_VECTORS = st.tuples(SMALL, SMALL, SMALL)
+
+
+@given(SMALL_VECTORS, SMALL_VECTORS, SMALL_VECTORS, SMALL_VECTORS)
+def test_the_half_space_test_rules_out_only_strictly_less_steep_directions(
+    h: tuple[int, ...], pq: tuple[int, ...], pr: tuple[int, ...], pb: tuple[int, ...]
+) -> None:
+    """When the test rules the half-space ``h·pr ≥ 0`` out, every direction ``pr`` in it fails P1,
+    or P2 prefers ``pq``. Small components make planes through ``pq`` and ties frequent."""
+    pq = descending(pq, pb)
+    pr = nonzero(pr)
+    if dot(h, pr) < 0:
+        pr = tuple(-x for x in pr)  # the opposite direction is in the half-space
+    if half_space_less_steep(h, pq, pb):
+        assert not p1(pr, pb) or p2(pq, pr, pb) > 0

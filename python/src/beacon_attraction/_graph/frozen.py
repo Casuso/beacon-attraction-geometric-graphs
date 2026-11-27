@@ -1,25 +1,55 @@
 """The frozen copy of a graph: immutable, with the structures that need the whole graph."""
 
 from beacon_attraction._graph.view import GraphView, by_out_degree
+from beacon_attraction._indexes import circular, kd_tree
 from beacon_attraction._indexes.circular import CircularIndex, in_angular_order
+from beacon_attraction._indexes.kd_tree import KDTreeIndex, arrange_all
 from beacon_attraction._indexes.linear import LinearIndex
-from beacon_attraction._indexes.search import NeighborIndex
 
 
-def freeze(view: GraphView) -> GraphView:
-    """An immutable copy of ``view``, with the same vertex ids: tuples instead of lists, each
-    vertex's out-neighbors in the order its index searches (in angular order in 2D, the source's
-    order otherwise), and the vertices in order of out-degree, sorted once for the kernel tests.
-    It is exactly as valid as its source, so nothing is checked again."""
+def freeze(
+    view: GraphView, scan_out_degree: int | None = None, leaf_size: int | None = None
+) -> GraphView:
+    """An immutable copy of ``view``, with the same vertex ids: tuples instead of lists, the
+    vertices in order of out-degree, sorted once for the kernel tests, and the neighbor index of
+    its dimension (MODEL.md §7). Each vertex's out-neighbors are in the order the index searches:
+
+    - 2D: the circular order, every vertex's out-neighbors in angular order;
+    - from 3D: the cone k-d tree, the out-neighbors of each vertex it searches arranged as its
+      tree, and the others in the source's order;
+    - 1D: the linear scan, the source's order.
+
+    ``scan_out_degree`` and ``leaf_size`` replace the index's measured ones: tests use small ones,
+    so that most vertices are searched and the trees are deep. The copy is exactly as valid as
+    its source, so nothing is checked again.
+    """
     if view.dimension == 2:
+        if scan_out_degree is None:
+            scan_out_degree = circular.SCAN_OUT_DEGREE
         out_neighbors = tuple(
             in_angular_order(view.coordinates, u, neighbors)
             for u, neighbors in enumerate(view.out_neighbors)
         )
+        frozen = _copy(view, out_neighbors)
+        frozen.index = CircularIndex(frozen, scan_out_degree)
+    elif view.dimension >= 3:
+        if scan_out_degree is None:
+            scan_out_degree = kd_tree.default_scan_out_degree(view.dimension)
+        if leaf_size is None:
+            leaf_size = kd_tree.default_leaf_size(view.dimension)
+        out_neighbors, face_starts = arrange_all(view, scan_out_degree, leaf_size)
+        frozen = _copy(view, out_neighbors)
+        frozen.index = KDTreeIndex(frozen, face_starts, scan_out_degree, leaf_size)
     else:
-        out_neighbors = tuple(map(tuple, view.out_neighbors))
+        frozen = _copy(view, tuple(map(tuple, view.out_neighbors)))
+        frozen.index = LinearIndex(frozen)
+    return frozen
+
+
+def _copy(view: GraphView, out_neighbors: tuple[tuple[int, ...], ...]) -> GraphView:
+    """The immutable view of ``view`` with these out-neighbors; its index is still to set."""
     in_neighbors = tuple(map(tuple, view.in_neighbors)) if view.directed else out_neighbors
-    frozen = GraphView(
+    return GraphView(
         view.dimension,
         view.precision,
         view.directed,
@@ -29,12 +59,3 @@ def freeze(view: GraphView) -> GraphView:
         view.arc_count,
         by_out_degree=tuple(by_out_degree(out_neighbors, range(len(out_neighbors)))),
     )
-    frozen.index = _index(frozen)
-    return frozen
-
-
-def _index(frozen: GraphView) -> NeighborIndex:
-    """The frozen copy's index: the circular order in 2D, the linear scan otherwise."""
-    if frozen.dimension == 2:
-        return CircularIndex(frozen)
-    return LinearIndex(frozen)

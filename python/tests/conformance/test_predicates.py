@@ -1,17 +1,17 @@
-"""conformance/predicates: P1, P2 and P3 on explicit integer vectors (MODEL.md §5), and the angular
-order of the circular index (MODEL.md §7).
-
-The predicates of the cone k-d tree (the cube face and the half-space test) are tested when that
-index exists.
-"""
+"""conformance/predicates: P1, P2 and P3 on explicit integer vectors (MODEL.md §5), and the
+predicates of the neighbor indexes (MODEL.md §7): the angular order of the circular index, and the
+cube face and the half-space test of the cone k-d tree."""
 
 from fractions import Fraction
 
 import pytest
 
 from beacon_attraction._numerics.predicates import (
+    CubeFace,
     P3Region,
     angular_order,
+    face,
+    half_space_less_steep,
     p1,
     p2,
     p2_cosine,
@@ -62,3 +62,19 @@ def test_angular_order(name: str) -> None:
     pq, pr = integers(c["pq"]), integers(c["pr"])
 
     assert angular_order(pq, pr) == c["expected"]
+
+
+@pytest.mark.parametrize("name", case_names("predicates/cube-face.json"))
+def test_cube_face(name: str) -> None:
+    c = case("predicates/cube-face.json", name)
+    expected = CubeFace(c["expected"]["axis"], c["expected"]["sign"])
+
+    assert face(integers(c["pq"])) == expected
+
+
+@pytest.mark.parametrize("name", case_names("predicates/half-space.json"))
+def test_half_space(name: str) -> None:
+    c = case("predicates/half-space.json", name)
+    h, pq, pb = integers(c["h"]), integers(c["pq"]), integers(c["pb"])
+
+    assert half_space_less_steep(h, pq, pb) is c["expected"]
