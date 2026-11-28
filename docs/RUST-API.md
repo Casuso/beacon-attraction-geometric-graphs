@@ -80,13 +80,15 @@ translate directly. Each piece is expressed in idiomatic Rust:
   g.add_vertex([2.5, 0.25])?;
   ```
 
-- **`Decimal`:** a scaled `i128` and its number of decimals, exact. It prints as `2.25`, parses,
-  compares and orders, and gives `to_f64()` and `scaled()`. A caller who also uses
+- **`Decimal`:** `mantissa × 10^-scale`, an `i128` and up to 38 decimals, exact and kept without
+  trailing zeros (so `2.50` is `2.5`). It prints as `2.25`, parses (`"2.25".parse()`), compares
+  and orders by value, and gives `mantissa()`, `scale()` and `to_f64()`. A caller who also uses
   `rust_decimal` renames it on import.
 - **`Rational`:** a dead point's coordinate, exact (MODEL.md §5), as Python's `Fraction` and the
   conformance suite (`"16/17"`), where C# rounds to a `decimal`. It wraps `num-rational`'s big
-  rational, so the representation can change inside: it prints `16/17`, compares and orders,
-  and gives `to_f64()`, `numerator()` and `denominator()`.
+  rational, so the representation can change inside: it prints `16/17` (or `3`), parses,
+  compares and orders, and gives `to_f64()`, `numerator()` and `denominator()`, as `BigInt`s,
+  which the crate re-exports.
 - **Vertex ids are `u32`**, 4 bytes as C#'s `int`: neighbor lists, results and the precomputed
   table (`4·V²`) take C#'s memory, for up to 4.29 billion vertices. The crate converts to
   `usize` where it indexes. petgraph defaults to `u32` too.
