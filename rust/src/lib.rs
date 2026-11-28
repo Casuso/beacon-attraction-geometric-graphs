@@ -5,13 +5,22 @@
 //! floats or [`Decimal`]s, are stored scaled to the graph's fixed number of decimals, and come
 //! back as exact [`Decimal`]s; dead points come back as exact [`Rational`]s.
 
+mod attraction;
 mod graph;
+mod indexes;
 mod numerics;
 mod validation;
 
 #[cfg(test)]
 mod testing;
 
+// The test support shared with `tests/` names the crate as other crates do.
+#[cfg(test)]
+extern crate self as beacon_attraction;
+
+pub use attraction::results::{
+    AttractionEnd, AttractionForest, AttractionPath, AttractionTree, StuckReason,
+};
 pub use graph::attraction_graph::AttractionGraph;
 pub use graph::directed_geometric_graph::DirectedGeometricGraph;
 pub use graph::directed_graph::{Arcs, DirectedGraph};

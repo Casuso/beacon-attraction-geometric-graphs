@@ -9,11 +9,15 @@ use libtest_mimic::{Arguments, Trial};
 #[path = "../../src/testing/conformance.rs"]
 mod json;
 
+mod attraction;
 mod graphs;
 mod validation;
 
 fn main() {
     let arguments = Arguments::from_args();
-    let trials: Vec<Trial> = validation::trials();
+    let trials: Vec<Trial> = [validation::trials(), attraction::trials()]
+        .into_iter()
+        .flatten()
+        .collect();
     libtest_mimic::run(&arguments, trials).exit();
 }

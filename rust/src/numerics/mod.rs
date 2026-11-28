@@ -7,6 +7,7 @@
 
 pub(crate) mod arithmetic;
 pub(crate) mod coordinate;
+pub(crate) mod dead_point;
 pub(crate) mod decimal;
 pub(crate) mod integer;
 pub(crate) mod precision;

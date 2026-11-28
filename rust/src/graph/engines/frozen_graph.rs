@@ -1,6 +1,8 @@
 //! The engine of the frozen copies (C#'s `FrozenGraph`).
 
 use super::{GraphKind, GraphView};
+use crate::indexes::neighbor_index::NeighborIndex;
+use crate::numerics::arithmetic::{self, ArithmeticPath};
 use crate::numerics::precision::Precision;
 
 /// The engine of the frozen graphs: `FrozenGeometricGraph` and `FrozenDirectedGeometricGraph`
@@ -24,13 +26,18 @@ pub(crate) struct FrozenGraph {
     /// The in-neighbors likewise, in a directed graph only.
     in_start: Vec<usize>,
     in_neighbors: Vec<u32>,
+    /// From the exact bounding box, so it never overestimates.
+    arithmetic: ArithmeticPath,
+    index: NeighborIndex,
+    /// Tests only: every query computes with the big integer (MODEL.md §8.2).
+    reference_mode: bool,
 }
 
 impl FrozenGraph {
     /// A frozen copy of `source`.
     pub(crate) fn new(source: &impl GraphView) -> FrozenGraph {
         let vertices = 0..source.vertex_count();
-        let coordinates = vertices
+        let coordinates: Vec<i128> = vertices
             .clone()
             .flat_map(|v| source.position(v).iter().copied())
             .collect();
@@ -40,6 +47,7 @@ impl FrozenGraph {
             GraphKind::Directed => compress(vertices.map(|v| source.in_neighbors(v))),
             GraphKind::Undirected => (Vec::new(), Vec::new()),
         };
+        let bits = arithmetic::bit_length(width(&coordinates, source.dimension()));
         FrozenGraph {
             dimension: source.dimension(),
             kind: source.kind(),
@@ -49,8 +57,32 @@ impl FrozenGraph {
             out_neighbors,
             in_start,
             in_neighbors,
+            arithmetic: arithmetic::choose(bits, source.dimension(), false),
+            index: NeighborIndex::Linear,
+            reference_mode: false,
         }
     }
+
+    /// Tests only: makes every query compute with the big integer, the reference the `i128`
+    /// path is compared with.
+    #[cfg(test)]
+    pub(crate) fn set_reference_mode(&mut self, reference: bool) {
+        self.reference_mode = reference;
+    }
+}
+
+/// The widest extent of the coordinates over the axes: every coordinate difference is at most
+/// this wide.
+fn width(coordinates: &[i128], dimension: usize) -> i128 {
+    let extent = |axis: usize| {
+        let values = coordinates.iter().skip(axis).step_by(dimension);
+        let (lowest, highest) = (values.clone().min(), values.max());
+        match (lowest, highest) {
+            (Some(lowest), Some(highest)) => highest - lowest,
+            _ => 0,
+        }
+    };
+    (0..dimension).map(extent).max().unwrap_or(0)
 }
 
 /// Neighbor lists in compressed sparse row form: where each list starts, with one more entry for
@@ -89,6 +121,17 @@ impl GraphView for FrozenGraph {
     fn position(&self, vertex: u32) -> &[i128] {
         let start = vertex as usize * self.dimension;
         &self.coordinates[start..start + self.dimension]
+    }
+
+    fn query_arithmetic(&self) -> ArithmeticPath {
+        if self.reference_mode {
+            return ArithmeticPath::BigInt;
+        }
+        self.arithmetic
+    }
+
+    fn neighbor_index(&self) -> &NeighborIndex {
+        &self.index
     }
 
     fn out_neighbors(&self, vertex: u32) -> &[u32] {

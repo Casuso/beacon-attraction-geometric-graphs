@@ -1,7 +1,36 @@
 //! A case's graph (`conformance/README.md`, "Graphs").
 
-use beacon_attraction::{DirectedGeometricGraph, GeometricGraph};
+use beacon_attraction::{AttractionGraph, DirectedGeometricGraph, GeometricGraph};
 use serde_json::Value;
+
+/// The forms a case's graph is queried in: every form must give the same results.
+#[derive(Clone, Copy, Debug)]
+pub enum Form {
+    Mutable,
+    Frozen,
+}
+
+impl Form {
+    pub const ALL: [Form; 2] = [Form::Mutable, Form::Frozen];
+
+    /// The form's name, in each test's name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Form::Mutable => "mutable",
+            Form::Frozen => "frozen",
+        }
+    }
+}
+
+/// A case's graph in the given form.
+pub fn build_in(spec: &Value, form: Form) -> Box<dyn AttractionGraph> {
+    match (build(spec), form) {
+        (MutableGraph::Undirected(g), Form::Mutable) => Box::new(g),
+        (MutableGraph::Undirected(g), Form::Frozen) => Box::new(g.to_frozen()),
+        (MutableGraph::Directed(d), Form::Mutable) => Box::new(d),
+        (MutableGraph::Directed(d), Form::Frozen) => Box::new(d.to_frozen()),
+    }
+}
 
 /// A case's graph, as it was built: undirected when it lists `edges`, directed when it lists
 /// `arcs`.

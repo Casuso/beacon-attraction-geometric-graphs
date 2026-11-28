@@ -233,6 +233,22 @@ fn nonzero(vector: &[i128]) -> bool {
     vector.iter().any(|&x| x != 0)
 }
 
+/// `pq`, or `−pq` when that one passes P1 toward `pb`: most random directions then descend, so
+/// few cases are rejected. A direction at a right angle to `pb` passes neither way.
+fn toward(pq: Vec<i128>, pb: &[i128]) -> Vec<i128> {
+    if dot(&pq, pb) < 0 {
+        return pq.iter().map(|x| -x).collect();
+    }
+    pq
+}
+
+/// Two directions and `pb`, each from `vector`, both directions turned to descend where they can.
+fn descending<S: Strategy<Value = Vec<i128>>>(
+    vector: impl Fn() -> S,
+) -> impl Strategy<Value = (Vec<i128>, Vec<i128>, Vec<i128>)> {
+    (vector(), vector(), vector()).prop_map(|(pq, pr, pb)| (toward(pq, &pb), toward(pr, &pb), pb))
+}
+
 /// The direction turned clockwise by quarter turns until `x > 0` and `y ≥ 0`, and the number of
 /// turns: an independent key for the angle.
 fn quarter_turns(direction: &[i128]) -> (u32, i128, i128) {
@@ -251,7 +267,7 @@ proptest! {
     }
 
     #[test]
-    fn in_2d_the_tangent_form_is_the_cosine_form(pq in vector_2d(), pr in vector_2d(), pb in vector_2d()) {
+    fn in_2d_the_tangent_form_is_the_cosine_form((pq, pr, pb) in descending(vector_2d)) {
         prop_assume!(p1(&pq, &pb) && p1(&pr, &pb));
         let (pq_big, pr_big, pb_big) = (big(&pq), big(&pr), big(&pb));
         let tangent = p2(&pq, &pr, &pb);
@@ -262,13 +278,13 @@ proptest! {
     }
 
     #[test]
-    fn in_3d_the_cosine_form_in_i128_is_that_in_the_big_integer(pq in vector_3d(), pr in vector_3d(), pb in vector_3d()) {
+    fn in_3d_the_cosine_form_in_i128_is_that_in_the_big_integer((pq, pr, pb) in descending(vector_3d)) {
         prop_assume!(p1(&pq, &pb) && p1(&pr, &pb));
         prop_assert_eq!(p2(&pq, &pr, &pb), p2(&big(&pq), &big(&pr), &big(&pb)));
     }
 
     #[test]
-    fn p2_is_antisymmetric(pq in vector_2d(), pr in vector_2d(), pb in vector_2d()) {
+    fn p2_is_antisymmetric((pq, pr, pb) in descending(vector_2d)) {
         prop_assume!(p1(&pq, &pb) && p1(&pr, &pb));
         prop_assert_eq!(p2(&pq, &pr, &pb), p2(&pr, &pq, &pb).reverse());
     }
@@ -292,7 +308,7 @@ proptest! {
     }
 
     #[test]
-    fn the_half_space_test_is_the_same_in_both_types(normal in vector_3d(), pq in vector_3d(), pb in vector_3d()) {
+    fn the_half_space_test_is_the_same_in_both_types(normal in vector_3d(), (pq, _, pb) in descending(vector_3d)) {
         prop_assume!(p1(&pq, &pb));
         prop_assert_eq!(half_space_less_steep(&normal, &pq, &pb), half_space_less_steep(&big(&normal), &big(&pq), &big(&pb)));
     }
@@ -300,10 +316,10 @@ proptest! {
     #[test]
     fn the_half_space_test_rules_out_only_strictly_less_steep_directions(
         normal in prop::collection::vec(-4..=4_i128, 3),
-        pq in prop::collection::vec(-4..=4_i128, 3),
-        pr in prop::collection::vec(-4..=4_i128, 3),
-        pb in prop::collection::vec(-4..=4_i128, 3),
+        (pq, pr, pb) in descending(|| prop::collection::vec(-4..=4_i128, 3)),
     ) {
+        // pr in the half-space: turned to it where it is not.
+        let pr = toward(pr, &normal);
         prop_assume!(p1(&pq, &pb) && dot(&normal, &pr) >= 0 && nonzero(&pr));
         // Ruled out means every pr in the half-space fails P1, or P2 prefers pq.
         if half_space_less_steep(&normal, &pq, &pb) {

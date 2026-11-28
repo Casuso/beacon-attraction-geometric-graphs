@@ -2,7 +2,10 @@
 //! `IGraphView`).
 
 use super::GraphKind;
+use crate::indexes::neighbor_index::{NeighborIndex, Search};
+use crate::numerics::arithmetic::ArithmeticPath;
 use crate::numerics::decimal::Decimal;
+use crate::numerics::integer::Integer;
 use crate::numerics::precision::Precision;
 
 /// What the algorithms read from a graph's engine. They work on arcs: a step from `u` follows an
@@ -33,6 +36,20 @@ pub(crate) trait GraphView {
     /// What can step to `vertex`: the tails of the arcs into it, its neighbors in an undirected
     /// graph.
     fn in_neighbors(&self, vertex: u32) -> &[u32];
+
+    /// The integer type of a query, from the coordinate differences (MODEL.md §8.2).
+    fn query_arithmetic(&self) -> ArithmeticPath;
+
+    /// How the steepest neighbor is found (MODEL.md §7).
+    fn neighbor_index(&self) -> &NeighborIndex;
+
+    /// A search for the steps toward `beacon`, in the integer type `T`.
+    fn search<T: Integer>(&self, beacon: u32) -> Search<'_, Self, T>
+    where
+        Self: Sized,
+    {
+        self.neighbor_index().search(self, beacon)
+    }
 
     /// Panics if `vertex` is not a vertex of the graph, as `slice[i]` does: an unknown id is a
     /// bug in the calling code.

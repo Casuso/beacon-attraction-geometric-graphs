@@ -6,6 +6,7 @@ use std::ops::Range;
 use super::{GraphKind, GraphView};
 use crate::graph::errors::{GraphError, Violation};
 use crate::graph::links::Segment;
+use crate::indexes::neighbor_index::NeighborIndex;
 use crate::numerics::arithmetic::{self, ArithmeticPath};
 use crate::numerics::coordinate::Coordinate;
 use crate::numerics::precision::{Precision, ScaleError};
@@ -40,6 +41,10 @@ pub(crate) struct MutableGraph {
     /// The bounding box, per axis. It only grows, so the bit length it gives is an upper bound.
     lowest: Vec<i128>,
     highest: Vec<i128>,
+    /// Always the linear scan: a mutable graph changes too often to keep a structure.
+    index: NeighborIndex,
+    /// Tests only: every query computes with the big integer (MODEL.md §8.2).
+    reference_mode: bool,
 }
 
 impl MutableGraph {
@@ -68,6 +73,8 @@ impl MutableGraph {
             validator: validate.then(|| GraphValidator::new(dimension)),
             lowest: vec![0; dimension],
             highest: vec![0; dimension],
+            index: NeighborIndex::Linear,
+            reference_mode: false,
         })
     }
 
@@ -260,6 +267,13 @@ impl MutableGraph {
         outgoing.iter().chain(incoming).copied().collect()
     }
 
+    /// Tests only: makes every query compute with the big integer, the reference the `i128`
+    /// path is compared with.
+    #[cfg(test)]
+    pub(crate) fn set_reference_mode(&mut self, reference: bool) {
+        self.reference_mode = reference;
+    }
+
     /// The arithmetic of the validation tests, products of two coordinate differences, with the
     /// bounding box extended by `extra`, a position not stored yet.
     fn validation_arithmetic(&self, extra: Option<&[i128]>) -> ArithmeticPath {
@@ -357,6 +371,8 @@ impl MutableGraph {
                 .map(|_| GraphValidator::new(self.dimension)),
             lowest: self.lowest.clone(),
             highest: self.highest.clone(),
+            index: NeighborIndex::Linear,
+            reference_mode: self.reference_mode,
         }
     }
 
@@ -401,6 +417,15 @@ impl GraphView for MutableGraph {
 
     fn position(&self, vertex: u32) -> &[i128] {
         &self.coordinates[self.range(vertex)]
+    }
+
+    fn query_arithmetic(&self) -> ArithmeticPath {
+        let bits = arithmetic::bit_length(self.width(None));
+        arithmetic::choose(bits, self.dimension, self.reference_mode)
+    }
+
+    fn neighbor_index(&self) -> &NeighborIndex {
+        &self.index
     }
 
     fn out_neighbors(&self, vertex: u32) -> &[u32] {

@@ -1,7 +1,21 @@
-//! What every graph shares (C#'s `IAttractionGraph`): its vertices, and the queries of the
-//! later chapters.
+//! What every graph shares (C#'s `IAttractionGraph`): its vertices, and every query.
 
+use self::sealed::EngineRef;
+use crate::attraction::queries;
+use crate::attraction::results::{AttractionForest, AttractionPath, AttractionTree};
+use crate::graph::engines::GraphView;
 use crate::numerics::decimal::Decimal;
+
+/// Runs `$body` with `$view` the graph's engine, so that a query is written once and compiled
+/// for each engine.
+macro_rules! with_engine {
+    ($graph:expr, $view:ident => $body:expr) => {
+        match $graph.engine().0 {
+            EngineRef::Mutable($view) => $body,
+            EngineRef::Frozen($view) => $body,
+        }
+    };
+}
 
 /// What all four graphs share: their vertices and positions, and every query. Code that takes
 /// any graph, mutable or frozen, undirected or directed, takes `&impl AttractionGraph` (or
@@ -29,6 +43,59 @@ pub trait AttractionGraph: sealed::Sealed {
     /// If `vertex` is not a vertex of the graph.
     fn coordinates(&self, vertex: u32) -> Vec<Decimal> {
         self.engine().view().coordinates(vertex)
+    }
+
+    /// The path of `vertex` toward `beacon`: the vertices an object starting there visits, and
+    /// where it stops. It computes the steps of `vertex`'s path only.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` or `vertex` is not a vertex of the graph.
+    fn attraction_path(&self, beacon: u32, vertex: u32) -> AttractionPath {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            view.check_vertex(vertex);
+            queries::path(view, beacon, vertex)
+        })
+    }
+
+    /// The tree `vertex` belongs to: every vertex whose path ends where its path does, each with
+    /// its next vertex. It computes that tree and its neighbors only.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` or `vertex` is not a vertex of the graph.
+    fn attraction_tree(&self, beacon: u32, vertex: u32) -> AttractionTree {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            view.check_vertex(vertex);
+            queries::tree(view, beacon, vertex)
+        })
+    }
+
+    /// The beacon's tree, whose vertices are the attracted set `A_V(b)` (MODEL.md §6): at most
+    /// `O(E)`, the tree and its neighbors only.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn attraction_beacon_tree(&self, beacon: u32) -> AttractionTree {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            queries::beacon_tree(view, beacon)
+        })
+    }
+
+    /// Every vertex's next vertex and end, toward `beacon`: one steepest step per vertex, `O(E)`.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn attraction_forest(&self, beacon: u32) -> AttractionForest {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            queries::forest(view, beacon)
+        })
     }
 }
 
