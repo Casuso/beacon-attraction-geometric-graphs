@@ -1,8 +1,8 @@
 """The covers (conformance/PROPERTIES.md, "Covers"; MODEL.md §6, "Cover"; §9), on random graphs:
 the minimum cover attracts every vertex and is minimum, checked against a brute force over sets
 of beacons; the greedy cover attracts every vertex, keeps no redundant beacon, and is no smaller
-than the minimum; every form of a graph gives the same covers. The small graphs are mostly
-decided by the reductions; the medium ones often need the search."""
+than the minimum; every form of a graph, precomputed too, gives the same covers. The small graphs
+are mostly decided by the reductions; the medium ones often need the search."""
 
 from collections import Counter
 from functools import cache
@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from beacon_attraction import AttractionGraph, Cover, GeometricGraph
+from beacon_attraction import AttractionGraph, Cover, GeometricGraph, NeighborIndexKind
 from tests.support.graphs import (
     medium,
     medium_directed,
@@ -151,7 +151,13 @@ def test_every_form_of_the_graph_gives_the_same_covers(dimension: int) -> None:
     @given(medium(dimension))
     def check(g: GeometricGraph) -> None:
         minimum, greedy = g.minimum_cover(), g.greedy_cover()
-        for form in (g.to_frozen(), g.to_directed(), g.to_directed().to_frozen()):
+        forms = (
+            g.to_frozen(),
+            g.to_frozen(index=NeighborIndexKind.PRECOMPUTED),
+            g.to_directed(),
+            g.to_directed().to_frozen(),
+        )
+        for form in forms:
             assert form.minimum_cover() == minimum
             assert form.greedy_cover() == greedy
 

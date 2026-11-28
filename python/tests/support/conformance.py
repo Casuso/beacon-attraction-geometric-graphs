@@ -7,7 +7,12 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from beacon_attraction import AttractionGraph, DirectedGeometricGraph, GeometricGraph
+from beacon_attraction import (
+    AttractionGraph,
+    DirectedGeometricGraph,
+    GeometricGraph,
+    NeighborIndexKind,
+)
 
 SPEC_VERSION = "0.1"
 """The version of docs/MODEL.md this implementation follows."""
@@ -52,6 +57,8 @@ class Form(Enum):
 
     MUTABLE = "mutable"
     FROZEN = "frozen"
+    PRECOMPUTED = "precomputed"
+    """Frozen with every step precomputed (``NeighborIndexKind.PRECOMPUTED``)."""
 
 
 def build_mutable(spec: dict[str, Any]) -> MutableGraphs:
@@ -80,8 +87,11 @@ def build_mutable(spec: dict[str, Any]) -> MutableGraphs:
 def build(spec: dict[str, Any], form: Form) -> AttractionGraph:
     """The graph of a case, in the given form."""
     graph = build_mutable(spec)
-    if form is Form.FROZEN:
-        return graph.to_frozen()
+    match form:
+        case Form.FROZEN:
+            return graph.to_frozen()
+        case Form.PRECOMPUTED:
+            return graph.to_frozen(index=NeighborIndexKind.PRECOMPUTED)
     return graph
 
 

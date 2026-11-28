@@ -1,13 +1,32 @@
 """The frozen copy of a graph: immutable, with the structures that need the whole graph."""
 
+from beacon_attraction._graph.index_kind import NeighborIndexKind
 from beacon_attraction._graph.view import GraphView, by_out_degree
 from beacon_attraction._indexes import circular, kd_tree
 from beacon_attraction._indexes.circular import CircularIndex, in_angular_order
 from beacon_attraction._indexes.kd_tree import KDTreeIndex, arrange_all
 from beacon_attraction._indexes.linear import LinearIndex
+from beacon_attraction._indexes.precomputed import PrecomputedIndex
 
 
 def freeze(
+    view: GraphView,
+    index: NeighborIndexKind = NeighborIndexKind.AUTOMATIC,
+    scan_out_degree: int | None = None,
+    leaf_size: int | None = None,
+) -> GraphView:
+    """An immutable copy of ``view``, with the same vertex ids, and its neighbor index: the one
+    of its dimension (:func:`freeze_automatic`), or with ``PRECOMPUTED`` every step that index
+    finds, computed once (MODEL.md §7). Either way the neighbors are in the same order."""
+    if not isinstance(index, NeighborIndexKind):
+        raise TypeError(f"index must be a NeighborIndexKind, not {type(index).__name__}.")
+    frozen = freeze_automatic(view, scan_out_degree, leaf_size)
+    if index is NeighborIndexKind.PRECOMPUTED:
+        frozen.index = PrecomputedIndex(frozen.vertex_count, frozen.index)
+    return frozen
+
+
+def freeze_automatic(
     view: GraphView, scan_out_degree: int | None = None, leaf_size: int | None = None
 ) -> GraphView:
     """An immutable copy of ``view``, with the same vertex ids: tuples instead of lists, the

@@ -27,7 +27,8 @@ same scenarios, on the same machine, so their numbers can be set side by side.
 - **Python:** CPython 3.14.7, one thread (the library is sequential so far:
   [`PYTHON-API.md`](PYTHON-API.md), "Parallelism"). The runs of one measurement stop once they
   add up to ten seconds, and a call of a second or more is its own warm-up, so the slowest calls
-  ran once or twice. Run of 2026-11-27.
+  ran once or twice. Run of 2026-11-27; the kernel table comes from a run of 2026-11-28,
+  after the precomputed steps, which reproduced the earlier kernel times within 5%.
 
 To reproduce, from the repository root:
 
@@ -201,12 +202,15 @@ The calls are those of the C# tables, under their Python names.
 
 ### Kernels
 
-| Scenario | Vertices | Links | kernel | Kernel size | is_in_kernel |
-|---|--:|--:|--:|--:|--:|
-| `line-2k` | 2,000 | 1,999 | 8.89 s | 2,000 | 4.3 ms |
-| `king-grid-2k` | 2,025 | 7,831 | 15.15 s | 1,610 | 8.6 ms |
-| `random-geometric-2d-2k` | 2,000 | 9,587 | 4.6 ms | 0 | 2 µs |
-| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 2.1 ms | 0 | 1 µs |
+| Scenario | Vertices | Links | kernel | Kernel size | is_in_kernel | Precomputed: to_frozen | Precomputed: kernel |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 9.00 s | 2,000 | 4.5 ms | 9.46 s | 466 ms |
+| `king-grid-2k` | 2,025 | 7,831 | 15.90 s | 1,610 | 8.8 ms | 18.52 s | 403 ms |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 4.6 ms | 0 | 1.8 µs | 20.26 s | 1.5 ms |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 2.0 ms | 0 | 1.2 µs | 17.71 s | 2.1 ms |
+
+- **Precomputed:** `to_frozen(index=NeighborIndexKind.PRECOMPUTED)` computes every vertex's
+  step toward every beacon once (4·V² bytes, one run), and the kernel then looks them up.
 
 ### Covers
 
@@ -242,8 +246,12 @@ The calls are those of the C# tables, under their Python names.
   graphs, where it stops at once, and 0.4 to 3.2 s on the grids, where `b` attracts nearly
   every vertex.
 - **Kernels grow with V².** At 2,000 vertices, a kernel that holds most of the graph takes 9 to
-  15 s; an empty one comes back in a few milliseconds. Python has no precomputed steps yet
-  ([`PYTHON-API.md`](PYTHON-API.md), "Neighbor indexes").
+  16 s; an empty one comes back in a few milliseconds.
+- **Precomputed steps make such a kernel 19 to 40 times faster:** 0.4 to 0.5 s instead of 9 to
+  16 s. Building them takes 9 to 20 s, about what one such kernel costs, so they pay off from
+  the second kernel query on the same graph. Where every candidate fails at its first
+  witnesses, as in the random graphs, the kernel takes milliseconds on either copy, and the 18
+  to 20 s of building are lost.
 - **A kernel vertex makes either cover quick:** 5 to 9 ms at 2,000 vertices, and 0.6 to 6.6 s
   with `greedy_cover` on the grids of up to a million vertices, for their single beacon.
 - **Without a kernel vertex, the minimum cover is costly** even before its search: 19.7 s on

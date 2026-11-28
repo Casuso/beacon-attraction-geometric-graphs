@@ -24,6 +24,7 @@ from beacon_attraction._graph.graphs import (
     GeometricGraph,
     UndirectedGraph,
 )
+from beacon_attraction._graph.index_kind import NeighborIndexKind
 from beacon_attraction._graph.violations import (
     CoincidentVertices,
     GraphValidationError,
@@ -50,6 +51,7 @@ __all__ = [
     "FrozenGeometricGraph",
     "GeometricGraph",
     "GraphValidationError",
+    "NeighborIndexKind",
     "PrecisionExceeded",
     "SelfLoop",
     "StuckReason",

@@ -3,7 +3,8 @@
 neighbors as MODEL.md says. On the "Grid" recipe (many edges per vertex, where ties and right
 angles are frequent, at two scales) and the "Hub" recipe (one vertex with many neighbors in
 random directions), with small scan out-degrees and leaves, so most vertices are searched and
-the trees are deep."""
+the trees are deep. A precomputed copy gives the steps of the linear scan too, and answers every
+query as the copy that computes its steps."""
 
 from collections.abc import Iterable
 from itertools import pairwise
@@ -12,10 +13,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from beacon_attraction import AttractionGraph, DirectedGeometricGraph, GeometricGraph
+from beacon_attraction import (
+    AttractionGraph,
+    DirectedGeometricGraph,
+    GeometricGraph,
+    NeighborIndexKind,
+)
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._indexes.circular import CircularIndex
 from beacon_attraction._indexes.kd_tree import KDTreeIndex, cut_axis
+from beacon_attraction._indexes.precomputed import PrecomputedIndex
 from beacon_attraction._indexes.search import NeighborIndex
 from beacon_attraction._numerics.predicates import (
     CubeFace,
@@ -24,7 +31,7 @@ from beacon_attraction._numerics.predicates import (
     face_coordinate_order,
 )
 from beacon_attraction._numerics.vectors import Vector, direction
-from tests.support.graphs import grid, hub, medium_directed
+from tests.support.graphs import grid, hub, medium, medium_directed, small, small_directed
 
 SCAN_OUT_DEGREES = st.integers(0, 3)
 LEAF_SIZES = st.integers(1, 4)
@@ -144,3 +151,52 @@ def check_cuts(directions: list[Vector], on: CubeFace, depth: int, leaf_size: in
     assert all(face_coordinate_order(uv, uw, on, axis) >= 0 for uv in directions[middle + 1 :])
     check_cuts(directions[:middle], on, depth + 1, leaf_size)
     check_cuts(directions[middle + 1 :], on, depth + 1, leaf_size)
+
+
+# Precomputed steps (any dimension).
+
+PRECOMPUTED = NeighborIndexKind.PRECOMPUTED
+
+
+@pytest.mark.parametrize("dimension", [2, 3])
+def test_precomputed_steps_are_those_of_the_linear_scan(dimension: int) -> None:
+    @given(grid(dimension))
+    def check(g: GeometricGraph) -> None:
+        frozen = freeze(g._view, PRECOMPUTED, scan_out_degree=0, leaf_size=1)
+        assert isinstance(frozen.index, PrecomputedIndex)
+        check_same_steps(g, frozen.index)
+
+    check()
+
+
+@pytest.mark.parametrize("dimension", [1, 2, 3, 4])
+def test_a_precomputed_copy_answers_every_query_as_the_computing_copy(dimension: int) -> None:
+    # 1D has too few distinct points for the Medium recipe.
+    graphs = small(dimension) if dimension == 1 else medium(dimension)
+    directed = small_directed(dimension) if dimension == 1 else medium_directed(dimension)
+
+    @given(graphs, directed)
+    def check(g: GeometricGraph, d: DirectedGeometricGraph) -> None:
+        assert answers(g.to_frozen(index=PRECOMPUTED)) == answers(g.to_frozen())
+        assert answers(d.to_frozen(index=PRECOMPUTED)) == answers(d.to_frozen())
+
+    check()
+
+
+def answers(graph: AttractionGraph) -> list[object]:
+    """The kernels, and for every beacon its forest, its tree, a vertex's tree and path, and both
+    kernel tests: every query a precomputed copy answers by lookups."""
+    n = graph.vertex_count
+    everything: list[object] = [graph.kernel()]
+    for b in range(n):
+        v = (3 * b + 1) % n  # another vertex than the beacon, where there is one
+        everything += [
+            graph.component_kernel(b),
+            graph.attraction_forest(b),
+            graph.attraction_beacon_tree(b),
+            graph.attraction_tree(b, v),
+            graph.attraction_path(b, v),
+            graph.is_in_kernel(b),
+            graph.is_in_component_kernel(b),
+        ]
+    return everything

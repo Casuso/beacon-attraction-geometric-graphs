@@ -62,7 +62,7 @@ d = DirectedGeometricGraph(dimension=2, decimals=1)
 f = g.to_frozen()                                    # FrozenGeometricGraph: immutable, indexed
 f = FrozenGeometricGraph(g)                          # the same, as frozenset(s) freezes a set
 fd = d.to_frozen()                                   # FrozenDirectedGeometricGraph
-p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # later (below): every step computed once
+p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED) # every step computed once (below)
 g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, as networkx names them
 ```
 
@@ -224,9 +224,35 @@ results, and the conformance suite, do not depend on which ones exist.
    (0.93 s instead of 1.57 s on `grid-3d-64k`), and the greedy cover of
    `random-geometric-3d-50k` takes 45 s instead of 55 s. Arranging the trees is nearly all of
    `to_frozen()`: 0.86 s on `random-geometric-3d-50k`, 1.95 s on `grid-3d-64k`.
-4. **Only if a measurement shows the need:** the precomputed table (`V²` steps to build,
-   about 20 s for 2,000 vertices in pure Python). `NeighborIndexKind` and `to_frozen`'s
-   `index` argument arrive with it; until then `to_frozen()` takes no argument.
+4. **Precomputed steps, any dimension** (done), as C#'s `NeighborIndexKind.Precomputed`:
+
+   ```python
+   p = g.to_frozen(index=NeighborIndexKind.PRECOMPUTED)    # V² steps now
+   p = FrozenGeometricGraph(g, index=NeighborIndexKind.PRECOMPUTED)   # the same
+   p.kernel()                                              # every step is a lookup
+   ```
+
+   `index` is keyword-only, `NeighborIndexKind.AUTOMATIC` by default (the index of the
+   dimension, items 1 to 3), and anything but a `NeighborIndexKind` raises `TypeError`. The
+   copy computes every vertex's step toward every beacon with the automatic copy's index, so
+   it keeps that copy's neighbor order, and gives the same results.
+   - **Storage:** one `array('i')` row per beacon, 4 bytes per step, `4·V²` bytes: 16 MB at
+     2,000 vertices, 400 MB at 10,000. A row holds each step's number in the graph's list of
+     the `2V + 3` steps there can be: `v` for a move to `v`, `V + v` for a dead point toward
+     `v`, then `2V`, `2V + 1` and `2V + 2` for the beacon, a tie and no descent. A lookup reads
+     two lists and builds nothing. It was measured against C#'s integer codes, which a lookup
+     must decode (kernels about 20% slower), and against rows of the step tuples themselves
+     (about 15% faster, at twice the memory).
+   - **Trees** look their steps up instead of keeping them in a dictionary, as in C#: a beacon
+     tree 12 to 21% faster.
+   - **Measured** (`benchmarks/report.py`, the kernel table of `docs/PERFORMANCE.md`): building
+     the table takes 9 to 20 s at 2,000 vertices, about one costly kernel. Then a kernel that
+     holds most of the graph is 19 to 40 times faster (0.40 s instead of 15.9 s on
+     `king-grid-2k`); on `line-2k` and `king-grid-2k`, a forest is 14 to 25 times faster and
+     `is_in_kernel` 24 to 48 times. The gain is below C#'s 17 to 80 times on the same kernels
+     because each step still pays for Python's own work around the lookup. It pays when one
+     copy answers several queries that share steps; a single query is cheaper on the automatic
+     copy.
 
 Every index's own predicates are tested against their conformance files
 (`angular-order.json`, `cube-face.json`, `half-space.json`). The index comparisons run on

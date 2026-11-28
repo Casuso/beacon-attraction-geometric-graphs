@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from functools import cmp_to_key
 
 from beacon_attraction._graph.view import GraphView, Position
+from beacon_attraction._indexes.geometric import GeometricSearch
 from beacon_attraction._indexes.search import NeighborIndex, NeighborSearch
 from beacon_attraction._numerics.predicates import (
     CubeFace,
@@ -118,7 +119,7 @@ def _arrange_part(
     _arrange_part(part, middle + 1, high, on, depth + 1, leaf_size)
 
 
-class KDTreeSearch(NeighborSearch):
+class KDTreeSearch(GeometricSearch):
     """The steepest neighbor by searching the cone k-d tree. A vertex with few out-neighbors is
     scanned instead, and has no tree."""
 

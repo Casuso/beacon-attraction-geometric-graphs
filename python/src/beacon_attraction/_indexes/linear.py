@@ -2,10 +2,11 @@
 only index of a mutable graph, which changes too often to keep a structure."""
 
 from beacon_attraction._graph.view import GraphView
+from beacon_attraction._indexes.geometric import GeometricSearch
 from beacon_attraction._indexes.search import NeighborIndex, NeighborSearch
 
 
-class LinearSearch(NeighborSearch):
+class LinearSearch(GeometricSearch):
     """The steepest neighbor by considering every out-neighbor."""
 
     def _find_steepest(self, u: int) -> None:

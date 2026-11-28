@@ -1,15 +1,23 @@
 """The neighbor indexes (MODEL.md §7): the linear scan of the mutable graphs, the circular order
-that a frozen 2D copy searches, and the cone k-d tree of a frozen copy from 3D."""
+that a frozen 2D copy searches, the cone k-d tree of a frozen copy from 3D, and the precomputed
+steps a frozen copy can keep instead."""
 
 import pytest
 
-from beacon_attraction import DirectedGeometricGraph, GeometricGraph
+from beacon_attraction import (
+    DirectedGeometricGraph,
+    FrozenDirectedGeometricGraph,
+    FrozenGeometricGraph,
+    GeometricGraph,
+    NeighborIndexKind,
+)
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._indexes import circular, kd_tree
 from beacon_attraction._indexes.circular import CircularIndex
 from beacon_attraction._indexes.kd_tree import KDTreeIndex, arrange_all
 from beacon_attraction._indexes.linear import LinearIndex
-from beacon_attraction._indexes.steps import AT_BEACON, NO_DESCENT, StepKind
+from beacon_attraction._indexes.precomputed import PrecomputedIndex, all_steps, step_number
+from beacon_attraction._indexes.steps import AT_BEACON, NO_DESCENT, TIE, StepKind
 
 
 def example(bx: int, by: int) -> GeometricGraph:
@@ -143,3 +151,70 @@ def test_the_kd_tree_search_finds_the_steepest_neighbor() -> None:
     for leaf_size in (1, 2, 8):
         frozen = freeze(g._view, scan_out_degree=0, leaf_size=leaf_size)
         assert frozen.index.search(8).steepest(0) == (StepKind.MOVES, 1)
+
+
+# Precomputed steps.
+
+PRECOMPUTED = NeighborIndexKind.PRECOMPUTED
+
+
+def test_steps_are_stored_as_their_numbers_and_read_back() -> None:
+    # (step, number) for a graph of 5 vertices: docs/PYTHON-API.md, "Neighbor indexes".
+    cases = [
+        ((StepKind.MOVES, 0), 0),
+        ((StepKind.MOVES, 4), 4),
+        ((StepKind.DEAD_POINT, 0), 5),
+        ((StepKind.DEAD_POINT, 4), 9),
+        (AT_BEACON, 10),
+        (TIE, 11),
+        (NO_DESCENT, 12),
+    ]
+    steps = all_steps(5)
+    assert len(steps) == 2 * 5 + 3
+    for step, number in cases:
+        assert step_number(step, 5) == number
+        assert steps[number] == step
+
+
+def test_precomputed_is_chosen_at_freezing_and_keeps_the_neighbor_order() -> None:
+    for g in (example(4, 3), example_3d()):
+        automatic = g.to_frozen()
+        precomputed = g.to_frozen(index=PRECOMPUTED)
+        assert isinstance(automatic._view.index, (CircularIndex, KDTreeIndex))
+        assert isinstance(precomputed._view.index, PrecomputedIndex)
+        for u in range(g.vertex_count):
+            # The order of the index that computed the steps: angular in 2D, the tree in 3D.
+            assert precomputed.neighbors(u) == automatic.neighbors(u)
+
+
+def test_a_precomputed_copy_gives_the_computed_steps() -> None:
+    for g in (example(4, 3), example(-1, 3), example_3d()):
+        automatic = g.to_frozen()._view.index
+        precomputed = g.to_frozen(index=PRECOMPUTED)._view.index
+        for b in range(g.vertex_count):
+            computed, looked_up = automatic.search(b), precomputed.search(b)
+            for u in range(g.vertex_count):
+                assert looked_up.steepest(u) == computed.steepest(u)
+
+
+def test_the_constructors_take_the_index_too() -> None:
+    g = example(4, 3)
+    d = g.to_directed()
+    assert isinstance(FrozenGeometricGraph(g, index=PRECOMPUTED)._view.index, PrecomputedIndex)
+    assert isinstance(
+        FrozenDirectedGeometricGraph(d, index=PRECOMPUTED)._view.index, PrecomputedIndex
+    )
+    assert d.to_frozen(index=PRECOMPUTED).in_neighbors(0) == d.to_frozen().in_neighbors(0)
+
+
+def test_an_index_that_is_not_a_kind_raises() -> None:
+    with pytest.raises(TypeError):
+        example(4, 3).to_frozen(index="precomputed")  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        example(4, 3).to_frozen(PRECOMPUTED)  # type: ignore[call-arg]  # keyword-only
+
+
+def test_an_empty_graph_has_no_rows() -> None:
+    f = GeometricGraph(dimension=2, decimals=0).to_frozen(index=PRECOMPUTED)
+    assert f.vertex_count == 0
+    assert f.kernel() == ()

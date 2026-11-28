@@ -22,7 +22,7 @@ from functools import partial
 
 from scenarios import build, load, median_time, text
 
-from beacon_attraction import DirectedGeometricGraph, GeometricGraph
+from beacon_attraction import DirectedGeometricGraph, GeometricGraph, NeighborIndexKind
 
 LARGE = [
     "king-grid-90k",
@@ -80,9 +80,13 @@ def small_row(name: str) -> None:
     frozen = mutable.to_frozen()
     kernel = median_time(frozen.kernel, runs=5)
     in_kernel = median_time(partial(frozen.is_in_kernel, scenario["beacons"][0]), runs=50)
+    precompute = partial(mutable.to_frozen, index=NeighborIndexKind.PRECOMPUTED)
+    precomputing, precomputed = timed(precompute)  # tens of seconds: one run
+    lookup_kernel = median_time(precomputed.kernel, runs=5)
     print(
         f"| `{name}` | {mutable.vertex_count:,} | {link_count(mutable):,} | {text(kernel)} | "
-        f"{len(frozen.kernel()):,} | {text(in_kernel)} |",
+        f"{len(frozen.kernel()):,} | {text(in_kernel)} | {text(precomputing)} | "
+        f"{text(lookup_kernel)} |",
         flush=True,
     )
 
@@ -137,8 +141,11 @@ def main(only: list[str]) -> None:
         large_row(name)
 
     print()
-    print("| Scenario | Vertices | Links | kernel | Kernel size | is_in_kernel |")
-    print("|---|--:|--:|--:|--:|--:|")
+    print(
+        "| Scenario | Vertices | Links | kernel | Kernel size | is_in_kernel | "
+        "Precomputed: to_frozen | Precomputed: kernel |"
+    )
+    print("|---|--:|--:|--:|--:|--:|--:|--:|")
     for name in chosen(SMALL, only):
         small_row(name)
 

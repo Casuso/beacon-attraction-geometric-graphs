@@ -15,6 +15,7 @@ from beacon_attraction._attraction.results import (
     StuckReason,
 )
 from beacon_attraction._graph.view import GraphView
+from beacon_attraction._indexes.precomputed import PrecomputedIndex
 from beacon_attraction._indexes.search import NeighborSearch
 from beacon_attraction._indexes.steps import Step, StepKind
 from beacon_attraction._numerics.vectors import direction, dot
@@ -32,7 +33,7 @@ def tree(view: GraphView, beacon: int, vertex: int) -> AttractionTree:
     """The tree ``vertex`` belongs to: up its path to the end, then a reverse search down from
     that end. The steps computed on the way up are kept, so the search reuses them."""
     search = view.index.search(beacon)
-    known: dict[int, Step] = {}
+    known = _step_cache(view)
     motion, step = _follow(search, vertex, known)
     end = _end_for(view, beacon, motion[-1], step)
     return _reverse_search(view, search, beacon, end, known)
@@ -42,7 +43,7 @@ def beacon_tree(view: GraphView, beacon: int) -> AttractionTree:
     """The beacon's tree, whose vertices are the attracted set ``A_V(b)``: a reverse search from
     the beacon, at most ``O(E)``."""
     search = view.index.search(beacon)
-    return _reverse_search(view, search, beacon, BeaconEnd(beacon), {})
+    return _reverse_search(view, search, beacon, BeaconEnd(beacon), _step_cache(view))
 
 
 def forest(view: GraphView, beacon: int) -> AttractionForest:
@@ -85,6 +86,14 @@ def forest(view: GraphView, beacon: int) -> AttractionForest:
             end_index[w] = end_index[u]
 
     return AttractionForest(beacon, tuple(ends), tuple(nexts), tuple(end_index))
+
+
+def _step_cache(view: GraphView) -> dict[int, Step] | None:
+    """Where a tree keeps the steps it computes, so that it computes each once; ``None`` for a
+    precomputed copy, whose steps are lookups already, cheaper than the cache."""
+    if isinstance(view.index, PrecomputedIndex):
+        return None
+    return {}
 
 
 def _follow(
@@ -132,19 +141,27 @@ def _dead_point_end(view: GraphView, beacon: int, u: int, v: int) -> DeadPointEn
 
 
 def _reverse_search(
-    view: GraphView, search: NeighborSearch, beacon: int, end: AttractionEnd, known: dict[int, Step]
+    view: GraphView,
+    search: NeighborSearch,
+    beacon: int,
+    end: AttractionEnd,
+    known: dict[int, Step] | None,
 ) -> AttractionTree:
     """Every vertex that ends at ``end``, with its next vertex: a search down from the end, level
     by level. An in-neighbor ``v`` of a tree vertex ``u`` joins the tree with next vertex ``u``
     when its step moves to ``u``. A vertex's step never changes, so it joins at most once.
-    ``known`` holds the steps already computed, and the search adds the ones it computes."""
+    ``known`` holds the steps already computed, and the search adds the ones it computes; with
+    ``None`` it looks every step up in the search instead."""
+    step_of: Callable[[int], Step] = search.steepest
+    if known is not None:
+        cache = known
 
-    def step_of(v: int) -> Step:
-        step = known.get(v)
-        if step is None:
-            step = search.steepest(v)
-            known[v] = step
-        return step
+        def step_of(v: int) -> Step:  # computed once, then kept
+            step = cache.get(v)
+            if step is None:
+                step = search.steepest(v)
+                cache[v] = step
+            return step
 
     # The tree's vertices with their next vertices, in the order found; the first level is the
     # vertices directly under the end, whose paths end there (-1).

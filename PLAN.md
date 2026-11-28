@@ -222,9 +222,12 @@ list of properties and the recipe for their graphs.
       vertices take the exact path, with an optional time limit, and a larger one with a
       kernel vertex gets its smallest one. Conformance checks the size and lower bound.
 
-### Phase 6: Python (later)
-- [ ] Pure Python implementation passing the conformance suite, testing the shared
-      properties, measured on the shared scenarios.
+### Phase 6: Python
+- [x] Pure Python implementation passing the conformance suite, testing the shared
+      properties, measured on the shared scenarios ([`docs/PYTHON-API.md`](docs/PYTHON-API.md),
+      [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)): every query, with C#'s neighbor indexes
+      (the linear scan, the circular order, the cone k-d tree and the precomputed steps).
+      Parallel queries are deferred ([`TODO.md`](TODO.md)).
 
 ### Phase 7: Rust (later)
 - [ ] Rust implementation passing the conformance suite, testing the shared properties,

@@ -14,6 +14,7 @@ from beacon_attraction import (
     DirectedGeometricGraph,
     DirectedGraph,
     GeometricGraph,
+    NeighborIndexKind,
 )
 from tests.support.graphs import small, small_directed
 
@@ -109,6 +110,8 @@ def test_frozen_copy_gives_the_same_results(dimension: int) -> None:
     def check(g: GeometricGraph, d: DirectedGeometricGraph) -> None:
         assert results(g.to_frozen()) == results(g)
         assert results(d.to_frozen()) == results(d)
+        assert results(g.to_frozen(index=NeighborIndexKind.PRECOMPUTED)) == results(g)
+        assert results(d.to_frozen(index=NeighborIndexKind.PRECOMPUTED)) == results(d)
 
     check()
 
@@ -120,6 +123,7 @@ def test_directed_copy_gives_the_same_results(dimension: int) -> None:
         d = g.to_directed()
         assert results(d) == results(g)
         assert results(d.to_frozen()) == results(g)
+        assert results(d.to_frozen(index=NeighborIndexKind.PRECOMPUTED)) == results(g)
 
     check()
 

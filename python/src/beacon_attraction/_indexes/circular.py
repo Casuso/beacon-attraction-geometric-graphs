@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from functools import cmp_to_key
 
 from beacon_attraction._graph.view import GraphView, Position
+from beacon_attraction._indexes.geometric import GeometricSearch
 from beacon_attraction._indexes.search import NeighborIndex, NeighborSearch
 from beacon_attraction._numerics.predicates import angular_order
 from beacon_attraction._numerics.vectors import direction
@@ -36,7 +37,7 @@ def in_angular_order(
     return tuple(sorted(neighbors, key=cmp_to_key(order)))
 
 
-class CircularSearch(NeighborSearch):
+class CircularSearch(GeometricSearch):
     """The steepest neighbor by binary search in angular order: only the two neighbors around
     ``ub`` are considered. A vertex with few out-neighbors is scanned instead."""
 

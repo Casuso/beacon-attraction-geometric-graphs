@@ -15,6 +15,7 @@ from beacon_attraction._attraction.results import AttractionForest, AttractionPa
 from beacon_attraction._cover import covers
 from beacon_attraction._cover.cover import Cover
 from beacon_attraction._graph.frozen import freeze
+from beacon_attraction._graph.index_kind import NeighborIndexKind
 from beacon_attraction._graph.mutable import MutableGraph
 from beacon_attraction._graph.view import GraphView
 from beacon_attraction._kernel import kernels
@@ -277,10 +278,19 @@ class GeometricGraph(UndirectedGraph):
         query gives the same result. Later changes to this graph do not affect it."""
         return DirectedGeometricGraph._of(self._graph.to_directed())
 
-    def to_frozen(self) -> FrozenGeometricGraph:
+    def to_frozen(
+        self, *, index: NeighborIndexKind = NeighborIndexKind.AUTOMATIC
+    ) -> FrozenGeometricGraph:
         """An immutable copy with the same vertex ids, ready for fast queries from any number of
-        threads. Its results never go stale; later changes to this graph do not affect it."""
-        return FrozenGeometricGraph(self)
+        threads. Its results never go stale; later changes to this graph do not affect it.
+
+        ``index=NeighborIndexKind.PRECOMPUTED`` computes every vertex's step toward every
+        beacon now, ``V²`` steps, and keeps them: ``4·V²`` bytes for as long as the copy lives.
+        Every query then looks its steps up. It pays when one copy answers many queries that
+        share steps, such as several kernel queries; a single query is cheaper on the
+        ``AUTOMATIC`` copy, which computes only the steps it needs. The results are the
+        same."""
+        return FrozenGeometricGraph(self, index=index)
 
 
 @final
@@ -347,9 +357,12 @@ class DirectedGeometricGraph(DirectedGraph):
         lies on it or two. It loses the directions."""
         return GeometricGraph._of(self._graph.to_undirected())
 
-    def to_frozen(self) -> FrozenDirectedGeometricGraph:
-        """An immutable copy with the same vertex ids (``GeometricGraph.to_frozen``)."""
-        return FrozenDirectedGeometricGraph(self)
+    def to_frozen(
+        self, *, index: NeighborIndexKind = NeighborIndexKind.AUTOMATIC
+    ) -> FrozenDirectedGeometricGraph:
+        """An immutable copy with the same vertex ids, and ``index`` as in
+        ``GeometricGraph.to_frozen``."""
+        return FrozenDirectedGeometricGraph(self, index=index)
 
 
 @final
@@ -359,21 +372,30 @@ class FrozenGeometricGraph(UndirectedGraph):
     results never go stale, and any number of threads can query it at once. Its steps search an
     index of each vertex's neighbors (MODEL.md §7), which reorders them: in 2D they are in
     angular order, and from 3D a vertex with many neighbors has them arranged as its cone k-d
-    tree."""
+    tree. With ``index=NeighborIndexKind.PRECOMPUTED`` it computes every step once, as
+    ``GeometricGraph.to_frozen`` describes."""
 
     __slots__ = ()
 
-    def __init__(self, source: GeometricGraph) -> None:
-        self._view = freeze(source._view)
+    def __init__(
+        self, source: GeometricGraph, *, index: NeighborIndexKind = NeighborIndexKind.AUTOMATIC
+    ) -> None:
+        self._view = freeze(source._view, index)
 
 
 @final
 class FrozenDirectedGeometricGraph(DirectedGraph):
     """An immutable copy of a ``DirectedGeometricGraph``: ``d.to_frozen()``, or
     ``FrozenDirectedGeometricGraph(d)``. Its steps search an index of each vertex's
-    out-neighbors, which reorders them, as ``FrozenGeometricGraph`` does its neighbors."""
+    out-neighbors, which reorders them, as ``FrozenGeometricGraph`` does its neighbors, and it
+    takes the same ``index``."""
 
     __slots__ = ()
 
-    def __init__(self, source: DirectedGeometricGraph) -> None:
-        self._view = freeze(source._view)
+    def __init__(
+        self,
+        source: DirectedGeometricGraph,
+        *,
+        index: NeighborIndexKind = NeighborIndexKind.AUTOMATIC,
+    ) -> None:
+        self._view = freeze(source._view, index)

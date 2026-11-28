@@ -19,7 +19,8 @@ definitions; ties and right angles follow R2, R3 and R9.
 
 ## Python (deferred)
 
-What the C# version has and the Python one does not yet.
+What the C# version has and the Python one does not yet. (Precomputed steps: done,
+`docs/PYTHON-API.md`, "Neighbor indexes", item 4.)
 
 - [ ] **Parallel queries:** an optional `workers` argument on the queries that gain from it,
       with the same results (`docs/PYTHON-API.md`, "Parallelism"). Threads first, which run
@@ -28,14 +29,6 @@ What the C# version has and the Python one does not yet.
       To measure first: the gain on free-threaded Python, and whether the default build's
       users need processes. C# gains 5 to 9× on forests with eight threads
       (`docs/PERFORMANCE.md`).
-- [ ] **Precomputed steps:** `to_frozen` with an index argument, as C#'s
-      `NeighborIndexKind.Precomputed` (`docs/PYTHON-API.md`, "Neighbor indexes", item 4).
-      Estimated, not measured: a kernel about 10 to 15× faster (C#: 17 to 80×), because a
-      table removes only the neighbor search and Python's own work per step remains (about
-      0.2 µs against 3.7 µs for a whole step today). Filling the table costs about one full
-      kernel (about 15 s at 2,000 vertices) and 4·V² bytes, so it pays only when one graph
-      answers several costly kernel queries. To measure first: the kernel loop over a table,
-      to confirm the per-step estimate.
 
 ## Possible features (low priority)
 
