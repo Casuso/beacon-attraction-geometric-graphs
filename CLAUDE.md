@@ -89,3 +89,7 @@ and discussion.
     against the linear scan, `uv run python benchmarks/neighbor_search.py`; the shared
     scenarios with each index, `uv run python benchmarks/scenarios.py [NAME …]`
   - performance report (docs/PERFORMANCE.md): `uv run python benchmarks/report.py [NAME …]`
+  - free-threading measurement (docs/research/python-free-threading.md), on each build:
+    `uv run python benchmarks/free_threading.py`, then
+    `uv run --isolated --python 3.14t python benchmarks/free_threading.py` (`--isolated`
+    keeps the project's environment on the default build)

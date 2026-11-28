@@ -227,12 +227,18 @@ list of properties and the recipe for their graphs.
       properties, measured on the shared scenarios ([`docs/PYTHON-API.md`](docs/PYTHON-API.md),
       [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)): every query, with C#'s neighbor indexes
       (the linear scan, the circular order, the cone k-d tree and the precomputed steps).
-      Parallel queries are deferred ([`TODO.md`](TODO.md)).
+      Sequential: on free-threaded Python its loops gained only 1.6–2.3× on threads, so
+      parallel queries are left to the Rust-backed package
+      ([`docs/research/python-free-threading.md`](docs/research/python-free-threading.md)).
 
 ### Phase 7: Rust (later)
 - [ ] Rust implementation passing the conformance suite, testing the shared properties,
       measured on the shared scenarios.
 
 ### Later options
-- A Rust core for the Python package.
+- A Rust-backed Python package: a separate project that copies the pure-Python package's
+  public layer (the graph classes, results, errors, number conversions) over a Rust engine
+  (PyO3, built with maturin), with parallel queries. Both run the same conformance cases and
+  public-API tests; the pure-Python package stays the readable reference that installs
+  anywhere.
 - Visualization helpers.

@@ -24,8 +24,9 @@ same scenarios, on the same machine, so their numbers can be set side by side.
   - The covers table comes from a run of 2026-11-27, after `GreedyCover` gained its kernel test
     and its exact route for small components. That run reproduced the other tables within a
     few percent, except `king-grid-90k`'s parallel forest.
-- **Python:** CPython 3.14.7, one thread (the library is sequential so far:
-  [`PYTHON-API.md`](PYTHON-API.md), "Parallelism"). The runs of one measurement stop once they
+- **Python:** CPython 3.14.7, one thread: the pure-Python package is sequential
+  ([`PYTHON-API.md`](PYTHON-API.md), "Parallelism"; why:
+  [`research/python-free-threading.md`](research/python-free-threading.md)). The runs of one measurement stop once they
   add up to ten seconds, and a call of a second or more is its own warm-up, so the slowest calls
   ran once or twice. Run of 2026-11-27; the kernel table comes from a run of 2026-11-28,
   after the precomputed steps, which reproduced the earlier kernel times within 5%.

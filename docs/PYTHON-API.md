@@ -17,28 +17,29 @@ part is discussed and agreed; parts not here yet are still open.
 - **Nothing that exists only because of C#:** no `ParallelOptions` and no cancellation
   tokens.
 
-## Parallelism (agreed)
+## Parallelism (decided: sequential)
 
-The first version is sequential: no query takes a parallel argument.
+The pure-Python package is sequential: no query takes a parallel argument, on any Python
+build. A frozen copy is immutable, so a caller can still query it safely from several
+threads at once, each query on its own thread, though with as little gain as below.
 
-Later, once measured, the queries that gain from it get an optional `workers` argument,
-with the same results as without it:
-
-```python
-f = g.attraction_forest(0, workers=8)
-```
-
-- **Threads first, for free-threaded Python** (`python3.14t`, supported since 3.14, installed
-  with `uv python install 3.14t`). It has no global lock, so a thread pool runs the loops
-  truly in parallel, the fine ones (a step per vertex) and the coarse ones (a tree or a
-  kernel candidate per item) alike. The frozen graph is immutable, so threads share it
-  safely. On the default build, whose global lock lets one thread run Python code at a
-  time, `workers` would gain nothing.
-- **Processes only if needed** (`ProcessPoolExecutor`): they work on the default build, but
-  each worker gets its own copy of the graph and sends its results back, which pays only
-  for the coarse loops.
-- **Real speed comes from compiled code**, not from Python's parallelism: the Rust core of
-  PLAN.md's later options.
+- **Measured, not assumed** ([`research/python-free-threading.md`](research/python-free-threading.md)).
+  Free-threaded Python (`python3.14t`) has no global lock, so threads can run Python code at
+  the same time. Prototypes of the parallel loops (a forest's steps, a kernel's candidates,
+  `to_frozen`'s arrangements) ran only 1.6 to 2.3 times faster at best, and slower again on
+  8 threads. Every thread reads the same graph, and on that build each read of a shared
+  object updates its reference count with an atomic operation, so the threads queue on the
+  graph's objects. On the default build, threads gain nothing at all.
+- **Not worth its cost here.** Scaling further would mean writing the step around the
+  interpreter's internals (every shared object in a local variable, no enum members in the
+  hot path), against the package's readable design, and for a gain that could change with
+  each Python version. The measurement can be repeated on a later Python:
+  `benchmarks/free_threading.py`.
+- **Parallel queries belong to a Rust-backed package**, a separate project (PLAN.md, "Later
+  options"). It would copy this package's public layer over a Rust engine, which releases the
+  global lock while it computes, so its threads run in parallel on any build. A thread count
+  would be its one parallel option, as C#'s `MaxDegreeOfParallelism`, designed with that
+  project.
 
 ## Numbers (agreed; MODEL.md §8.3)
 

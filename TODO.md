@@ -22,13 +22,12 @@ definitions; ties and right angles follow R2, R3 and R9.
 What the C# version has and the Python one does not yet. (Precomputed steps: done,
 `docs/PYTHON-API.md`, "Neighbor indexes", item 4.)
 
-- [ ] **Parallel queries:** an optional `workers` argument on the queries that gain from it,
-      with the same results (`docs/PYTHON-API.md`, "Parallelism"). Threads first, which run
-      truly in parallel only on free-threaded Python (`python3.14t`); processes only if
-      needed, which pay only for the coarse loops (a tree or a kernel candidate per item).
-      To measure first: the gain on free-threaded Python, and whether the default build's
-      users need processes. C# gains 5 to 9× on forests with eight threads
-      (`docs/PERFORMANCE.md`).
+- **Parallel queries: decided against** in the pure-Python package (2026-11-28;
+  `docs/PYTHON-API.md`, "Parallelism"). On free-threaded Python its loops ran only 1.6 to
+  2.3 times faster on threads, at best (`docs/research/python-free-threading.md`). Parallel
+  queries belong to the Rust-backed package (`PLAN.md`, "Later options"). To revisit only if
+  a later Python scales the measurement (`python/benchmarks/free_threading.py`) much
+  better.
 
 ## Possible features (low priority)
 
