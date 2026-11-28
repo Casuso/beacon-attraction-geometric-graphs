@@ -10,6 +10,7 @@ use std::time::Duration;
 use beacon_attraction::{AttractionGraph, Cover, NeighborIndexKind, ParallelOptions};
 use proptest::prelude::*;
 
+use crate::cases::check_cases;
 use crate::recipes::{
     medium, medium_directed, random_geometric, small, small_directed, without_some_arcs,
 };
@@ -164,24 +165,27 @@ proptest! {
     }
 }
 
-proptest! {
-    // Large graphs, so fewer cases, as Python's 20.
-    #![proptest_config(ProptestConfig::with_cases(20))]
-
-    /// 200 to 800 vertices at average degree 3 to 9, and their directed copies with up to a third
-    /// of their arcs removed: many rounds, and swaps that replace beacons. Too large for the brute
-    /// force, so only what a single cover shows.
-    #[test]
-    fn the_greedy_cover_is_irredundant_on_random_geometric_graphs(
-        dimension in prop::sample::select(vec![2_usize, 3]),
-        n in 200..=800_usize,
-        degree in 3..=9_usize,
-        seed in any::<u64>(),
-        removed_tenths in 0..=3_u32,
-    ) {
-        let g = random_geometric(dimension, n, degree, seed);
-        let d = without_some_arcs(g.to_directed(), seed, f64::from(removed_tenths) / 10.0);
-        check_irredundant_cover(&g, &g.greedy_cover(None))?;
-        check_irredundant_cover(&d, &d.greedy_cover(None))?;
-    }
+/// 200 to 800 vertices at average degree 3 to 9, and their directed copies with up to a third of
+/// their arcs removed: many rounds, and swaps that replace beacons. Too large for the brute
+/// force, so only what a single cover shows. Large graphs, so 20 cases, as Python's.
+#[test]
+fn the_greedy_cover_is_irredundant_on_random_geometric_graphs() {
+    let dimension = prop::sample::select(vec![2_usize, 3]);
+    let strategy = (
+        dimension,
+        200..=800_usize,
+        3..=9_usize,
+        any::<u64>(),
+        0..=3_u32,
+    );
+    check_cases(
+        20,
+        strategy,
+        |(dimension, n, degree, seed, removed_tenths)| {
+            let g = random_geometric(dimension, n, degree, seed);
+            let d = without_some_arcs(g.to_directed(), seed, f64::from(removed_tenths) / 10.0);
+            check_irredundant_cover(&g, &g.greedy_cover(None))?;
+            check_irredundant_cover(&d, &d.greedy_cover(None))
+        },
+    );
 }

@@ -14,15 +14,19 @@ use super::kd_tree::{self, cut_axis};
 use super::linear_search::LinearSearch;
 use super::neighbor_index::{NeighborIndex, NeighborSearch};
 use super::step::Step;
+use crate::graph::engines::MutableGraph;
 use crate::graph::engines::{FrozenGraph, GraphView};
 use crate::numerics::arithmetic::in_query_arithmetic;
 use crate::numerics::integer::Integer;
 use crate::numerics::predicates::{CubeFace, angular_order, face, face_coordinate_order};
 use crate::numerics::vector_math::direction;
-use crate::testing::recipes::{grid, hub, medium_directed};
+use crate::parallelism::parallel_thresholds::ParallelThresholds;
+use crate::testing::answers::{answers, parallel_answers};
+use crate::testing::cases::check_cases;
+use crate::testing::recipes::{grid, hub, kings_grid, large, medium, medium_directed};
 use crate::{
-    CancellationToken, Cancelled, DirectedGeometricGraph, GeometricGraph, NeighborIndexKind,
-    ParallelOptions,
+    CancellationToken, Cancelled, DirectedGeometricGraph, FrozenDirectedGeometricGraph,
+    FrozenGeometricGraph, GeometricGraph, NeighborIndexKind, ParallelOptions,
 };
 
 /// MODEL.md §7: `u = (0, 0)` with neighbors (3, 0), (2, 2), (0, 2) and (−2, 1), added in scrambled
@@ -247,6 +251,28 @@ fn a_cancelled_freeze_returns_cancelled() {
     );
 }
 
+/// C#'s tiny thresholds, from which every loop of a small graph goes parallel.
+const TINY: ParallelThresholds = ParallelThresholds {
+    step_loop: 8,
+    tree_level: 8,
+    kernel_loop: 2,
+    sequential_witnesses: 4,
+};
+
+/// A copy of `source` with precomputed steps, built in parallel, with the tiny thresholds.
+fn tiny_precomputed(source: &MutableGraph, options: &ParallelOptions) -> FrozenGraph {
+    let mut frozen = FrozenGraph::with_options(
+        source,
+        NeighborIndexKind::Precomputed,
+        Some(options),
+        None,
+        None,
+    )
+    .unwrap();
+    frozen.set_precomputed_thresholds(TINY);
+    frozen
+}
+
 // Properties.
 
 /// The steps of `frozen`'s index against the linear scan of the same graph, for every vertex and
@@ -366,4 +392,52 @@ proptest! {
             }
         }
     }
+}
+
+/// A copy frozen in parallel is the sequential copy (`conformance/PROPERTIES.md`, "Parallel
+/// execution"): the same neighbors in the same order, and from 3D the same faces. The Large graphs
+/// have enough vertices for the arranging to go parallel; 20 of them, as C#'s.
+#[test]
+fn a_copy_frozen_in_parallel_is_the_sequential_copy() {
+    check_cases(20, (2..=4_usize).prop_flat_map(large), |g| {
+        let options = ParallelOptions::threads(4);
+        let parallel = g
+            .to_frozen_with(NeighborIndexKind::Automatic, &options)
+            .unwrap()
+            .engine;
+        prop_assert_eq!(
+            format!("{parallel:?}"),
+            format!("{:?}", g.to_frozen().engine)
+        );
+        Ok(())
+    });
+}
+
+/// A precomputed copy with tiny thresholds, so that its parallel paths run on small graphs,
+/// answers every query as the copy that computes its steps, sequentially and in parallel. Medium
+/// graphs for ties and dead points, small king's grids for wide trees. Every query hands its work
+/// to the pool, so 40 cases, as C#'s.
+#[test]
+fn precomputed_steps_with_tiny_thresholds_answer_as_the_computing_copy() {
+    let graphs = (2..=4_usize).prop_flat_map(medium);
+    let directed = (2..=4_usize).prop_flat_map(medium_directed);
+    check_cases(40, (graphs, directed, 3..=5_usize), |(g, d, side)| {
+        let options = ParallelOptions::threads(4);
+        let (grid, _) = kings_grid(2, side, None);
+        for g in [&g, &grid] {
+            let expected = answers(&g.to_frozen());
+            let tiny = FrozenGeometricGraph {
+                engine: tiny_precomputed(&g.engine, &options),
+            };
+            prop_assert_eq!(&answers(&tiny), &expected);
+            prop_assert_eq!(&parallel_answers(&tiny, &options), &expected);
+        }
+        let expected = answers(&d.to_frozen());
+        let tiny = FrozenDirectedGeometricGraph {
+            engine: tiny_precomputed(&d.engine, &options),
+        };
+        prop_assert_eq!(&answers(&tiny), &expected);
+        prop_assert_eq!(&parallel_answers(&tiny, &options), &expected);
+        Ok(())
+    });
 }

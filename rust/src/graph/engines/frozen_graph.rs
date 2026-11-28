@@ -12,7 +12,7 @@ use crate::numerics::arithmetic::{self, ArithmeticPath, in_query_arithmetic};
 use crate::numerics::integer::Integer;
 use crate::numerics::precision::Precision;
 use crate::parallelism::parallel_loop::{self, MIN_PARALLEL_COUNT};
-use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
+use crate::parallelism::parallel_options::{Cancelled, NEVER_CANCELLED, ParallelOptions};
 
 /// The engine of the frozen graphs: `FrozenGeometricGraph` and `FrozenDirectedGeometricGraph`
 /// keep their copy here. It is an immutable copy of a mutable graph, with the same vertex ids,
@@ -50,7 +50,7 @@ impl FrozenGraph {
     /// out-neighbors are put in the order the index searches.
     pub(crate) fn new(source: &impl GraphView) -> FrozenGraph {
         FrozenGraph::with_options(source, NeighborIndexKind::Automatic, None, None, None)
-            .expect("nothing cancels it")
+            .expect(NEVER_CANCELLED)
     }
 
     /// Tests only: [`new`](FrozenGraph::new) with the index's scan out-degree and the cone k-d
@@ -68,7 +68,7 @@ impl FrozenGraph {
             scan_out_degree,
             leaf_size,
         )
-        .expect("nothing cancels it")
+        .expect(NEVER_CANCELLED)
     }
 
     /// A frozen copy of `source` whose steps are found as `index` says: by the index of its
@@ -111,7 +111,9 @@ impl FrozenGraph {
         };
         let vertices: Vec<u32> = (0..frozen.vertex_count()).collect();
         frozen.vertices_by_out_degree = frozen.sort_by_out_degree(&vertices);
-        frozen.index = in_query_arithmetic!(frozen, T => frozen.arrange::<T>(parallel, scan_out_degree, leaf_size))?;
+        frozen.index = in_query_arithmetic!(frozen, T => {
+            frozen.arrange::<T>(parallel, scan_out_degree, leaf_size)
+        })?;
         // The precomputed steps keep every step of the computing index, which is then dropped.
         if index == NeighborIndexKind::Precomputed {
             frozen.index = NeighborIndex::Precomputed(PrecomputedIndex::build(&frozen, parallel)?);
@@ -168,6 +170,23 @@ impl FrozenGraph {
     #[cfg(test)]
     pub(crate) fn set_reference_mode(&mut self, reference: bool) {
         self.reference_mode = reference;
+    }
+
+    /// Tests only: the parallel thresholds of precomputed steps, small ones, so that their
+    /// parallel paths run on small graphs.
+    ///
+    /// # Panics
+    ///
+    /// If the steps are not precomputed: the other indexes' thresholds are fixed.
+    #[cfg(test)]
+    pub(crate) fn set_precomputed_thresholds(
+        &mut self,
+        thresholds: crate::parallelism::parallel_thresholds::ParallelThresholds,
+    ) {
+        let NeighborIndex::Precomputed(index) = &mut self.index else {
+            panic!("only precomputed steps take other thresholds");
+        };
+        index.thresholds = thresholds;
     }
 }
 

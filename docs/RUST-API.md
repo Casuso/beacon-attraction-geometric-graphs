@@ -321,8 +321,8 @@ match frozen.kernel_with(&options) {         // another thread: token.cancel()
   return a `Result`, which is an `Err` only when a token fires. Inside, an `Arc<AtomicBool>`.
 - **What the Rust-backed Python package needs:** its binding runs a query without Python's lock,
   catches Ctrl+C and cancels the token; `ParallelOptions::threads(n)` is its `workers=n`.
-- **rayon inside:** work stealing, and per-thread state through `map_init` and
-  `for_each_init` (C#'s per-thread searches). A query with `threads(n)` runs in a pool of `n`
+- **rayon inside:** work stealing, and per-thread state through `map_init` (C#'s per-thread
+  searches). A query with `threads(n)` runs in a pool of `n`
   threads, built once per `n` and reused, so every nested loop of the covers stays within the
   limit, which C# needed a shared scheduler for (`WithSharedLimit`). `default()` runs on rayon's
   current pool: the global one, or a caller's own inside `pool.install(...)`.
@@ -369,8 +369,8 @@ widely used.
 | Kind | Where | How |
 |---|---|---|
 | Unit tests | each module's `#[cfg(test)] mod tests` | Rust's own harness. Also the properties of internals: each index against the linear scan, the `i128` path against the big integer's reference mode. |
-| Conformance | `tests/conformance.rs` | Every JSON file under `conformance/`, each case on each form: mutable, frozen and precomputed, as Python. With `libtest-mimic` every case is its own test, named by file and case: `cargo test --test conformance -- p3`. |
-| Properties | `tests/properties/` | The shared properties (`conformance/PROPERTIES.md`) through the public API, on proptest strategies that mirror the recipes (Small, Medium, Grid, Hub, …). The thorough run: `PROPTEST_CASES=1000 cargo test`, as `HYPOTHESIS_PROFILE=thorough`. |
+| Conformance | `tests/conformance/` | Every JSON file under `conformance/`, each case on each form: mutable, frozen and precomputed, as Python. With `libtest-mimic` every case is its own test, named by file and case: `cargo test --test conformance -- p3`. |
+| Properties | `tests/properties/` | The shared properties (`conformance/PROPERTIES.md`) through the public API, on proptest strategies that mirror the recipes (Small, Medium, Grid, Hub, …). The thorough run: `PROPTEST_CASES=1000 cargo test`, as `HYPOTHESIS_PROFILE=thorough`. The properties on large graphs (the parallel ones, the greedy cover's) keep fixed counts, as C#'s and Python's: they run on a `TestRunner` of their own, since the `proptest!` macro lets the variable replace a test's count. |
 | Doc tests | the doc comments' examples | `cargo test` runs them, so the examples never go stale. |
 
 The recipes are written once, in a test-support module the unit tests and `tests/` share.

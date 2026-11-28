@@ -5,14 +5,17 @@
 //!
 //! Directions are named by their two points, start first (MODEL.md, Notation): an object at `p`
 //! moves along `pq` (or `pr`), and `pb` points to the beacon. Each of P1, P2 and the half-space
-//! test has two forms: one from the vectors, and one from the numbers a search measures once per
-//! direction (`pq·pb`, and `|pq × pb|` or `|pq|²`), so that a step computes each number once
-//! (MODEL.md §5, P2).
+//! test has two forms: one from the vectors, as MODEL.md states it, and one from the numbers a
+//! search measures once per direction (`pq·pb`, and `|pq × pb|` or `|pq|²`), so that a step
+//! computes each number once (MODEL.md §5, P2). The searches use the second; the first is for the
+//! tests, which check it against the conformance cases and the second against it.
 
 use std::cmp::Ordering;
 
 use super::integer::Integer;
-use super::vector_math::{cross, dot};
+use super::vector_math::cross;
+#[cfg(test)]
+use super::vector_math::dot; // the forms from the vectors
 
 /// Where the interior points of an edge from `u` to `v` go (MODEL.md §5, P3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +59,7 @@ impl CubeFace {
 }
 
 /// P1: moving along `pq` decreases the distance to the beacon, `pq·pb > 0`.
+#[cfg(test)]
 pub(crate) fn p1<T: Integer>(pq: &[T], pb: &[T]) -> bool {
     p1_from_dot(&dot(pq, pb))
 }
@@ -68,6 +72,7 @@ pub(crate) fn p1_from_dot<T: Integer>(dot: &T) -> bool {
 /// P2 from the vectors, in the form of the dimension: the tangent form in 2D, the cosine form
 /// otherwise (MODEL.md §5). `Greater` if `pq` is strictly steeper toward the beacon, `Less` if
 /// `pr` is, `Equal` on a tie. Both directions must pass P1.
+#[cfg(test)]
 pub(crate) fn p2<T: Integer>(pq: &[T], pr: &[T], pb: &[T]) -> Ordering {
     if pb.len() == 2 {
         return p2_tangent(
@@ -81,7 +86,7 @@ pub(crate) fn p2<T: Integer>(pq: &[T], pr: &[T], pb: &[T]) -> Ordering {
 }
 
 /// P2, tangent form (2D only), from each direction's two numbers: `pq·pb > 0` and `|pq × pb|`,
-/// then the same for `pr`. `Greater` if `pq` is strictly steeper, as [`p2`].
+/// then the same for `pr`. `Greater` if `pq` is strictly steeper, as `p2`.
 pub(crate) fn p2_tangent<T: Integer>(dot_q: &T, cross_q: &T, dot_r: &T, cross_r: &T) -> Ordering {
     require_p1(dot_q, dot_r);
 
@@ -92,7 +97,7 @@ pub(crate) fn p2_tangent<T: Integer>(dot_q: &T, cross_q: &T, dot_r: &T, cross_r:
 }
 
 /// P2, cosine form (any dimension), from each direction's two numbers: `pq·pb > 0` and `|pq|²`,
-/// then the same for `pr`. `Greater` if `pq` is strictly steeper, as [`p2`].
+/// then the same for `pr`. `Greater` if `pq` is strictly steeper, as `p2`.
 pub(crate) fn p2_cosine<T: Integer>(
     dot_q: &T,
     squared_length_q: &T,
@@ -168,6 +173,7 @@ pub(crate) fn face_coordinate_order<T: Integer>(
 
 /// The half-space test (MODEL.md §7, cone k-d tree): whether every direction `pr` with
 /// `normal·pr ≥ 0` is strictly less steep than `pq`, which must pass P1.
+#[cfg(test)]
 pub(crate) fn half_space_less_steep<T: Integer>(normal: &[T], pq: &[T], pb: &[T]) -> bool {
     let pq_dot = dot(pq, pb);
     assert!(
@@ -187,7 +193,7 @@ pub(crate) fn half_space_less_steep<T: Integer>(normal: &[T], pq: &[T], pb: &[T]
 /// The half-space test with `pq`'s part computed once: `sine_term` is `|pq|²·|pb|² − (pq·pb)²`,
 /// for a `pq` that passes P1, given `normal·pb`, `|normal|²` and `|pq|²`. A search keeps it while
 /// its steepest neighbor so far stays the same, since it depends only on that neighbor and the
-/// beacon. Same answer as [`half_space_less_steep`].
+/// beacon. Same answer as `half_space_less_steep`.
 pub(crate) fn half_space_less_steep_from_terms<T: Integer>(
     normal_dot: &T,
     normal_squared_length: &T,

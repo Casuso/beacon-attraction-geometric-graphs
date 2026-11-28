@@ -7,6 +7,7 @@ use crate::graph::engines::GraphView;
 use crate::numerics::arithmetic::in_query_arithmetic;
 use crate::parallelism::parallel_loop;
 use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
+use crate::parallelism::parallel_thresholds::ParallelThresholds;
 
 /// The rows are built in parallel from this many: each row costs `V` steps, so 16 rows of a
 /// 16-vertex graph are already 256 steps (C#'s value).
@@ -50,6 +51,9 @@ pub(crate) fn decode(code: i32) -> Step {
 pub(crate) struct PrecomputedIndex {
     /// `rows[b][u]`: the step of `u` toward `b`, as [`encode`] stores it.
     rows: Vec<Vec<i32>>,
+    /// Where the algorithms go parallel when a step is a lookup:
+    /// [`ParallelThresholds::PRECOMPUTED`], unless tests set smaller ones.
+    pub(crate) thresholds: ParallelThresholds,
 }
 
 impl PrecomputedIndex {
@@ -60,7 +64,7 @@ impl PrecomputedIndex {
     ///
     /// If the graph has more than `i32::MAX − 3` vertices, which no table of `4·V²` bytes fits
     /// anyway.
-    pub(crate) fn build<V: GraphView + Sync>(
+    pub(crate) fn build<V: GraphView>(
         view: &V,
         parallel: Option<&ParallelOptions>,
     ) -> Result<PrecomputedIndex, Cancelled> {
@@ -70,11 +74,16 @@ impl PrecomputedIndex {
             "precomputed steps hold at most 2^31 − 4 vertices"
         );
         let beacons: Vec<u32> = (0..vertex_count).collect();
-        let rows = in_query_arithmetic!(view, T => parallel_loop::map(beacons, parallel, MIN_PARALLEL_ROWS, |beacon| {
-            let mut search = view.search::<T>(beacon);
-            (0..vertex_count).map(|u| encode(search.steepest(u))).collect()
-        }))?;
-        Ok(PrecomputedIndex { rows })
+        let rows = in_query_arithmetic!(view, T => {
+            parallel_loop::map(beacons, parallel, MIN_PARALLEL_ROWS, |beacon| {
+                let mut search = view.search::<T>(beacon);
+                (0..vertex_count).map(|u| encode(search.steepest(u))).collect()
+            })
+        })?;
+        Ok(PrecomputedIndex {
+            rows,
+            thresholds: ParallelThresholds::PRECOMPUTED,
+        })
     }
 
     /// The steps toward `beacon`.

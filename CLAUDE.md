@@ -107,6 +107,7 @@ and discussion.
 - Commands, from `rust/`:
   - build: `cargo build`
   - test: `cargo test`
+  - thorough property tests (about four times the cases): `PROPTEST_CASES=1000 cargo test`
   - lint: `cargo clippy --all-targets`
   - format check: `cargo fmt --check`
   - documentation: `cargo doc --no-deps`

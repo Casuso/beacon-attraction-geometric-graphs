@@ -74,6 +74,9 @@ impl ParallelOptions {
     }
 }
 
+/// The message of the `expect` on a query run without options: nothing can cancel it.
+pub(crate) const NEVER_CANCELLED: &str = "a query without options is never cancelled";
+
 /// A flag that cancels the queries given it, as C#'s `CancellationToken`. Clones share the flag:
 /// cancel one, and every query holding any of them stops soon after, returning `Err(Cancelled)`.
 #[derive(Clone, Debug, Default)]

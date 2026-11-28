@@ -10,6 +10,8 @@ use crate::cover::results::Cover;
 use crate::graph::engines::GraphView;
 use crate::kernel::kernels;
 use crate::numerics::decimal::Decimal;
+use crate::parallelism::parallel_loop::run_with;
+use crate::parallelism::parallel_options::{Cancelled, NEVER_CANCELLED, ParallelOptions};
 
 /// Runs `$body` with `$view` the graph's engine, so that a query is written once and compiled
 /// for each engine.
@@ -74,7 +76,31 @@ pub trait AttractionGraph: sealed::Sealed {
         with_engine!(self, view => {
             view.check_vertex(beacon);
             view.check_vertex(vertex);
-            queries::tree(view, beacon, vertex)
+            queries::tree(view, beacon, vertex, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`attraction_tree`](AttractionGraph::attraction_tree), in parallel: the tree is searched
+    /// level by level, and once a level is large enough every thread expands it. The tree is the
+    /// sequential one.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the tree is done.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` or `vertex` is not a vertex of the graph.
+    fn attraction_tree_with(
+        &self,
+        beacon: u32,
+        vertex: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<AttractionTree, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            view.check_vertex(vertex);
+            run_with(parallel, || queries::tree(view, beacon, vertex, Some(parallel)))
         })
     }
 
@@ -87,7 +113,28 @@ pub trait AttractionGraph: sealed::Sealed {
     fn attraction_beacon_tree(&self, beacon: u32) -> AttractionTree {
         with_engine!(self, view => {
             view.check_vertex(beacon);
-            queries::beacon_tree(view, beacon)
+            queries::beacon_tree(view, beacon, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`attraction_beacon_tree`](AttractionGraph::attraction_beacon_tree), in parallel, as
+    /// [`attraction_tree_with`](AttractionGraph::attraction_tree_with) is.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the tree is done.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn attraction_beacon_tree_with(
+        &self,
+        beacon: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<AttractionTree, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            run_with(parallel, || queries::beacon_tree(view, beacon, Some(parallel)))
         })
     }
 
@@ -99,7 +146,37 @@ pub trait AttractionGraph: sealed::Sealed {
     fn attraction_forest(&self, beacon: u32) -> AttractionForest {
         with_engine!(self, view => {
             view.check_vertex(beacon);
-            queries::forest(view, beacon)
+            queries::forest(view, beacon, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`attraction_forest`](AttractionGraph::attraction_forest), in parallel: the vertices'
+    /// steps are computed in parallel, then their ends are followed.
+    ///
+    /// ```
+    /// use beacon_attraction::{AttractionGraph, GeometricGraph, ParallelOptions};
+    ///
+    /// let g = GeometricGraph::from_points(0, [[0, 0], [1, 0], [2, 0]], [(0, 1), (1, 2)])?;
+    /// let forest = g.attraction_forest_with(0, &ParallelOptions::threads(2)).unwrap();
+    /// assert_eq!(forest, g.attraction_forest(0)); // always the sequential result
+    /// # Ok::<(), beacon_attraction::GraphError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the forest is done.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn attraction_forest_with(
+        &self,
+        beacon: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<AttractionForest, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            run_with(parallel, || queries::forest(view, beacon, Some(parallel)))
         })
     }
 
@@ -107,7 +184,32 @@ pub trait AttractionGraph: sealed::Sealed {
     /// when the graph is disconnected, or is directed with two or more parts that no arc leaves
     /// (MODEL.md §6, result 5). Up to `V²` steps, by the early-exit test (MODEL.md §9).
     fn kernel(&self) -> Vec<u32> {
-        with_engine!(self, view => kernels::kernel(view))
+        with_engine!(self, view => kernels::kernel(view, None).expect(NEVER_CANCELLED))
+    }
+
+    /// [`kernel`](AttractionGraph::kernel), in parallel: the candidates are tested in parallel,
+    /// each thread trying the witnesses in its own move-to-front order.
+    ///
+    /// ```
+    /// use beacon_attraction::{
+    ///     AttractionGraph, CancellationToken, Cancelled, GeometricGraph, ParallelOptions,
+    /// };
+    ///
+    /// let g = GeometricGraph::from_points(0, [[0, 0], [1, 0], [2, 0]], [(0, 1), (1, 2)])?;
+    /// assert_eq!(g.kernel_with(&ParallelOptions::threads(4)), Ok(vec![0, 1, 2]));
+    ///
+    /// let token = CancellationToken::new();
+    /// let options = ParallelOptions::default().with_cancellation(token.clone());
+    /// token.cancel(); // usually from another thread, while the query runs
+    /// assert_eq!(g.kernel_with(&options), Err(Cancelled));
+    /// # Ok::<(), beacon_attraction::GraphError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the kernel is done.
+    fn kernel_with(&self, parallel: &ParallelOptions) -> Result<Vec<u32>, Cancelled> {
+        with_engine!(self, view => run_with(parallel, || kernels::kernel(view, Some(parallel))))
     }
 
     /// Whether `beacon` is in the vertex kernel: it tests `beacon` alone, and stops at the first
@@ -119,7 +221,29 @@ pub trait AttractionGraph: sealed::Sealed {
     fn is_in_kernel(&self, beacon: u32) -> bool {
         with_engine!(self, view => {
             view.check_vertex(beacon);
-            kernels::is_in_kernel(view, beacon)
+            kernels::is_in_kernel(view, beacon, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`is_in_kernel`](AttractionGraph::is_in_kernel), in parallel: the first witnesses are tried
+    /// in order, where most vertices outside the kernel fail; if `beacon` passes them, the rest
+    /// are tried in parallel, all stopping at the first that fails.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the test is done.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn is_in_kernel_with(
+        &self,
+        beacon: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<bool, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            run_with(parallel, || kernels::is_in_kernel(view, beacon, Some(parallel)))
         })
     }
 
@@ -133,7 +257,28 @@ pub trait AttractionGraph: sealed::Sealed {
     fn component_kernel(&self, vertex: u32) -> Vec<u32> {
         with_engine!(self, view => {
             view.check_vertex(vertex);
-            kernels::component_kernel(view, vertex)
+            kernels::component_kernel(view, vertex, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`component_kernel`](AttractionGraph::component_kernel), in parallel, as
+    /// [`kernel_with`](AttractionGraph::kernel_with) is.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the kernel is done.
+    ///
+    /// # Panics
+    ///
+    /// If `vertex` is not a vertex of the graph.
+    fn component_kernel_with(
+        &self,
+        vertex: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<Vec<u32>, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(vertex);
+            run_with(parallel, || kernels::component_kernel(view, vertex, Some(parallel)))
         })
     }
 
@@ -145,7 +290,28 @@ pub trait AttractionGraph: sealed::Sealed {
     fn is_in_component_kernel(&self, beacon: u32) -> bool {
         with_engine!(self, view => {
             view.check_vertex(beacon);
-            kernels::is_in_component_kernel(view, beacon)
+            kernels::is_in_component_kernel(view, beacon, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`is_in_component_kernel`](AttractionGraph::is_in_component_kernel), in parallel, as
+    /// [`is_in_kernel_with`](AttractionGraph::is_in_kernel_with) is.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the test is done.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn is_in_component_kernel_with(
+        &self,
+        beacon: u32,
+        parallel: &ParallelOptions,
+    ) -> Result<bool, Cancelled> {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            run_with(parallel, || kernels::is_in_component_kernel(view, beacon, Some(parallel)))
         })
     }
 
@@ -172,7 +338,27 @@ pub trait AttractionGraph: sealed::Sealed {
     /// # Ok::<(), beacon_attraction::GraphError>(())
     /// ```
     fn minimum_cover(&self, time_limit: Option<Duration>) -> Cover {
-        with_engine!(self, view => covers::minimum_cover(view, time_limit))
+        with_engine!(self, view => {
+            covers::minimum_cover(view, time_limit, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`minimum_cover`](AttractionGraph::minimum_cover), in parallel: the components are covered
+    /// in parallel, and within each one its kernel test and its attracted sets; the thread limit
+    /// holds for the whole call. The reductions and each part's search are sequential. The cover
+    /// is the sequential one when the search has no time limit.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the cover is done.
+    fn minimum_cover_with(
+        &self,
+        time_limit: Option<Duration>,
+        parallel: &ParallelOptions,
+    ) -> Result<Cover, Cancelled> {
+        with_engine!(self, view => {
+            run_with(parallel, || covers::minimum_cover(view, time_limit, Some(parallel)))
+        })
     }
 
     /// A greedy cover (MODEL.md §9, "Greedy cover algorithm"), for graphs too large for
@@ -183,7 +369,27 @@ pub trait AttractionGraph: sealed::Sealed {
     /// small components' searches. Its size is the same in every implementation when there is no
     /// limit, random draws included.
     fn greedy_cover(&self, time_limit: Option<Duration>) -> Cover {
-        with_engine!(self, view => covers::greedy_cover(view, time_limit))
+        with_engine!(self, view => {
+            covers::greedy_cover(view, time_limit, None).expect(NEVER_CANCELLED)
+        })
+    }
+
+    /// [`greedy_cover`](AttractionGraph::greedy_cover), in parallel: the components are covered in
+    /// parallel, and within each one its kernel test and the trees of each round, or a small
+    /// component's attracted sets; the thread limit holds for the whole call. The cover is the
+    /// sequential one when there is no time limit.
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the cover is done.
+    fn greedy_cover_with(
+        &self,
+        time_limit: Option<Duration>,
+        parallel: &ParallelOptions,
+    ) -> Result<Cover, Cancelled> {
+        with_engine!(self, view => {
+            run_with(parallel, || covers::greedy_cover(view, time_limit, Some(parallel)))
+        })
     }
 }
 

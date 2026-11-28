@@ -2,9 +2,6 @@
 //! types they compute in, and the conversions between the caller's numbers and the scaled
 //! integers a graph stores.
 
-// The graphs and queries that use these arrive in the next phases.
-#![allow(dead_code)]
-
 pub(crate) mod arithmetic;
 pub(crate) mod coordinate;
 pub(crate) mod dead_point;

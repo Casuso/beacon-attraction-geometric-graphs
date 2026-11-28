@@ -5,5 +5,6 @@
 #![allow(dead_code)]
 
 pub(crate) mod answers;
+pub(crate) mod cases;
 pub(crate) mod conformance;
 pub(crate) mod recipes;

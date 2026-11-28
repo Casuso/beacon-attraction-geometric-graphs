@@ -7,6 +7,8 @@
 #[allow(dead_code)]
 #[path = "../../src/testing/answers.rs"]
 mod answers;
+#[path = "../../src/testing/cases.rs"]
+mod cases;
 #[allow(dead_code)]
 #[path = "../../src/testing/recipes.rs"]
 mod recipes;
@@ -14,5 +16,6 @@ mod recipes;
 mod attraction;
 mod covers;
 mod kernels;
+mod parallel;
 mod precomputed;
 mod validation;

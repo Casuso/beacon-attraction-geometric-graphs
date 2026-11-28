@@ -3,3 +3,7 @@
 
 pub(crate) mod parallel_loop;
 pub(crate) mod parallel_options;
+pub(crate) mod parallel_thresholds;
+
+#[cfg(test)]
+mod tests;

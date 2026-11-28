@@ -1,6 +1,8 @@
 //! A set cover and its reductions (MODEL.md §9, "Cover algorithm"; C#'s `SetCover`).
 
 use super::bit_set::BitSet;
+use crate::parallelism::parallel_loop::check;
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// A set cover: sets numbered `0` to `n − 1` over elements numbered `0` to `n − 1`, every
 /// element in some set. The reductions come first: they choose the sets that every minimum
@@ -47,14 +49,15 @@ impl SetCover {
     }
 
     /// Applies the three reductions until none changes anything: forced sets, dominated sets and
-    /// dominated elements.
-    pub(crate) fn reduce(&mut self) {
+    /// dominated elements. The token of `parallel`, if any, is checked before each pass.
+    pub(crate) fn reduce(&mut self, parallel: Option<&ParallelOptions>) -> Result<(), Cancelled> {
         loop {
+            check(parallel)?;
             let forced = self.choose_forced_sets();
             let dominated_sets = self.drop_dominated_sets();
             let dominated_elements = self.drop_dominated_elements();
             if !forced && !dominated_sets && !dominated_elements {
-                return;
+                return Ok(());
             }
         }
     }
@@ -226,7 +229,7 @@ mod tests {
     fn a_set_alone_covering_an_element_is_chosen() {
         // Element 2 is covered by set 2 alone, which covers everything.
         let mut cover = SetCover::new(sets(3, &[&[0], &[1], &[0, 1, 2]]));
-        cover.reduce();
+        cover.reduce(None).unwrap();
         assert_eq!(cover.chosen, [2]);
         assert!(cover.to_cover.is_empty());
         assert!(cover.parts().is_empty());
@@ -247,7 +250,7 @@ mod tests {
             &[7, 4],
         ];
         let mut cover = SetCover::new(sets(8, covered));
-        cover.reduce();
+        cover.reduce(None).unwrap();
         assert!(cover.chosen.is_empty());
         let parts = cover.parts();
         assert_eq!(parts.len(), 2);

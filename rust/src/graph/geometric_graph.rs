@@ -12,6 +12,7 @@ use super::frozen_geometric_graph::FrozenGeometricGraph;
 use super::index_kind::NeighborIndexKind;
 use super::undirected_graph::UndirectedGraph;
 use crate::numerics::coordinate::Coordinate;
+use crate::parallelism::parallel_loop::run_with;
 use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// A mutable undirected geometric graph (MODEL.md §2): vertices at points with exact
@@ -203,7 +204,9 @@ impl GeometricGraph {
         index: NeighborIndexKind,
         parallel: &ParallelOptions,
     ) -> Result<FrozenGeometricGraph, Cancelled> {
-        let engine = FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)?;
+        let engine = run_with(parallel, || {
+            FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)
+        })?;
         Ok(FrozenGeometricGraph { engine })
     }
 }

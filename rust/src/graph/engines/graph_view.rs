@@ -17,7 +17,7 @@ use crate::numerics::precision::Precision;
 ///
 /// The algorithms are generic over it, so each engine gets its own compiled copy, with no
 /// dynamic dispatch; the iterators of links read it as `&dyn GraphView`.
-pub(crate) trait GraphView {
+pub(crate) trait GraphView: Sync {
     fn dimension(&self) -> usize;
 
     fn kind(&self) -> GraphKind;

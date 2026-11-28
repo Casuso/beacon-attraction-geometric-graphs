@@ -22,6 +22,8 @@ use super::results::Cover;
 use crate::attraction::queries::beacon_tree;
 use crate::graph::engines::GraphView;
 use crate::kernel::kernels::smallest_kernel_vertex;
+use crate::parallelism::parallel_loop;
+use crate::parallelism::parallel_options::{Cancelled, NEVER_CANCELLED, ParallelOptions};
 
 /// The components of at most this many vertices get the exact cover (MODEL.md §9, step 1): at
 /// that size its tree per vertex costs at most 65,536 tree vertices and its sets 16 KB, a few
@@ -29,19 +31,21 @@ use crate::kernel::kernels::smallest_kernel_vertex;
 pub(crate) const EXACT_UP_TO: usize = 256;
 
 /// The cover of one component, given by its vertices, ascending. `deadline` stops only the
-/// searches of the small components; the greedy always runs in full.
+/// searches of the small components; the greedy always runs in full. With `parallel`, the kernel
+/// test and each round's trees run in parallel, and its token cancels every stage.
 pub(crate) fn component_cover<V: GraphView>(
     view: &V,
     component: &[u32],
     deadline: Option<Instant>,
-) -> Cover {
+    parallel: Option<&ParallelOptions>,
+) -> Result<Cover, Cancelled> {
     if component.len() <= EXACT_UP_TO {
-        return minimum_covers::component_cover(view, component, deadline);
+        return minimum_covers::component_cover(view, component, deadline, parallel);
     }
     // One beacon covers the component exactly when it is a kernel vertex (MODEL.md §6, result 7).
     // The early-exit test is cheap next to the trees the rounds would compute.
-    if let Some(kernel_vertex) = smallest_kernel_vertex(view, component) {
-        return Cover::new(vec![kernel_vertex], 1);
+    if let Some(kernel_vertex) = smallest_kernel_vertex(view, component, parallel)? {
+        return Ok(Cover::new(vec![kernel_vertex], 1));
     }
 
     // The vertices, as indices, fewest out-neighbors first (MODEL.md §9, step 3). The sort is
@@ -58,24 +62,34 @@ pub(crate) fn component_cover<V: GraphView>(
             .map(|&w| index_in(component, w));
         std::iter::once(i).chain(neighbors).collect()
     };
-    // The attracted set of each of `beacons` (indices), as indices: one beacon tree each.
+    // The attracted set of each of `beacons` (indices), as indices: one beacon tree each, in
+    // parallel when asked. A round asks for about twenty trees (its seed, the seed's
+    // out-neighbors and the random draws, less those computed before), fewer than the kernel
+    // loop's threshold, but each is a whole tree, so the loop goes parallel from two.
     let attracted_sets = |beacons: &[usize]| {
-        let attracted_set = |&beacon: &usize| {
-            let tree = beacon_tree(view, component[beacon]);
+        let attracted_set = |beacon: usize| -> Vec<usize> {
+            let tree = beacon_tree(view, component[beacon], None).expect(NEVER_CANCELLED);
             tree.vertices()
                 .iter()
                 .map(|&v| index_in(component, v))
                 .collect()
         };
-        beacons.iter().map(attracted_set).collect()
+        parallel_loop::map(beacons.to_vec(), parallel, 2, attracted_set)
     };
 
-    let cover = GreedySetCover::new(component.len(), seeds, known_attractors, attracted_sets).run();
+    let greedy = GreedySetCover::new(
+        component.len(),
+        seeds,
+        known_attractors,
+        attracted_sets,
+        parallel,
+    );
+    let cover = greedy.run()?;
     // Set i of the set cover is the attracted set of vertex component[i].
-    Cover::new(
+    Ok(Cover::new(
         cover.into_iter().map(|i| component[i]).collect(),
         lower_bound(view, component),
-    )
+    ))
 }
 
 /// No cover of the component, which has no kernel vertex, has fewer beacons than this: two, or

@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 
 use super::bit_set::BitSet;
+use crate::parallelism::parallel_loop::check;
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// The prune and the swaps of a set cover: the sets that the others make redundant leave the
 /// cover, last chosen first, and a set of the pool that makes two or more sets of the cover
@@ -24,29 +26,36 @@ pub(crate) struct CoverCleanup<'a> {
     /// `covered_alone[set]`, for a set of the cover: how many elements it covers that no other
     /// set of the cover covers. The set is redundant when there are none.
     covered_alone: Vec<usize>,
+    /// Its token, if any, cancels the swaps: checked before each one is tried.
+    parallel: Option<&'a ParallelOptions>,
 }
 
 impl<'a> CoverCleanup<'a> {
     /// The cleanup of covers made of the sets of `pool`; the sets and the elements are numbered
-    /// below `count`.
-    pub(crate) fn new(pool: &'a HashMap<usize, Vec<usize>>, count: usize) -> CoverCleanup<'a> {
+    /// below `count`. The token of `parallel`, if any, cancels it.
+    pub(crate) fn new(
+        pool: &'a HashMap<usize, Vec<usize>>,
+        count: usize,
+        parallel: Option<&'a ParallelOptions>,
+    ) -> CoverCleanup<'a> {
         CoverCleanup {
             pool,
             cover: BitSet::new(count),
             covering_sets: vec![Vec::new(); count],
             covered_alone: vec![0; count],
+            parallel,
         }
     }
 
     /// The cover `chosen`, sets of the pool in the order they were chosen, pruned and then
     /// swapped. Returns its sets, ascending.
-    pub(crate) fn run(mut self, chosen: &[usize]) -> Vec<usize> {
+    pub(crate) fn run(mut self, chosen: &[usize]) -> Result<Vec<usize>, Cancelled> {
         for &set in chosen {
             self.add_to_cover(set);
         }
         self.prune(chosen);
-        self.swap();
-        self.cover.iter().collect()
+        self.swap()?;
+        Ok(self.cover.iter().collect())
     }
 
     /// Removes each chosen set whose elements the other sets left all cover, from the last chosen
@@ -62,18 +71,20 @@ impl<'a> CoverCleanup<'a> {
     /// Walks the pool by set number, trying to swap each set outside the cover for two or more
     /// sets of it, and walks it again until a walk swaps nothing (MODEL.md §9, step 6). Each swap
     /// makes the cover smaller, so the walks end.
-    fn swap(&mut self) {
+    fn swap(&mut self) -> Result<(), Cancelled> {
         let mut pool: Vec<usize> = self.pool.keys().copied().collect();
         pool.sort_unstable();
         let mut swapped = true;
         while swapped {
             swapped = false;
             for &set in &pool {
+                check(self.parallel)?;
                 if !self.cover.contains(set) && self.try_swap(set) {
                     swapped = true;
                 }
             }
         }
+        Ok(())
     }
 
     /// Swaps `set`, outside the cover, for two or more sets of it, if it can: it joins the cover,
@@ -179,19 +190,25 @@ mod tests {
     fn the_prune_removes_the_last_chosen_redundant_set_first() {
         // Sets 0 and 1 cover what set 2 covers: the prune removes 2, the last chosen.
         let pool = pool(&[(0, &[0, 1]), (1, &[2, 3]), (2, &[1, 2])]);
-        assert_eq!(CoverCleanup::new(&pool, 4).run(&[0, 1, 2]), [0, 1]);
+        assert_eq!(
+            CoverCleanup::new(&pool, 4, None).run(&[0, 1, 2]),
+            Ok(vec![0, 1])
+        );
     }
 
     #[test]
     fn a_set_that_replaces_two_is_swapped_in() {
         // The cover {0, 1} needs both, but set 2 alone covers everything.
         let pool = pool(&[(0, &[0, 1]), (1, &[2, 3]), (2, &[0, 1, 2, 3])]);
-        assert_eq!(CoverCleanup::new(&pool, 4).run(&[0, 1]), [2]);
+        assert_eq!(CoverCleanup::new(&pool, 4, None).run(&[0, 1]), Ok(vec![2]));
     }
 
     #[test]
     fn a_set_that_would_replace_only_one_is_not_swapped_in() {
         let pool = pool(&[(0, &[0, 1]), (1, &[2, 3]), (2, &[0, 1, 2])]);
-        assert_eq!(CoverCleanup::new(&pool, 4).run(&[0, 1]), [0, 1]);
+        assert_eq!(
+            CoverCleanup::new(&pool, 4, None).run(&[0, 1]),
+            Ok(vec![0, 1])
+        );
     }
 }

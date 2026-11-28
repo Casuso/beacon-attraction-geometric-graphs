@@ -7,6 +7,8 @@ use std::collections::{BinaryHeap, HashMap};
 use super::bit_set::BitSet;
 use super::cover_cleanup::CoverCleanup;
 use super::split_mix_64::SplitMix64;
+use crate::parallelism::parallel_loop::check;
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// The sets drawn at random in each round: `k` in MODEL.md §9.
 pub(crate) const RANDOM_SETS_PER_ROUND: usize = 16;
@@ -26,7 +28,7 @@ pub(crate) const RANDOM_SETS_PER_ROUND: usize = 16;
 /// the vertex itself and of its out-neighbors (`greedy_covers`), but nothing here depends on
 /// that. The pool's sets are kept to the end, since the swaps need them: they are most of the
 /// memory the cover takes.
-pub(crate) struct GreedySetCover<KnownToCover, ComputeSets> {
+pub(crate) struct GreedySetCover<'a, KnownToCover, ComputeSets> {
     /// `n`: the number of sets, and of elements.
     count: usize,
     /// Every element, in the order the rounds take their seeds.
@@ -35,46 +37,50 @@ pub(crate) struct GreedySetCover<KnownToCover, ComputeSets> {
     /// pool. Each round covers at least one element because of them.
     sets_known_to_cover: KnownToCover,
     /// The elements of each of the given sets, aligned with them. It is called once per round,
-    /// with the sets the round adds to the pool.
+    /// with the sets the round adds to the pool, so it can compute them in parallel.
     compute_sets: ComputeSets,
+    /// Its token, if any, cancels the cover: checked at each round and each swap.
+    parallel: Option<&'a ParallelOptions>,
     random: SplitMix64,
     /// The pool: the elements of every set computed so far.
     pool: HashMap<usize, Vec<usize>>,
 }
 
-impl<KnownToCover, ComputeSets> GreedySetCover<KnownToCover, ComputeSets>
+impl<'a, KnownToCover, ComputeSets> GreedySetCover<'a, KnownToCover, ComputeSets>
 where
     KnownToCover: Fn(usize) -> Vec<usize>,
-    ComputeSets: FnMut(&[usize]) -> Vec<Vec<usize>>,
+    ComputeSets: FnMut(&[usize]) -> Result<Vec<Vec<usize>>, Cancelled>,
 {
     pub(crate) fn new(
         count: usize,
         order: Vec<usize>,
         sets_known_to_cover: KnownToCover,
         compute_sets: ComputeSets,
-    ) -> GreedySetCover<KnownToCover, ComputeSets> {
+        parallel: Option<&'a ParallelOptions>,
+    ) -> GreedySetCover<'a, KnownToCover, ComputeSets> {
         GreedySetCover {
             count,
             order,
             sets_known_to_cover,
             compute_sets,
+            parallel,
             random: SplitMix64::new(0),
             pool: HashMap::new(),
         }
     }
 
     /// The sets of the cover, ascending.
-    pub(crate) fn run(mut self) -> Vec<usize> {
-        let chosen = self.choose_greedily();
+    pub(crate) fn run(mut self) -> Result<Vec<usize>, Cancelled> {
+        let chosen = self.choose_greedily()?;
         if chosen.len() == 1 {
-            return chosen; // one set alone: nothing to prune, and nothing to swap it for
+            return Ok(chosen); // one set alone: nothing to prune, and nothing to swap it for
         }
-        CoverCleanup::new(&self.pool, self.count).run(&chosen)
+        CoverCleanup::new(&self.pool, self.count, self.parallel).run(&chosen)
     }
 
     /// The rounds, until every element is covered (MODEL.md §9, step 4). Returns the sets chosen,
     /// in the order chosen.
-    fn choose_greedily(&mut self) -> Vec<usize> {
+    fn choose_greedily(&mut self) -> Result<Vec<usize>, Cancelled> {
         let mut uncovered = BitSet::all(self.count);
         let mut uncovered_count = self.count;
         // The pool's sets that may still cover an uncovered element, by their gain when last
@@ -86,6 +92,7 @@ where
         let mut next = 0; // where the seed is in the order: every element before it is covered
 
         while uncovered_count > 0 {
+            check(self.parallel)?;
             while !uncovered.contains(self.order[next]) {
                 next += 1;
             }
@@ -94,7 +101,7 @@ where
             for _ in 0..RANDOM_SETS_PER_ROUND {
                 candidates.push(self.random.next_below(self.count));
             }
-            for set in self.add_to_pool(&candidates) {
+            for set in self.add_to_pool(&candidates)? {
                 let gain = self.gain(set, &uncovered);
                 if gain > 0 {
                     by_gain.push((gain, Reverse(set)));
@@ -110,23 +117,23 @@ where
             }
             // A seed still uncovered is the first uncovered element again: the next round's seed.
         }
-        chosen
+        Ok(chosen)
     }
 
     /// Computes the sets of `candidates` that are not in the pool yet, all in one call, and adds
     /// them to it. Returns them, in the order they first appear.
-    fn add_to_pool(&mut self, candidates: &[usize]) -> Vec<usize> {
+    fn add_to_pool(&mut self, candidates: &[usize]) -> Result<Vec<usize>, Cancelled> {
         let mut missing: Vec<usize> = Vec::new();
         for &set in candidates {
             if !self.pool.contains_key(&set) && !missing.contains(&set) {
                 missing.push(set);
             }
         }
-        let computed = (self.compute_sets)(&missing);
+        let computed = (self.compute_sets)(&missing)?;
         for (&set, elements) in missing.iter().zip(computed) {
             self.pool.insert(set, elements);
         }
-        missing
+        Ok(missing)
     }
 
     /// Takes out of `by_gain` the set that covers the most uncovered elements, the smallest number

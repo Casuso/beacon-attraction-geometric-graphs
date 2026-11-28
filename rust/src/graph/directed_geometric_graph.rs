@@ -12,6 +12,7 @@ use super::frozen_directed_geometric_graph::FrozenDirectedGeometricGraph;
 use super::geometric_graph::GeometricGraph;
 use super::index_kind::NeighborIndexKind;
 use crate::numerics::coordinate::Coordinate;
+use crate::parallelism::parallel_loop::run_with;
 use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// A mutable directed geometric graph (MODEL.md §2, M1): its links are arcs, and an object moves
@@ -175,7 +176,9 @@ impl DirectedGeometricGraph {
         index: NeighborIndexKind,
         parallel: &ParallelOptions,
     ) -> Result<FrozenDirectedGeometricGraph, Cancelled> {
-        let engine = FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)?;
+        let engine = run_with(parallel, || {
+            FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)
+        })?;
         Ok(FrozenDirectedGeometricGraph { engine })
     }
 }

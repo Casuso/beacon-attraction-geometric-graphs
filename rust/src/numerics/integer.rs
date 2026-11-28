@@ -36,7 +36,8 @@ pub(crate) trait Integer: Clone + Ord + Debug {
     /// Whether the value is less than zero.
     fn is_negative(&self) -> bool;
 
-    /// The value as a [`BigInt`], for the exact rationals of dead points.
+    /// Tests only: the value as a [`BigInt`], to compare the two types' results.
+    #[cfg(test)]
     fn to_big(&self) -> BigInt;
 }
 
@@ -77,6 +78,7 @@ impl Integer for i128 {
         *self < 0
     }
 
+    #[cfg(test)]
     fn to_big(&self) -> BigInt {
         BigInt::from(*self)
     }
@@ -119,6 +121,7 @@ impl Integer for BigInt {
         Signed::is_negative(self)
     }
 
+    #[cfg(test)]
     fn to_big(&self) -> BigInt {
         self.clone()
     }

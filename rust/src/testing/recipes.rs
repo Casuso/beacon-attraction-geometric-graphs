@@ -1,10 +1,13 @@
 //! The random graphs of the property tests (`conformance/PROPERTIES.md`, "Recipes"), as proptest
 //! strategies. Small integer coordinates make collinear points, ties, right angles and dead
 //! points frequent, which is where exact arithmetic matters. The graphs are built with
-//! validation, so they are valid: a link the graph rejects is skipped.
+//! validation, so they are valid: a link the graph rejects is skipped. The large graphs of the
+//! parallel properties are not: only the comparison with the sequential run matters there.
 //!
 //! Shared by the unit tests and the tests in `tests/`, so it uses only the public API, through
 //! the crate's own name.
+
+use std::collections::HashSet;
 
 use beacon_attraction::{DirectedGeometricGraph, DirectedGraph, GeometricGraph, UndirectedGraph};
 use proptest::prelude::*;
@@ -229,6 +232,146 @@ pub fn random_geometric(dimension: usize, n: usize, degree: usize, seed: u64) ->
         }
     }
     undirected(&points, &edges)
+}
+
+/// Large: 1,100 to 1,500 distinct random points of `[−10⁴, 10⁴]^d`, scaled by 1 or by 2^40 (so
+/// that the queries compute in `i128` or in big integers), each vertex joined to 1 to 6 random
+/// vertices, and vertex 0 to 60 more. Enough vertices for every loop to go parallel. Built
+/// without validation, to keep generation fast.
+pub fn large(dimension: usize) -> impl Strategy<Value = GeometricGraph> {
+    let scale = prop::sample::select(vec![1_i64, 1 << 40]);
+    (1100..=1500_usize, any::<u64>(), scale).prop_map(move |(n, seed, scale)| {
+        let mut generator = Seeded(seed);
+        let mut graph = GeometricGraph::without_validation(dimension, 0).unwrap();
+        let mut points = HashSet::new();
+        while points.len() < n {
+            let point: Point = (0..dimension)
+                .map(|_| generator.up_to(20_000) as i64 - 10_000)
+                .collect();
+            if points.insert(point.clone()) {
+                graph.add_vertex(point.iter().map(|x| x * scale)).unwrap();
+            }
+        }
+        for u in 0..n as u32 {
+            let links = if u == 0 { 60 } else { 1 + generator.up_to(5) };
+            for _ in 0..links {
+                let v = generator.up_to(n as u64 - 1) as u32;
+                let _ = graph.add_edge(u, v); // a loop or a repeated edge is skipped
+            }
+        }
+        graph
+    })
+}
+
+/// A king's grid: `side^d` points spaced 10 apart, each joined to every neighbor of its cell (8
+/// in 2D, 26 in 3D), and its center vertex. With a seed, each point moves by up to 3 on each
+/// axis, which adds dead points and uneven trees, but can put a point inside an edge (MODEL.md
+/// §2, M2): such edges are left out. Built without validation, to keep generation fast.
+pub fn kings_grid(dimension: usize, side: usize, jitter: Option<u64>) -> (GeometricGraph, u32) {
+    let mut generator = jitter.map(Seeded);
+    let count = side.pow(dimension as u32);
+    // The cell of a vertex: its index on each axis, the first axis changing fastest.
+    let cell_of = |id: usize| -> Vec<usize> {
+        (0..dimension)
+            .map(|axis| id / side.pow(axis as u32) % side)
+            .collect()
+    };
+    let id_of = |cell: &[usize]| -> usize {
+        cell.iter()
+            .enumerate()
+            .map(|(axis, &i)| i * side.pow(axis as u32))
+            .sum()
+    };
+
+    let mut graph = GeometricGraph::without_validation(dimension, 0).unwrap();
+    let mut points: Vec<Point> = Vec::new();
+    for id in 0..count {
+        let point: Point = cell_of(id)
+            .iter()
+            .map(|&i| {
+                let moved = generator
+                    .as_mut()
+                    .map_or(0, |generator| generator.up_to(6) as i64 - 3);
+                10 * i as i64 + moved
+            })
+            .collect();
+        graph.add_vertex(&point).unwrap();
+        points.push(point);
+    }
+
+    // The neighbor cells of a cell, by their offsets in {−1, 0, 1}^d except 0.
+    let offsets: Vec<Vec<i64>> = (0..3_usize.pow(dimension as u32))
+        .map(|code| {
+            (0..dimension)
+                .map(|axis| (code / 3_usize.pow(axis as u32) % 3) as i64 - 1)
+                .collect::<Vec<i64>>()
+        })
+        .filter(|offset| offset.iter().any(|&x| x != 0))
+        .collect();
+    let neighbors = |id: usize| -> Vec<usize> {
+        let cell = cell_of(id);
+        offsets
+            .iter()
+            .filter_map(|offset| {
+                let near: Vec<i64> = cell
+                    .iter()
+                    .zip(offset)
+                    .map(|(&i, x)| i as i64 + x)
+                    .collect();
+                let inside = near.iter().all(|&i| 0 <= i && i < side as i64);
+                inside.then(|| id_of(&near.iter().map(|&i| i as usize).collect::<Vec<usize>>()))
+            })
+            .collect()
+    };
+    // Whether `w` lies strictly inside the segment from `u` to `v`: uw is a multiple of uv
+    // between 0 and 1 (MODEL.md §2, M2).
+    let is_inside = |u: usize, v: usize, w: usize| {
+        let uv: Vec<i64> = points[v]
+            .iter()
+            .zip(&points[u])
+            .map(|(a, b)| a - b)
+            .collect();
+        let uw: Vec<i64> = points[w]
+            .iter()
+            .zip(&points[u])
+            .map(|(a, b)| a - b)
+            .collect();
+        let dot: i64 = uv.iter().zip(&uw).map(|(a, b)| a * b).sum();
+        let (uv_squared, uw_squared): (i64, i64) = (
+            uv.iter().map(|a| a * a).sum(),
+            uw.iter().map(|a| a * a).sum(),
+        );
+        uv_squared * uw_squared == dot * dot && 0 < dot && dot < uv_squared
+    };
+    for u in 0..count {
+        let near = neighbors(u);
+        for &v in &near {
+            // Only a point of a cell next to u's can lie inside the edge; each edge is added once.
+            if v > u && !near.iter().any(|&w| w != v && is_inside(u, v, w)) {
+                graph.add_edge(u as u32, v as u32).unwrap();
+            }
+        }
+    }
+    let center = id_of(&vec![side / 2; dimension]);
+    (graph, center as u32)
+}
+
+/// Line: 200 to 400 vertices at distinct random points of the x axis, in `[−10⁶, 10⁶]`, joined in
+/// order along it. Every vertex is in the kernel, so every kernel candidate tests every witness:
+/// the worst case. Built without validation, to keep generation fast.
+pub fn line(dimension: usize) -> impl Strategy<Value = GeometricGraph> {
+    prop::collection::btree_set(-1_000_000..=1_000_000_i64, 200..=400).prop_map(move |xs| {
+        let mut graph = GeometricGraph::without_validation(dimension, 0).unwrap();
+        for &x in &xs {
+            let mut point = vec![0; dimension];
+            point[0] = x;
+            graph.add_vertex(point).unwrap();
+        }
+        for v in 1..xs.len() as u32 {
+            graph.add_edge(v - 1, v).unwrap();
+        }
+        graph
+    })
 }
 
 /// `graph`, with each arc removed with probability `chance`.

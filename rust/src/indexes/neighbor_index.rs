@@ -7,6 +7,7 @@ use super::precomputed::{PrecomputedIndex, PrecomputedSearch};
 use super::step::Step;
 use crate::graph::engines::GraphView;
 use crate::numerics::integer::Integer;
+use crate::parallelism::parallel_thresholds::ParallelThresholds;
 
 /// The steepest step of each vertex toward one beacon: what the algorithms ask an index for. A
 /// search may keep state between steps, so each thread uses its own.
@@ -30,6 +31,15 @@ pub(crate) enum NeighborIndex {
 }
 
 impl NeighborIndex {
+    /// The sizes from which the algorithms run in parallel with this index: its steps cost what
+    /// the index makes them cost.
+    pub(crate) fn thresholds(&self) -> ParallelThresholds {
+        if let NeighborIndex::Precomputed(index) = self {
+            return index.thresholds;
+        }
+        ParallelThresholds::COMPUTED
+    }
+
     /// A search for the steps toward `beacon` in `view`, the graph this index belongs to, in the
     /// integer type `T`.
     pub(crate) fn search<'a, V: GraphView, T: Integer>(
