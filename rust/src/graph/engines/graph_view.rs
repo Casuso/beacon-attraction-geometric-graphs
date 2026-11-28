@@ -1,0 +1,68 @@
+//! What the algorithms read from a graph, mutable or frozen, undirected or directed (C#'s
+//! `IGraphView`).
+
+use super::GraphKind;
+use crate::numerics::decimal::Decimal;
+use crate::numerics::precision::Precision;
+
+/// What the algorithms read from a graph's engine. They work on arcs: a step from `u` follows an
+/// arc `u→v`. An undirected graph has both arcs of every edge, and its in-neighbors are its
+/// out-neighbors.
+///
+/// The algorithms are generic over it, so each engine gets its own compiled copy, with no
+/// dynamic dispatch; the iterators of links read it as `&dyn GraphView`.
+pub(crate) trait GraphView {
+    fn dimension(&self) -> usize;
+
+    fn kind(&self) -> GraphKind;
+
+    fn precision(&self) -> Precision;
+
+    fn vertex_count(&self) -> u32;
+
+    /// The number of arcs: two per edge in an undirected graph.
+    fn arc_count(&self) -> usize;
+
+    /// The coordinates of a vertex as stored, `value × 10^k`.
+    fn position(&self, vertex: u32) -> &[i128];
+
+    /// Where a step from `vertex` can move: the heads of its arcs, its neighbors in an
+    /// undirected graph.
+    fn out_neighbors(&self, vertex: u32) -> &[u32];
+
+    /// What can step to `vertex`: the tails of the arcs into it, its neighbors in an undirected
+    /// graph.
+    fn in_neighbors(&self, vertex: u32) -> &[u32];
+
+    /// Panics if `vertex` is not a vertex of the graph, as `slice[i]` does: an unknown id is a
+    /// bug in the calling code.
+    fn check_vertex(&self, vertex: u32) {
+        let count = self.vertex_count();
+        assert!(
+            vertex < count,
+            "vertex {vertex} does not exist (the graph has {count})"
+        );
+    }
+
+    /// The coordinates of a vertex in original units, exactly.
+    fn coordinates(&self, vertex: u32) -> Vec<Decimal> {
+        self.check_vertex(vertex);
+        let precision = self.precision();
+        self.position(vertex)
+            .iter()
+            .map(|&scaled| precision.to_decimal(scaled))
+            .collect()
+    }
+
+    /// Whether `u→v` is an arc (in an undirected graph, whether `u–v` is an edge), by searching
+    /// the shorter list: the out-neighbors of `u` or the in-neighbors of `v`.
+    fn has_arc(&self, u: u32, v: u32) -> bool {
+        self.check_vertex(u);
+        self.check_vertex(v);
+        let (out_of_u, into_v) = (self.out_neighbors(u), self.in_neighbors(v));
+        if out_of_u.len() <= into_v.len() {
+            return out_of_u.contains(&v);
+        }
+        into_v.contains(&u)
+    }
+}

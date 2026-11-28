@@ -5,11 +5,22 @@
 //! floats or [`Decimal`]s, are stored scaled to the graph's fixed number of decimals, and come
 //! back as exact [`Decimal`]s; dead points come back as exact [`Rational`]s.
 
+mod graph;
 mod numerics;
+mod validation;
 
 #[cfg(test)]
 mod testing;
 
+pub use graph::attraction_graph::AttractionGraph;
+pub use graph::directed_geometric_graph::DirectedGeometricGraph;
+pub use graph::directed_graph::{Arcs, DirectedGraph};
+pub use graph::errors::{GraphError, Violation};
+pub use graph::frozen_directed_geometric_graph::FrozenDirectedGeometricGraph;
+pub use graph::frozen_geometric_graph::FrozenGeometricGraph;
+pub use graph::geometric_graph::GeometricGraph;
+pub use graph::links::{Arc, Edge, Segment};
+pub use graph::undirected_graph::{Edges, UndirectedGraph};
 pub use num_bigint::BigInt;
 pub use numerics::coordinate::Coordinate;
 pub use numerics::decimal::{Decimal, ParseDecimalError};
