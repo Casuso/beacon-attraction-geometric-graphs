@@ -10,6 +10,25 @@ pub(crate) enum ArithmeticPath {
     BigInt,
 }
 
+/// Runs `$body` with the type `$T` the integer type of `$view`'s queries (MODEL.md §8.2):
+/// `i128`, or the big integer. Each query is then written once, generic over the type, and
+/// compiled for both.
+macro_rules! in_query_arithmetic {
+    ($view:expr, $T:ident => $body:expr) => {
+        match $view.query_arithmetic() {
+            $crate::numerics::arithmetic::ArithmeticPath::I128 => {
+                type $T = i128;
+                $body
+            }
+            $crate::numerics::arithmetic::ArithmeticPath::BigInt => {
+                type $T = ::num_bigint::BigInt;
+                $body
+            }
+        }
+    };
+}
+pub(crate) use in_query_arithmetic;
+
 /// The bit length of a non-negative value: the smallest `b` with `value < 2^b`.
 pub(crate) fn bit_length(value: i128) -> u32 {
     assert!(

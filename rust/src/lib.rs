@@ -8,6 +8,7 @@
 mod attraction;
 mod graph;
 mod indexes;
+mod kernel;
 mod numerics;
 mod validation;
 

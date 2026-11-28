@@ -4,6 +4,7 @@ use self::sealed::EngineRef;
 use crate::attraction::queries;
 use crate::attraction::results::{AttractionForest, AttractionPath, AttractionTree};
 use crate::graph::engines::GraphView;
+use crate::kernel::kernels;
 use crate::numerics::decimal::Decimal;
 
 /// Runs `$body` with `$view` the graph's engine, so that a query is written once and compiled
@@ -95,6 +96,52 @@ pub trait AttractionGraph: sealed::Sealed {
         with_engine!(self, view => {
             view.check_vertex(beacon);
             queries::forest(view, beacon)
+        })
+    }
+
+    /// The vertex kernel (MODEL.md §6): the vertices that attract every vertex, ascending. Empty
+    /// when the graph is disconnected, or is directed with two or more parts that no arc leaves
+    /// (MODEL.md §6, result 5). Up to `V²` steps, by the early-exit test (MODEL.md §9).
+    fn kernel(&self) -> Vec<u32> {
+        with_engine!(self, view => kernels::kernel(view))
+    }
+
+    /// Whether `beacon` is in the vertex kernel: it tests `beacon` alone, and stops at the first
+    /// vertex it does not attract, so it is cheaper than searching [`kernel`](AttractionGraph::kernel).
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn is_in_kernel(&self, beacon: u32) -> bool {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            kernels::is_in_kernel(view, beacon)
+        })
+    }
+
+    /// The kernel of the component containing `vertex`, ascending: the component treated as a
+    /// graph of its own, since attraction never leaves it. In a connected graph it is the
+    /// [`kernel`](AttractionGraph::kernel), for every vertex.
+    ///
+    /// # Panics
+    ///
+    /// If `vertex` is not a vertex of the graph.
+    fn component_kernel(&self, vertex: u32) -> Vec<u32> {
+        with_engine!(self, view => {
+            view.check_vertex(vertex);
+            kernels::component_kernel(view, vertex)
+        })
+    }
+
+    /// Whether `beacon` is in the kernel of its own component.
+    ///
+    /// # Panics
+    ///
+    /// If `beacon` is not a vertex of the graph.
+    fn is_in_component_kernel(&self, beacon: u32) -> bool {
+        with_engine!(self, view => {
+            view.check_vertex(beacon);
+            kernels::is_in_component_kernel(view, beacon)
         })
     }
 }

@@ -4,8 +4,6 @@
 
 use std::collections::HashMap;
 
-use num_bigint::BigInt;
-
 use super::results::{
     AttractionEnd, AttractionForest, AttractionPath, AttractionTree, StuckReason,
 };
@@ -13,24 +11,8 @@ use crate::graph::engines::GraphView;
 use crate::graph::links::Segment;
 use crate::indexes::neighbor_index::NeighborSearch;
 use crate::indexes::step::Step;
-use crate::numerics::arithmetic::ArithmeticPath;
+use crate::numerics::arithmetic::in_query_arithmetic;
 use crate::numerics::dead_point::dead_point;
-
-/// Runs `$body` with `$T` the integer type of `$view`'s queries (MODEL.md §8.2).
-macro_rules! in_query_arithmetic {
-    ($view:expr, $T:ident => $body:expr) => {
-        match $view.query_arithmetic() {
-            ArithmeticPath::I128 => {
-                type $T = i128;
-                $body
-            }
-            ArithmeticPath::BigInt => {
-                type $T = BigInt;
-                $body
-            }
-        }
-    };
-}
 
 /// The path of `vertex`: its steepest steps, from it to its end.
 pub(crate) fn path<V: GraphView>(view: &V, beacon: u32, vertex: u32) -> AttractionPath {

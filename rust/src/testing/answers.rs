@@ -4,12 +4,19 @@
 
 use beacon_attraction::AttractionGraph;
 
-/// For every beacon: the forest, the beacon tree, and every vertex's path and tree.
+/// The kernels and, for every beacon, the forest, the beacon tree, and every vertex's path and
+/// tree, and both kernel tests.
 pub fn answers(graph: &dyn AttractionGraph) -> Vec<String> {
-    let mut answers = Vec::new();
+    let mut answers = vec![format!("{:?}", graph.kernel())];
     for beacon in 0..graph.vertex_count() {
         answers.push(format!("{:?}", graph.attraction_forest(beacon)));
         answers.push(format!("{:?}", graph.attraction_beacon_tree(beacon)));
+        answers.push(format!("{:?}", graph.component_kernel(beacon)));
+        answers.push(format!(
+            "{} {}",
+            graph.is_in_kernel(beacon),
+            graph.is_in_component_kernel(beacon)
+        ));
         for v in 0..graph.vertex_count() {
             answers.push(format!("{:?}", graph.attraction_path(beacon, v)));
             answers.push(format!("{:?}", graph.attraction_tree(beacon, v)));

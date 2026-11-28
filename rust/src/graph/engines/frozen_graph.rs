@@ -1,5 +1,7 @@
 //! The engine of the frozen copies (C#'s `FrozenGraph`).
 
+use std::borrow::Cow;
+
 use super::{GraphKind, GraphView};
 use crate::indexes::neighbor_index::NeighborIndex;
 use crate::numerics::arithmetic::{self, ArithmeticPath};
@@ -29,6 +31,8 @@ pub(crate) struct FrozenGraph {
     /// From the exact bounding box, so it never overestimates.
     arithmetic: ArithmeticPath,
     index: NeighborIndex,
+    /// Every vertex, fewest out-neighbors first: the kernel tests' witness order, sorted once.
+    vertices_by_out_degree: Vec<u32>,
     /// Tests only: every query computes with the big integer (MODEL.md §8.2).
     reference_mode: bool,
 }
@@ -48,7 +52,7 @@ impl FrozenGraph {
             GraphKind::Undirected => (Vec::new(), Vec::new()),
         };
         let bits = arithmetic::bit_length(width(&coordinates, source.dimension()));
-        FrozenGraph {
+        let mut frozen = FrozenGraph {
             dimension: source.dimension(),
             kind: source.kind(),
             precision: source.precision(),
@@ -59,8 +63,12 @@ impl FrozenGraph {
             in_neighbors,
             arithmetic: arithmetic::choose(bits, source.dimension(), false),
             index: NeighborIndex::Linear,
+            vertices_by_out_degree: Vec::new(),
             reference_mode: false,
-        }
+        };
+        let vertices: Vec<u32> = (0..frozen.vertex_count()).collect();
+        frozen.vertices_by_out_degree = frozen.sort_by_out_degree(&vertices);
+        frozen
     }
 
     /// Tests only: makes every query compute with the big integer, the reference the `i128`
@@ -132,6 +140,10 @@ impl GraphView for FrozenGraph {
 
     fn neighbor_index(&self) -> &NeighborIndex {
         &self.index
+    }
+
+    fn vertices_by_out_degree(&self) -> Cow<'_, [u32]> {
+        Cow::Borrowed(&self.vertices_by_out_degree)
     }
 
     fn out_neighbors(&self, vertex: u32) -> &[u32] {

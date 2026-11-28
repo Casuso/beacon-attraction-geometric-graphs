@@ -1,6 +1,9 @@
 //! What the algorithms read from a graph, mutable or frozen, undirected or directed (C#'s
 //! `IGraphView`).
 
+use std::borrow::Cow;
+use std::collections::HashSet;
+
 use super::GraphKind;
 use crate::indexes::neighbor_index::{NeighborIndex, Search};
 use crate::numerics::arithmetic::ArithmeticPath;
@@ -43,6 +46,11 @@ pub(crate) trait GraphView {
     /// How the steepest neighbor is found (MODEL.md §7).
     fn neighbor_index(&self) -> &NeighborIndex;
 
+    /// Every vertex, fewest out-neighbors first (ties in no particular order): the witness order
+    /// of the kernel tests (MODEL.md §9). A frozen graph keeps it; a mutable graph sorts on each
+    /// call.
+    fn vertices_by_out_degree(&self) -> Cow<'_, [u32]>;
+
     /// A search for the steps toward `beacon`, in the integer type `T`.
     fn search<T: Integer>(&self, beacon: u32) -> Search<'_, Self, T>
     where
@@ -81,5 +89,39 @@ pub(crate) trait GraphView {
             return out_of_u.contains(&v);
         }
         into_v.contains(&u)
+    }
+
+    /// `vertices` by number of out-neighbors, fewest first, ties in no particular order.
+    fn sort_by_out_degree(&self, vertices: &[u32]) -> Vec<u32> {
+        let mut sorted = vertices.to_vec();
+        sorted.sort_by_key(|&v| self.out_neighbors(v).len());
+        sorted
+    }
+
+    /// The component of `start`, in no particular order: its connected component, or in a
+    /// directed graph its weakly connected one (the arcs taken either way). Attraction never
+    /// leaves it (MODEL.md §6).
+    fn component(&self, start: u32) -> Vec<u32> {
+        let mut component = HashSet::new();
+        let backward = self.kind() == GraphKind::Directed;
+        self.add_reachable(start, true, backward, &mut component);
+        component.into_iter().collect()
+    }
+
+    /// Adds `start` to `found`, which does not hold it yet, with every vertex it reaches through
+    /// vertices not in it: along the arcs when `forward`, against them when `backward`, or both
+    /// ways (in an undirected graph the two are the same).
+    fn add_reachable(&self, start: u32, forward: bool, backward: bool, found: &mut HashSet<u32>) {
+        found.insert(start);
+        let mut stack = vec![start];
+        while let Some(u) = stack.pop() {
+            let outgoing = if forward { self.out_neighbors(u) } else { &[] };
+            let incoming = if backward { self.in_neighbors(u) } else { &[] };
+            for &v in outgoing.iter().chain(incoming) {
+                if found.insert(v) {
+                    stack.push(v);
+                }
+            }
+        }
     }
 }
