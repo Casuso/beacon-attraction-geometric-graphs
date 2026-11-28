@@ -1,5 +1,7 @@
 //! How a graph finds its steepest steps (MODEL.md §7; C#'s `NeighborIndex` and `NeighborSearch`).
 
+use super::circular::{CircularIndex, CircularSearch};
+use super::kd_tree::{KDTreeIndex, KDTreeSearch};
 use super::linear_search::LinearSearch;
 use super::step::Step;
 use crate::graph::engines::GraphView;
@@ -16,8 +18,12 @@ pub(crate) trait NeighborSearch {
 /// the same step (MODEL.md §7), so the results do not depend on which one a graph has.
 #[derive(Clone, Debug)]
 pub(crate) enum NeighborIndex {
-    /// Every neighbor, every step: the mutable graphs' index.
+    /// Every neighbor, every step: the mutable graphs' index, and a frozen copy's in 1D.
     Linear,
+    /// 2D: the neighbors in angular order, binary-searched.
+    Circular(CircularIndex),
+    /// From 3D: the cone k-d tree.
+    KDTree(KDTreeIndex),
 }
 
 impl NeighborIndex {
@@ -30,6 +36,10 @@ impl NeighborIndex {
     ) -> Search<'a, V, T> {
         match self {
             NeighborIndex::Linear => Search::Linear(LinearSearch::new(view, beacon)),
+            NeighborIndex::Circular(index) => {
+                Search::Circular(CircularSearch::new(view, index, beacon))
+            }
+            NeighborIndex::KDTree(index) => Search::KDTree(KDTreeSearch::new(view, index, beacon)),
         }
     }
 }
@@ -38,12 +48,16 @@ impl NeighborIndex {
 /// algorithms run each one's compiled code with no dynamic dispatch.
 pub(crate) enum Search<'a, V: GraphView, T: Integer> {
     Linear(LinearSearch<'a, V, T>),
+    Circular(CircularSearch<'a, V, T>),
+    KDTree(KDTreeSearch<'a, V, T>),
 }
 
 impl<V: GraphView, T: Integer> NeighborSearch for Search<'_, V, T> {
     fn steepest(&mut self, u: u32) -> Step {
         match self {
             Search::Linear(search) => search.steepest(u),
+            Search::Circular(search) => search.steepest(u),
+            Search::KDTree(search) => search.steepest(u),
         }
     }
 }

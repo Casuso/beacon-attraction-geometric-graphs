@@ -119,6 +119,53 @@ pub fn medium_directed(dimension: usize) -> impl Strategy<Value = DirectedGeomet
         })
 }
 
+/// Grid: up to 20 distinct points of `[−4, 4]²` with up to 80 random edges (2D), or up to 40
+/// points of `[−3, 3]^d` with up to 300 (from 3D). Many edges per vertex, so the indexes search
+/// rather than scan. Each graph is also scaled by 2^40, so the arithmetic changes (MODEL.md §8.2)
+/// but no result may.
+pub fn grid(dimension: usize) -> impl Strategy<Value = GeometricGraph> {
+    let (side, most_points, most_edges) = if dimension == 2 {
+        (4, 20, 80)
+    } else {
+        (3, 40, 300)
+    };
+    let scale = prop::sample::select(vec![1_i64, 1 << 40]);
+    (distinct_points(dimension, side, 1, most_points), scale)
+        .prop_flat_map(move |(points, scale)| {
+            let scaled: Vec<Point> = points
+                .iter()
+                .map(|point| point.iter().map(|x| x * scale).collect())
+                .collect();
+            let edges = links(points.len(), 0, most_edges);
+            (Just(scaled), edges)
+        })
+        .prop_map(|(points, edges)| undirected(&points, &edges))
+}
+
+/// Hub: vertex 0 at the origin with 20 to 80 neighbors at random points of `[−1000, 1000]^d`, and
+/// up to 20 more vertices as beacons. Deep trees and few ties. Points and edges the graph rejects
+/// are skipped.
+pub fn hub(dimension: usize) -> impl Strategy<Value = GeometricGraph> {
+    let point = move || prop::collection::vec(-1000..=1000_i64, dimension);
+    let neighbors = prop::collection::vec(point(), 20..=80);
+    let beacons = prop::collection::vec(point(), 1..=20);
+    (neighbors, beacons).prop_map(move |(neighbor_points, beacon_points)| {
+        let mut graph = GeometricGraph::new(dimension, 0).unwrap();
+        graph.add_vertex(vec![0; dimension]).unwrap();
+        let added: Vec<u32> = neighbor_points
+            .iter()
+            .filter_map(|point| graph.add_vertex(point).ok())
+            .collect();
+        for point in &beacon_points {
+            let _ = graph.add_vertex(point); // a rejected point is skipped
+        }
+        for v in added {
+            let _ = graph.add_edge(0, v); // a rejected edge is skipped
+        }
+        graph
+    })
+}
+
 /// A small generator for the recipes that draw from a seed rather than from proptest: the
 /// SplitMix64 steps, as the greedy cover's own generator.
 struct Seeded(u64);

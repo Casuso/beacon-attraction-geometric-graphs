@@ -3,8 +3,11 @@
 use std::borrow::Cow;
 
 use super::{GraphKind, GraphView};
+use crate::indexes::circular::{self, CircularIndex, sort_in_angular_order};
+use crate::indexes::kd_tree::{self, KDTreeIndex};
 use crate::indexes::neighbor_index::NeighborIndex;
-use crate::numerics::arithmetic::{self, ArithmeticPath};
+use crate::numerics::arithmetic::{self, ArithmeticPath, in_query_arithmetic};
+use crate::numerics::integer::Integer;
 use crate::numerics::precision::Precision;
 
 /// The engine of the frozen graphs: `FrozenGeometricGraph` and `FrozenDirectedGeometricGraph`
@@ -38,8 +41,21 @@ pub(crate) struct FrozenGraph {
 }
 
 impl FrozenGraph {
-    /// A frozen copy of `source`.
+    /// A frozen copy of `source`, with the neighbor index of its dimension: the circular order in
+    /// 2D, the cone k-d tree from 3D, the linear scan in 1D (MODEL.md §7). Each vertex's
+    /// out-neighbors are put in the order the index searches.
     pub(crate) fn new(source: &impl GraphView) -> FrozenGraph {
+        FrozenGraph::with_index_parameters(source, None, None)
+    }
+
+    /// [`new`](FrozenGraph::new), with the index's scan out-degree and the cone k-d tree's leaf
+    /// size given instead of their defaults: tests use small ones, so that most vertices are
+    /// searched and the trees are deep.
+    pub(crate) fn with_index_parameters(
+        source: &impl GraphView,
+        scan_out_degree: Option<usize>,
+        leaf_size: Option<usize>,
+    ) -> FrozenGraph {
         let vertices = 0..source.vertex_count();
         let coordinates: Vec<i128> = vertices
             .clone()
@@ -68,7 +84,50 @@ impl FrozenGraph {
         };
         let vertices: Vec<u32> = (0..frozen.vertex_count()).collect();
         frozen.vertices_by_out_degree = frozen.sort_by_out_degree(&vertices);
+        frozen.index =
+            in_query_arithmetic!(frozen, T => frozen.build_index::<T>(scan_out_degree, leaf_size));
         frozen
+    }
+
+    /// The index of the graph's dimension, after putting each vertex's out-neighbors in the order
+    /// it searches, computed in the integer type `T` of the graph's queries.
+    fn build_index<T: Integer>(
+        &mut self,
+        scan_out_degree: Option<usize>,
+        leaf_size: Option<usize>,
+    ) -> NeighborIndex {
+        let dimension = self.dimension;
+        let coordinates = &self.coordinates;
+        let position = |v: u32| &coordinates[v as usize * dimension..(v as usize + 1) * dimension];
+        match dimension {
+            1 => NeighborIndex::Linear,
+            2 => {
+                // Every run is sorted, scanned or not, so a frozen 2D copy's neighbors are always
+                // in angular order.
+                for u in 0..self.out_start.len() as u32 - 1 {
+                    let run = self.out_start[u as usize]..self.out_start[u as usize + 1];
+                    sort_in_angular_order::<T>(position(u), &mut self.out_neighbors[run], position);
+                }
+                let scan_out_degree = scan_out_degree.unwrap_or(circular::DEFAULT_SCAN_OUT_DEGREE);
+                NeighborIndex::Circular(CircularIndex { scan_out_degree })
+            }
+            _ => {
+                let scan_out_degree =
+                    scan_out_degree.unwrap_or(kd_tree::default_scan_out_degree(dimension));
+                let leaf_size = leaf_size.unwrap_or(kd_tree::default_leaf_size(dimension));
+                let mut index = KDTreeIndex::new(
+                    dimension,
+                    self.out_start.len() as u32 - 1,
+                    scan_out_degree,
+                    leaf_size,
+                );
+                for u in 0..self.out_start.len() as u32 - 1 {
+                    let run = self.out_start[u as usize]..self.out_start[u as usize + 1];
+                    index.arrange::<T>(u, position(u), &mut self.out_neighbors[run], position);
+                }
+                NeighborIndex::KDTree(index)
+            }
+        }
     }
 
     /// Tests only: makes every query compute with the big integer, the reference the `i128`

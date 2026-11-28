@@ -28,6 +28,8 @@ pub(crate) trait Integer: Clone + Ord + Debug {
 
     fn abs(&self) -> Self;
 
+    fn neg(&self) -> Self;
+
     /// Whether the value is greater than zero.
     fn is_positive(&self) -> bool;
 
@@ -61,6 +63,10 @@ impl Integer for i128 {
 
     fn abs(&self) -> Self {
         self.checked_abs().unwrap_or_else(|| overflow())
+    }
+
+    fn neg(&self) -> Self {
+        self.checked_neg().unwrap_or_else(|| overflow())
     }
 
     fn is_positive(&self) -> bool {
@@ -99,6 +105,10 @@ impl Integer for BigInt {
 
     fn abs(&self) -> Self {
         Signed::abs(self)
+    }
+
+    fn neg(&self) -> Self {
+        -self
     }
 
     fn is_positive(&self) -> bool {

@@ -143,4 +143,24 @@ impl<'a, V: GraphView, T: Integer> GeometricSearch<'a, V, T> {
         self.term = term;
         true
     }
+
+    /// `ub = b − u`, for the current step.
+    pub(crate) fn ub(&self) -> &[T] {
+        &self.ub
+    }
+
+    /// Whether a neighbor considered so far descends (passes P1), so that there is a steepest.
+    pub(crate) fn has_steepest(&self) -> bool {
+        self.steepest.is_some()
+    }
+
+    /// `uv·ub` for the steepest neighbor `v` so far; read it only when there is one.
+    pub(crate) fn steepest_dot(&self) -> &T {
+        &self.dot
+    }
+
+    /// `|uv|²` for the steepest neighbor `v` so far; read it only when there is one.
+    pub(crate) fn steepest_squared_length(&self) -> &T {
+        &self.squared_length
+    }
 }
