@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use beacon_attraction::{
-    AttractionEnd, AttractionGraph, DirectedGeometricGraph, DirectedGraph, Segment, UndirectedGraph,
+    AttractionEnd, AttractionGraph, DirectedGeometricGraph, DirectedGraph, NeighborIndexKind,
+    ParallelOptions, Segment, UndirectedGraph,
 };
 use proptest::prelude::*;
 
@@ -119,11 +120,14 @@ proptest! {
 
     #[test]
     fn a_frozen_copy_gives_the_same_results(g in small(2), h in small(3), d in small_directed(2), e in small_directed(3)) {
+        let (precomputed, options) = (NeighborIndexKind::Precomputed, ParallelOptions::default());
         for graph in [&g, &h] {
             prop_assert_eq!(answers(graph), answers(&graph.to_frozen()));
+            prop_assert_eq!(answers(graph), answers(&graph.to_frozen_with(precomputed, &options).unwrap()));
         }
         for graph in [&d, &e] {
             prop_assert_eq!(answers(graph), answers(&graph.to_frozen()));
+            prop_assert_eq!(answers(graph), answers(&graph.to_frozen_with(precomputed, &options).unwrap()));
         }
     }
 
@@ -133,6 +137,8 @@ proptest! {
             let d = graph.to_directed();
             prop_assert_eq!(answers(&d), answers(graph));
             prop_assert_eq!(answers(&d.to_frozen()), answers(graph));
+            let precomputed = d.to_frozen_with(NeighborIndexKind::Precomputed, &ParallelOptions::default()).unwrap();
+            prop_assert_eq!(answers(&precomputed), answers(graph));
         }
     }
 

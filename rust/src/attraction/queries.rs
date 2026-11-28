@@ -29,8 +29,8 @@ pub(crate) fn path<V: GraphView>(view: &V, beacon: u32, vertex: u32) -> Attracti
 pub(crate) fn tree<V: GraphView>(view: &V, beacon: u32, vertex: u32) -> AttractionTree {
     in_query_arithmetic!(view, T => {
         let mut search = view.search::<T>(beacon);
-        let mut known = HashMap::new();
-        let (motion, step) = follow(&mut search, vertex, Some(&mut known));
+        let mut known = step_cache(view);
+        let (motion, step) = follow(&mut search, vertex, known.as_mut());
         let last = *motion.last().expect("a motion visits its start");
         let end = end_for(view, beacon, last, step);
         reverse_search(view, &mut search, beacon, end, known)
@@ -42,7 +42,7 @@ pub(crate) fn tree<V: GraphView>(view: &V, beacon: u32, vertex: u32) -> Attracti
 pub(crate) fn beacon_tree<V: GraphView>(view: &V, beacon: u32) -> AttractionTree {
     in_query_arithmetic!(view, T => {
         let mut search = view.search::<T>(beacon);
-        reverse_search(view, &mut search, beacon, AttractionEnd::Beacon { vertex: beacon }, HashMap::new())
+        reverse_search(view, &mut search, beacon, AttractionEnd::Beacon { vertex: beacon }, step_cache(view))
     })
 }
 
@@ -122,6 +122,15 @@ fn place_of_end(
     ends.len() as u32 - 1
 }
 
+/// Where a tree keeps the steps it computes, so that it computes each once: `None` for stored
+/// steps, which are lookups already, cheaper than the cache.
+fn step_cache(view: &impl GraphView) -> Option<HashMap<u32, Step>> {
+    if view.stores_steps() {
+        return None;
+    }
+    Some(HashMap::new())
+}
+
 /// Where a step moves the object, when it reaches a neighbor.
 fn moves_to(step: Step) -> Option<u32> {
     if let Step::Moves(next) = step {
@@ -183,15 +192,19 @@ fn end_for(view: &impl GraphView, beacon: u32, last: u32, step: Step) -> Attract
 /// Every vertex that ends at `end`, with its next vertex: a search down from the end, level by
 /// level. An in-neighbor `v` of a tree vertex `u` joins the tree with next vertex `u` when its
 /// step moves to `u`. A vertex's step never changes, so it joins at most once. `known` holds the
-/// steps already computed, and the search adds the ones it computes.
+/// steps already computed, and the search adds the ones it computes; with `None` it looks every
+/// step up in the search.
 fn reverse_search(
     view: &impl GraphView,
     search: &mut impl NeighborSearch,
     beacon: u32,
     end: AttractionEnd,
-    mut known: HashMap<u32, Step>,
+    mut known: Option<HashMap<u32, Step>>,
 ) -> AttractionTree {
-    let mut step_of = |v: u32| *known.entry(v).or_insert_with(|| search.steepest(v));
+    let mut step_of = |v: u32| match known.as_mut() {
+        Some(known) => *known.entry(v).or_insert_with(|| search.steepest(v)),
+        None => search.steepest(v),
+    };
 
     // The tree's vertices with their next vertices, in the order found; the first level is the
     // vertices directly under the end, whose paths end there.

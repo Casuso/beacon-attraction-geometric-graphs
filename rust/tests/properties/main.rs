@@ -14,4 +14,5 @@ mod recipes;
 mod attraction;
 mod covers;
 mod kernels;
+mod precomputed;
 mod validation;

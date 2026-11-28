@@ -1,6 +1,8 @@
 //! A case's graph (`conformance/README.md`, "Graphs").
 
-use beacon_attraction::{AttractionGraph, DirectedGeometricGraph, GeometricGraph};
+use beacon_attraction::{
+    AttractionGraph, DirectedGeometricGraph, GeometricGraph, NeighborIndexKind, ParallelOptions,
+};
 use serde_json::Value;
 
 /// The forms a case's graph is queried in: every form must give the same results.
@@ -8,27 +10,37 @@ use serde_json::Value;
 pub enum Form {
     Mutable,
     Frozen,
+    /// Frozen with every step precomputed (`NeighborIndexKind::Precomputed`).
+    Precomputed,
 }
 
 impl Form {
-    pub const ALL: [Form; 2] = [Form::Mutable, Form::Frozen];
+    pub const ALL: [Form; 3] = [Form::Mutable, Form::Frozen, Form::Precomputed];
 
     /// The form's name, in each test's name.
     pub fn name(self) -> &'static str {
         match self {
             Form::Mutable => "mutable",
             Form::Frozen => "frozen",
+            Form::Precomputed => "precomputed",
         }
     }
 }
 
 /// A case's graph in the given form.
 pub fn build_in(spec: &Value, form: Form) -> Box<dyn AttractionGraph> {
+    let (precomputed, options) = (NeighborIndexKind::Precomputed, ParallelOptions::default());
     match (build(spec), form) {
         (MutableGraph::Undirected(g), Form::Mutable) => Box::new(g),
         (MutableGraph::Undirected(g), Form::Frozen) => Box::new(g.to_frozen()),
+        (MutableGraph::Undirected(g), Form::Precomputed) => {
+            Box::new(g.to_frozen_with(precomputed, &options).unwrap())
+        }
         (MutableGraph::Directed(d), Form::Mutable) => Box::new(d),
         (MutableGraph::Directed(d), Form::Frozen) => Box::new(d.to_frozen()),
+        (MutableGraph::Directed(d), Form::Precomputed) => {
+            Box::new(d.to_frozen_with(precomputed, &options).unwrap())
+        }
     }
 }
 

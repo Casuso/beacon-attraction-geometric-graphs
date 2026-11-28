@@ -3,6 +3,7 @@
 use super::circular::{CircularIndex, CircularSearch};
 use super::kd_tree::{KDTreeIndex, KDTreeSearch};
 use super::linear_search::LinearSearch;
+use super::precomputed::{PrecomputedIndex, PrecomputedSearch};
 use super::step::Step;
 use crate::graph::engines::GraphView;
 use crate::numerics::integer::Integer;
@@ -24,6 +25,8 @@ pub(crate) enum NeighborIndex {
     Circular(CircularIndex),
     /// From 3D: the cone k-d tree.
     KDTree(KDTreeIndex),
+    /// Every step of every vertex toward every beacon, computed once by one of the others.
+    Precomputed(PrecomputedIndex),
 }
 
 impl NeighborIndex {
@@ -40,6 +43,9 @@ impl NeighborIndex {
                 Search::Circular(CircularSearch::new(view, index, beacon))
             }
             NeighborIndex::KDTree(index) => Search::KDTree(KDTreeSearch::new(view, index, beacon)),
+            NeighborIndex::Precomputed(index) => {
+                Search::Precomputed(PrecomputedSearch::new(index, beacon))
+            }
         }
     }
 }
@@ -50,6 +56,7 @@ pub(crate) enum Search<'a, V: GraphView, T: Integer> {
     Linear(LinearSearch<'a, V, T>),
     Circular(CircularSearch<'a, V, T>),
     KDTree(KDTreeSearch<'a, V, T>),
+    Precomputed(PrecomputedSearch<'a>),
 }
 
 impl<V: GraphView, T: Integer> NeighborSearch for Search<'_, V, T> {
@@ -58,6 +65,7 @@ impl<V: GraphView, T: Integer> NeighborSearch for Search<'_, V, T> {
             Search::Linear(search) => search.steepest(u),
             Search::Circular(search) => search.steepest(u),
             Search::KDTree(search) => search.steepest(u),
+            Search::Precomputed(search) => search.steepest(u),
         }
     }
 }

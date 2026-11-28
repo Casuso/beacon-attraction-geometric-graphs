@@ -11,6 +11,7 @@ mod graph;
 mod indexes;
 mod kernel;
 mod numerics;
+mod parallelism;
 mod validation;
 
 #[cfg(test)]
@@ -31,9 +32,11 @@ pub use graph::errors::{GraphError, Violation};
 pub use graph::frozen_directed_geometric_graph::FrozenDirectedGeometricGraph;
 pub use graph::frozen_geometric_graph::FrozenGeometricGraph;
 pub use graph::geometric_graph::GeometricGraph;
+pub use graph::index_kind::NeighborIndexKind;
 pub use graph::links::{Arc, Edge, Segment};
 pub use graph::undirected_graph::{Edges, UndirectedGraph};
 pub use num_bigint::BigInt;
 pub use numerics::coordinate::Coordinate;
 pub use numerics::decimal::{Decimal, ParseDecimalError};
 pub use numerics::rational::{ParseRationalError, Rational};
+pub use parallelism::parallel_options::{CancellationToken, Cancelled, ParallelOptions};

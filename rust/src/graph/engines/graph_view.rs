@@ -46,6 +46,12 @@ pub(crate) trait GraphView {
     /// How the steepest neighbor is found (MODEL.md §7).
     fn neighbor_index(&self) -> &NeighborIndex;
 
+    /// Whether the steps are stored, precomputed, rather than computed (MODEL.md §7): then a
+    /// lookup is cheaper than keeping the steps found.
+    fn stores_steps(&self) -> bool {
+        matches!(self.neighbor_index(), NeighborIndex::Precomputed(_))
+    }
+
     /// Every vertex, fewest out-neighbors first (ties in no particular order): the witness order
     /// of the kernel tests (MODEL.md §9). A frozen graph keeps it; a mutable graph sorts on each
     /// call.

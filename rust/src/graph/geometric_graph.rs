@@ -9,8 +9,10 @@ use super::directed_geometric_graph::DirectedGeometricGraph;
 use super::engines::{FrozenGraph, GraphKind, MutableGraph};
 use super::errors::GraphError;
 use super::frozen_geometric_graph::FrozenGeometricGraph;
+use super::index_kind::NeighborIndexKind;
 use super::undirected_graph::UndirectedGraph;
 use crate::numerics::coordinate::Coordinate;
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// A mutable undirected geometric graph (MODEL.md §2): vertices at points with exact
 /// coordinates, joined by straight edges. Every operation is validated when it is made
@@ -177,6 +179,32 @@ impl GeometricGraph {
         FrozenGeometricGraph {
             engine: FrozenGraph::new(&self.engine),
         }
+    }
+
+    /// [`to_frozen`](GeometricGraph::to_frozen), with the steps found as `index` says and the copy
+    /// built as `parallel` says: the vertices' neighbors arranged for the index, and with
+    /// [`NeighborIndexKind::Precomputed`] every step computed (`V²` steps, one row per beacon), in
+    /// parallel, and cancelled through the options' token.
+    ///
+    /// ```
+    /// use beacon_attraction::{AttractionGraph, GeometricGraph, NeighborIndexKind, ParallelOptions};
+    ///
+    /// let g = GeometricGraph::from_points(0, [[0, 0], [2, 0], [4, 1]], [(0, 1), (1, 2)])?;
+    /// let p = g.to_frozen_with(NeighborIndexKind::Precomputed, &ParallelOptions::default()).unwrap();
+    /// assert_eq!(p.kernel(), g.kernel()); // every step is a lookup now
+    /// # Ok::<(), beacon_attraction::GraphError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the copy is built.
+    pub fn to_frozen_with(
+        &self,
+        index: NeighborIndexKind,
+        parallel: &ParallelOptions,
+    ) -> Result<FrozenGeometricGraph, Cancelled> {
+        let engine = FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)?;
+        Ok(FrozenGeometricGraph { engine })
     }
 }
 

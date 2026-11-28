@@ -3,7 +3,8 @@
 //! internals: every index gives the linear scan's step for every vertex and beacon, on the Grid
 //! recipe (many edges per vertex, at two scales) and the Hub recipe (one vertex with many
 //! neighbors in random directions), with small scan out-degrees and leaves, so that most vertices
-//! are searched and the trees are deep; and the neighbors are arranged as MODEL.md says.
+//! are searched and the trees are deep, and precomputed steps too; and the neighbors are arranged
+//! as MODEL.md says.
 
 use std::cmp::Ordering;
 
@@ -19,7 +20,10 @@ use crate::numerics::integer::Integer;
 use crate::numerics::predicates::{CubeFace, angular_order, face, face_coordinate_order};
 use crate::numerics::vector_math::direction;
 use crate::testing::recipes::{grid, hub, medium_directed};
-use crate::{DirectedGeometricGraph, GeometricGraph};
+use crate::{
+    CancellationToken, Cancelled, DirectedGeometricGraph, GeometricGraph, NeighborIndexKind,
+    ParallelOptions,
+};
 
 /// MODEL.md §7: `u = (0, 0)` with neighbors (3, 0), (2, 2), (0, 2) and (−2, 1), added in scrambled
 /// order, and the beacon as vertex 5.
@@ -174,6 +178,75 @@ fn the_kd_tree_search_finds_the_steepest_neighbor() {
     }
 }
 
+// Precomputed steps.
+
+fn precomputed(g: &GeometricGraph) -> FrozenGraph {
+    FrozenGraph::with_options(&g.engine, NeighborIndexKind::Precomputed, None, None, None).unwrap()
+}
+
+#[test]
+fn precomputed_steps_are_chosen_at_freezing_and_keep_the_neighbor_order() {
+    for g in [example(4, 3), example_3d()] {
+        let (automatic, stored) = (g.to_frozen().engine, precomputed(&g));
+        assert!(matches!(
+            automatic.neighbor_index(),
+            NeighborIndex::Circular(_) | NeighborIndex::KDTree(_)
+        ));
+        assert!(matches!(
+            stored.neighbor_index(),
+            NeighborIndex::Precomputed(_)
+        ));
+        for u in 0..g.engine.vertex_count() {
+            // The order of the index that computed the steps: angular in 2D, the tree in 3D.
+            assert_eq!(stored.out_neighbors(u), automatic.out_neighbors(u));
+        }
+    }
+}
+
+#[test]
+fn precomputed_steps_are_the_computed_steps() {
+    for g in [example(4, 3), example(-1, 3), example_3d()] {
+        let (automatic, stored) = (g.to_frozen().engine, precomputed(&g));
+        for beacon in 0..g.engine.vertex_count() {
+            for u in 0..g.engine.vertex_count() {
+                assert_eq!(
+                    steepest(&stored, beacon, u),
+                    steepest(&automatic, beacon, u)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn an_empty_graph_has_no_rows() {
+    let empty = GeometricGraph::new(2, 0).unwrap();
+    let options = ParallelOptions::default();
+    let frozen = empty
+        .to_frozen_with(NeighborIndexKind::Precomputed, &options)
+        .unwrap();
+    assert!(crate::AttractionGraph::kernel(&frozen).is_empty());
+}
+
+#[test]
+fn a_cancelled_freeze_returns_cancelled() {
+    let token = CancellationToken::new();
+    token.cancel();
+    let options = ParallelOptions::default().with_cancellation(token);
+    let g = example_3d();
+    assert_eq!(
+        g.to_frozen_with(NeighborIndexKind::Automatic, &options)
+            .err(),
+        Some(Cancelled)
+    );
+    assert_eq!(
+        g.to_directed()
+            .to_frozen_with(NeighborIndexKind::Precomputed, &options)
+            .err(),
+        Some(Cancelled)
+    );
+}
+
 // Properties.
 
 /// The steps of `frozen`'s index against the linear scan of the same graph, for every vertex and
@@ -255,6 +328,15 @@ proptest! {
     #[test]
     fn the_kd_tree_at_a_hub_gives_the_steps_of_the_linear_scan(g in (3..=6_usize).prop_flat_map(hub), leaf_size in 1..=8_usize) {
         check_same_steps(&FrozenGraph::with_index_parameters(&g.engine, Some(0), Some(leaf_size)))?;
+    }
+
+    #[test]
+    fn precomputed_steps_are_those_of_the_linear_scan(g in grid(2), h in grid(3)) {
+        for graph in [&g, &h] {
+            let frozen = FrozenGraph::with_options(&graph.engine, NeighborIndexKind::Precomputed, None, Some(0), Some(1)).unwrap();
+            prop_assert!(matches!(frozen.neighbor_index(), NeighborIndex::Precomputed(_)));
+            check_same_steps(&frozen)?;
+        }
     }
 
     /// From 3D each searched vertex's out-neighbors are grouped by face, and every cut splits its

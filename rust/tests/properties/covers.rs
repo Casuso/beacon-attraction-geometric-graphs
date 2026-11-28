@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use beacon_attraction::{AttractionGraph, Cover};
+use beacon_attraction::{AttractionGraph, Cover, NeighborIndexKind, ParallelOptions};
 use proptest::prelude::*;
 
 use crate::recipes::{
@@ -154,7 +154,8 @@ proptest! {
         for graph in [&g, &h] {
             let (minimum, greedy) = (graph.minimum_cover(None), graph.greedy_cover(None));
             let directed = graph.to_directed();
-            let forms: [&dyn AttractionGraph; 3] = [&graph.to_frozen(), &directed, &directed.to_frozen()];
+            let precomputed = graph.to_frozen_with(NeighborIndexKind::Precomputed, &ParallelOptions::default()).unwrap();
+            let forms: [&dyn AttractionGraph; 4] = [&graph.to_frozen(), &precomputed, &directed, &directed.to_frozen()];
             for form in forms {
                 prop_assert_eq!(&form.minimum_cover(None), &minimum);
                 prop_assert_eq!(&form.greedy_cover(None), &greedy);

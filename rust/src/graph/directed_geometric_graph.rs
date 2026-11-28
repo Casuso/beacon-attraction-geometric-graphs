@@ -10,7 +10,9 @@ use super::engines::{FrozenGraph, GraphKind, MutableGraph};
 use super::errors::GraphError;
 use super::frozen_directed_geometric_graph::FrozenDirectedGeometricGraph;
 use super::geometric_graph::GeometricGraph;
+use super::index_kind::NeighborIndexKind;
 use crate::numerics::coordinate::Coordinate;
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// A mutable directed geometric graph (MODEL.md §2, M1): its links are arcs, and an object moves
 /// along an arc only toward its head. Two opposite arcs may both exist. Validity is that of the
@@ -160,6 +162,21 @@ impl DirectedGeometricGraph {
         FrozenDirectedGeometricGraph {
             engine: FrozenGraph::new(&self.engine),
         }
+    }
+
+    /// [`to_frozen`](DirectedGeometricGraph::to_frozen), with the steps found as `index` says and
+    /// the copy built as `parallel` says, as [`GeometricGraph::to_frozen_with`].
+    ///
+    /// # Errors
+    ///
+    /// [`Cancelled`] when the options' token is cancelled before the copy is built.
+    pub fn to_frozen_with(
+        &self,
+        index: NeighborIndexKind,
+        parallel: &ParallelOptions,
+    ) -> Result<FrozenDirectedGeometricGraph, Cancelled> {
+        let engine = FrozenGraph::with_options(&self.engine, index, Some(parallel), None, None)?;
+        Ok(FrozenDirectedGeometricGraph { engine })
     }
 }
 

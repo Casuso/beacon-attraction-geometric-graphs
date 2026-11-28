@@ -3,12 +3,16 @@
 use std::borrow::Cow;
 
 use super::{GraphKind, GraphView};
+use crate::graph::index_kind::NeighborIndexKind;
 use crate::indexes::circular::{self, CircularIndex, sort_in_angular_order};
 use crate::indexes::kd_tree::{self, KDTreeIndex};
 use crate::indexes::neighbor_index::NeighborIndex;
+use crate::indexes::precomputed::PrecomputedIndex;
 use crate::numerics::arithmetic::{self, ArithmeticPath, in_query_arithmetic};
 use crate::numerics::integer::Integer;
 use crate::numerics::precision::Precision;
+use crate::parallelism::parallel_loop::{self, MIN_PARALLEL_COUNT};
+use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
 
 /// The engine of the frozen graphs: `FrozenGeometricGraph` and `FrozenDirectedGeometricGraph`
 /// keep their copy here. It is an immutable copy of a mutable graph, with the same vertex ids,
@@ -45,17 +49,40 @@ impl FrozenGraph {
     /// 2D, the cone k-d tree from 3D, the linear scan in 1D (MODEL.md §7). Each vertex's
     /// out-neighbors are put in the order the index searches.
     pub(crate) fn new(source: &impl GraphView) -> FrozenGraph {
-        FrozenGraph::with_index_parameters(source, None, None)
+        FrozenGraph::with_options(source, NeighborIndexKind::Automatic, None, None, None)
+            .expect("nothing cancels it")
     }
 
-    /// [`new`](FrozenGraph::new), with the index's scan out-degree and the cone k-d tree's leaf
-    /// size given instead of their defaults: tests use small ones, so that most vertices are
-    /// searched and the trees are deep.
+    /// Tests only: [`new`](FrozenGraph::new) with the index's scan out-degree and the cone k-d
+    /// tree's leaf size given.
+    #[cfg(test)]
     pub(crate) fn with_index_parameters(
         source: &impl GraphView,
         scan_out_degree: Option<usize>,
         leaf_size: Option<usize>,
     ) -> FrozenGraph {
+        FrozenGraph::with_options(
+            source,
+            NeighborIndexKind::Automatic,
+            None,
+            scan_out_degree,
+            leaf_size,
+        )
+        .expect("nothing cancels it")
+    }
+
+    /// A frozen copy of `source` whose steps are found as `index` says: by the index of its
+    /// dimension, or precomputed with it. With `parallel`, the vertices' neighbors are arranged,
+    /// and the steps precomputed, in parallel, and the token cancels the work. The scan
+    /// out-degree and the cone k-d tree's leaf size are their defaults unless given: tests use
+    /// small ones, so that most vertices are searched and the trees are deep.
+    pub(crate) fn with_options(
+        source: &impl GraphView,
+        index: NeighborIndexKind,
+        parallel: Option<&ParallelOptions>,
+        scan_out_degree: Option<usize>,
+        leaf_size: Option<usize>,
+    ) -> Result<FrozenGraph, Cancelled> {
         let vertices = 0..source.vertex_count();
         let coordinates: Vec<i128> = vertices
             .clone()
@@ -84,48 +111,54 @@ impl FrozenGraph {
         };
         let vertices: Vec<u32> = (0..frozen.vertex_count()).collect();
         frozen.vertices_by_out_degree = frozen.sort_by_out_degree(&vertices);
-        frozen.index =
-            in_query_arithmetic!(frozen, T => frozen.build_index::<T>(scan_out_degree, leaf_size));
-        frozen
+        frozen.index = in_query_arithmetic!(frozen, T => frozen.arrange::<T>(parallel, scan_out_degree, leaf_size))?;
+        // The precomputed steps keep every step of the computing index, which is then dropped.
+        if index == NeighborIndexKind::Precomputed {
+            frozen.index = NeighborIndex::Precomputed(PrecomputedIndex::build(&frozen, parallel)?);
+        }
+        Ok(frozen)
     }
 
     /// The index of the graph's dimension, after putting each vertex's out-neighbors in the order
-    /// it searches, computed in the integer type `T` of the graph's queries.
-    fn build_index<T: Integer>(
+    /// it searches, computed in the integer type `T` of the graph's queries. Each vertex arranges
+    /// only its own neighbors, so the vertices run in parallel when `parallel` is given.
+    fn arrange<T: Integer>(
         &mut self,
+        parallel: Option<&ParallelOptions>,
         scan_out_degree: Option<usize>,
         leaf_size: Option<usize>,
-    ) -> NeighborIndex {
+    ) -> Result<NeighborIndex, Cancelled> {
         let dimension = self.dimension;
         let coordinates = &self.coordinates;
         let position = |v: u32| &coordinates[v as usize * dimension..(v as usize + 1) * dimension];
+        let runs = runs(&self.out_start, &mut self.out_neighbors);
         match dimension {
-            1 => NeighborIndex::Linear,
+            1 => Ok(NeighborIndex::Linear),
             2 => {
                 // Every run is sorted, scanned or not, so a frozen 2D copy's neighbors are always
                 // in angular order.
-                for u in 0..self.out_start.len() as u32 - 1 {
-                    let run = self.out_start[u as usize]..self.out_start[u as usize + 1];
-                    sort_in_angular_order::<T>(position(u), &mut self.out_neighbors[run], position);
-                }
+                let sort = |(u, run): (u32, &mut [u32])| {
+                    sort_in_angular_order::<T>(position(u), run, position)
+                };
+                parallel_loop::map(runs, parallel, MIN_PARALLEL_COUNT, sort)?;
                 let scan_out_degree = scan_out_degree.unwrap_or(circular::DEFAULT_SCAN_OUT_DEGREE);
-                NeighborIndex::Circular(CircularIndex { scan_out_degree })
+                Ok(NeighborIndex::Circular(CircularIndex { scan_out_degree }))
             }
             _ => {
                 let scan_out_degree =
                     scan_out_degree.unwrap_or(kd_tree::default_scan_out_degree(dimension));
                 let leaf_size = leaf_size.unwrap_or(kd_tree::default_leaf_size(dimension));
-                let mut index = KDTreeIndex::new(
+                let arrange = |(u, run): (u32, &mut [u32])| {
+                    kd_tree::arrange::<T>(position(u), run, position, scan_out_degree, leaf_size)
+                };
+                let face_starts =
+                    parallel_loop::map(runs, parallel, MIN_PARALLEL_COUNT, arrange)?.concat();
+                Ok(NeighborIndex::KDTree(KDTreeIndex::new(
                     dimension,
-                    self.out_start.len() as u32 - 1,
                     scan_out_degree,
                     leaf_size,
-                );
-                for u in 0..self.out_start.len() as u32 - 1 {
-                    let run = self.out_start[u as usize]..self.out_start[u as usize + 1];
-                    index.arrange::<T>(u, position(u), &mut self.out_neighbors[run], position);
-                }
-                NeighborIndex::KDTree(index)
+                    face_starts,
+                )))
             }
         }
     }
@@ -150,6 +183,19 @@ fn width(coordinates: &[i128], dimension: usize) -> i128 {
         }
     };
     (0..dimension).map(extent).max().unwrap_or(0)
+}
+
+/// Each vertex with its out-neighbors, as a slice of its own of `neighbors`, so that the
+/// vertices can change their own runs at the same time.
+fn runs<'a>(starts: &[usize], neighbors: &'a mut [u32]) -> Vec<(u32, &'a mut [u32])> {
+    let mut runs = Vec::with_capacity(starts.len() - 1);
+    let mut rest = neighbors;
+    for (u, bounds) in starts.windows(2).enumerate() {
+        let (run, after) = std::mem::take(&mut rest).split_at_mut(bounds[1] - bounds[0]);
+        runs.push((u as u32, run));
+        rest = after;
+    }
+    runs
 }
 
 /// Neighbor lists in compressed sparse row form: where each list starts, with one more entry for

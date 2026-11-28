@@ -60,25 +60,23 @@ pub(crate) struct KDTreeIndex {
 }
 
 impl KDTreeIndex {
-    /// The index of a graph of `vertex_count` vertices in `dimension` dimensions, whose face
-    /// starts are all zero until [`arrange`] fills them.
+    /// The index of a graph in `dimension` dimensions, whose vertices' face starts are
+    /// `face_starts`, `2d + 1` per vertex, as [`arrange`] gives them.
     pub(crate) fn new(
         dimension: usize,
-        vertex_count: u32,
         scan_out_degree: usize,
         leaf_size: usize,
+        face_starts: Vec<u32>,
     ) -> KDTreeIndex {
         assert!(
             dimension >= 3,
             "the cone k-d tree is for graphs of dimension 3 or more"
         );
         assert!(leaf_size >= 1, "a leaf holds at least one neighbor");
-        let face_count = 2 * dimension;
-        let face_starts = vec![0; vertex_count as usize * (face_count + 1)];
         KDTreeIndex {
             scan_out_degree,
             leaf_size,
-            face_count,
+            face_count: 2 * dimension,
             face_starts,
         }
     }
@@ -89,63 +87,56 @@ impl KDTreeIndex {
         let stride = self.face_count + 1;
         &self.face_starts[u as usize * stride..(u as usize + 1) * stride]
     }
+}
 
-    fn face_starts_mut(&mut self, u: u32) -> &mut [u32] {
-        let stride = self.face_count + 1;
-        &mut self.face_starts[u as usize * stride..(u as usize + 1) * stride]
+/// Arranges the out-neighbors of a vertex at `pu`, in place, as its cone k-d tree, and returns
+/// where each face starts among them, `2d + 1` offsets; unless it has at most `scan_out_degree`
+/// of them: then they keep their order, and the offsets are all zero. `position(v)` is where
+/// neighbor `v` is. The comparisons are exact, in the integer type `T`, which the face coordinate
+/// order's bound always allows when the graph's queries do (MODEL.md §8.2).
+pub(crate) fn arrange<'a, T: Integer>(
+    pu: &[i128],
+    neighbors: &mut [u32],
+    position: impl Fn(u32) -> &'a [i128],
+    scan_out_degree: usize,
+    leaf_size: usize,
+) -> Vec<u32> {
+    let dimension = pu.len();
+    let mut starts = vec![0; 2 * dimension + 1];
+    if neighbors.len() <= scan_out_degree {
+        return starts; // scanned: no tree
     }
 
-    /// Arranges the out-neighbors of `u` at `pu`, in place, as its cone k-d tree, and records
-    /// where each face starts, unless `u` has at most the scan out-degree: then its neighbors keep
-    /// their order. `position(v)` is where neighbor `v` is. The comparisons are exact, in the
-    /// integer type `T`, which the face coordinate order's bound always allows when the graph's
-    /// queries do (MODEL.md §8.2).
-    pub(crate) fn arrange<'a, T: Integer>(
-        &mut self,
-        u: u32,
-        pu: &[i128],
-        neighbors: &mut [u32],
-        position: impl Fn(u32) -> &'a [i128],
-    ) {
-        if neighbors.len() <= self.scan_out_degree {
-            return; // scanned: no tree
-        }
-        let dimension = pu.len();
-        let leaf_size = self.leaf_size;
+    // Each neighbor with its direction and its face, measured once, then grouped by face: the
+    // sort is stable, so each face keeps the source's order.
+    let mut measured: Vec<(u32, Vec<T>, usize)> = neighbors
+        .iter()
+        .map(|&v| {
+            let mut uv = vec![T::zero(); dimension];
+            direction(pu, position(v), &mut uv);
+            let number = face(&uv).number();
+            (v, uv, number)
+        })
+        .collect();
+    measured.sort_by_key(|&(_, _, number)| number);
 
-        // Each neighbor with its direction and its face, measured once, then grouped by face:
-        // the sort is stable, so each face keeps the source's order.
-        let mut measured: Vec<(u32, Vec<T>, usize)> = neighbors
-            .iter()
-            .map(|&v| {
-                let mut uv = vec![T::zero(); dimension];
-                direction(pu, position(v), &mut uv);
-                let number = face(&uv).number();
-                (v, uv, number)
-            })
-            .collect();
-        measured.sort_by_key(|&(_, _, number)| number);
-
-        // Where each face starts: its count, summed over the faces before it.
-        let starts = self.face_starts_mut(u);
-        starts.fill(0);
-        for (_, _, number) in &measured {
-            starts[number + 1] += 1;
-        }
-        for f in 0..2 * dimension {
-            starts[f + 1] += starts[f];
-        }
-
-        let mut arranged: Vec<(u32, Vec<T>)> =
-            measured.into_iter().map(|(v, uv, _)| (v, uv)).collect();
-        for f in 0..2 * dimension {
-            let range = starts[f] as usize..starts[f + 1] as usize;
-            arrange_part(&mut arranged[range], CubeFace::from_number(f), 0, leaf_size);
-        }
-        for (neighbor, (v, _)) in neighbors.iter_mut().zip(arranged) {
-            *neighbor = v;
-        }
+    // Where each face starts: its count, summed over the faces before it.
+    for (_, _, number) in &measured {
+        starts[number + 1] += 1;
     }
+    for f in 0..2 * dimension {
+        starts[f + 1] += starts[f];
+    }
+
+    let mut arranged: Vec<(u32, Vec<T>)> = measured.into_iter().map(|(v, uv, _)| (v, uv)).collect();
+    for f in 0..2 * dimension {
+        let range = starts[f] as usize..starts[f + 1] as usize;
+        arrange_part(&mut arranged[range], CubeFace::from_number(f), 0, leaf_size);
+    }
+    for (neighbor, (v, _)) in neighbors.iter_mut().zip(arranged) {
+        *neighbor = v;
+    }
+    starts
 }
 
 /// Arranges one part of a face: sorted by the face coordinate of its cut, so the middle neighbor

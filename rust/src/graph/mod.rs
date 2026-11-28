@@ -10,6 +10,7 @@ pub(crate) mod errors;
 pub(crate) mod frozen_directed_geometric_graph;
 pub(crate) mod frozen_geometric_graph;
 pub(crate) mod geometric_graph;
+pub(crate) mod index_kind;
 pub(crate) mod links;
 pub(crate) mod undirected_graph;
 

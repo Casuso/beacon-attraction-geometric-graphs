@@ -6,6 +6,7 @@ pub(crate) mod geometric_search;
 pub(crate) mod kd_tree;
 pub(crate) mod linear_search;
 pub(crate) mod neighbor_index;
+pub(crate) mod precomputed;
 pub(crate) mod step;
 
 #[cfg(test)]
