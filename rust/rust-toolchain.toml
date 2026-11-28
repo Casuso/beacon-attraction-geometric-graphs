@@ -1,0 +1,5 @@
+# The latest stable Rust, at least Cargo.toml's rust-version, as dotnet/global.json rolls forward
+# from its SDK. rustup installs it, with these components, on first use.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

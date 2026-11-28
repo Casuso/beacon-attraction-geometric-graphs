@@ -31,6 +31,7 @@ beacon-attraction-geometric-graphs/
 │   ├── MODEL.md               # the specification
 │   ├── CSHARP-API.md          # the C# API design
 │   ├── PYTHON-API.md          # the Python API design
+│   ├── RUST-API.md            # the Rust API design
 │   ├── PERFORMANCE.md         # what the calls cost, in every language, for users
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
@@ -54,8 +55,8 @@ beacon-attraction-geometric-graphs/
 │   ├── src/BeaconAttraction/
 │   ├── tests/BeaconAttraction.Tests/       # Unit/, Properties/, Conformance/
 │   └── benchmarks/BeaconAttraction.Benchmarks/  # Scenarios/, Queries/, Report/, Tuning/
-├── python/                    # pure Python implementation (later)
-├── rust/                      # Rust implementation (later)
+├── python/                    # pure Python implementation
+├── rust/                      # Rust implementation (in design)
 ├── .github/workflows/         # one CI workflow per language
 └── beacon-attraction-geometric-graphs.code-workspace
 ```

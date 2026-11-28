@@ -1,0 +1,21 @@
+[package]
+name = "beacon-attraction"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Beacon attraction in geometric graphs: attracted sets, kernels and covers, with exact integer predicates."
+# The package name, authors and license are decided with publishing (PLAN.md, Phase 4).
+publish = false
+
+[dependencies]
+
+# Warnings are errors, as C#'s TreatWarningsAsErrors; clippy's default lints are the counterpart
+# of C#'s latest-recommended analysis. Cargo applies these to this crate only, never to a crate
+# that depends on it.
+[lints.rust]
+warnings = "deny"
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
