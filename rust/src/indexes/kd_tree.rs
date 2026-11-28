@@ -19,18 +19,23 @@ use crate::numerics::predicates::{
 };
 use crate::numerics::vector_math::{direction, dot};
 
-/// The out-degree up to which scanning beats the tree: `d·(d + 1)`, C#'s measured value from 3D
-/// to 6D, until Rust measures its own (`benches/neighbor_search.rs`).
+/// The out-degree up to which scanning beats the tree: the crossovers measured in `i128`, 8, 14
+/// and 24 neighbors in 3D to 5D (`benches/neighbor_search.rs`; docs/RUST-API.md, "Neighbor
+/// indexes"); from 6D C#'s `d·(d + 1)`, which is the 42 measured in 6D, and an extrapolation
+/// above. C#'s scans up to `d·(d + 1)` in every dimension: 12, 20 and 30 in 3D to 5D.
 pub(crate) fn default_scan_out_degree(dimension: usize) -> usize {
-    dimension * (dimension + 1)
+    match dimension {
+        3 => 8,
+        4 => 14,
+        5 => 24,
+        _ => dimension * (dimension + 1),
+    }
 }
 
-/// The leaf size that searched fastest in C#: 4 in 3D, 8 above.
-pub(crate) fn default_leaf_size(dimension: usize) -> usize {
-    if dimension == 3 {
-        return 4;
-    }
-    8
+/// The leaf size that searched fastest: 4 in every dimension. Leaves of 8 tie with 4 around the
+/// crossovers, and are up to 13% slower at hundreds of neighbors from 4D; C#'s keeps 8 above 3D.
+pub(crate) fn default_leaf_size(_dimension: usize) -> usize {
+    4
 }
 
 /// The axis of a cut at `depth` (0 for a face's first cut): the axes other than the face's own,

@@ -101,8 +101,9 @@ fn precomputing_with_a_cancelled_token_returns_cancelled() {
     }
 }
 
-/// On the 3 × 3 grid and a 20 × 20 one: its 400 vertices are above the thresholds of the kernel's
-/// loops, and the sequential kernel of the 40 × 40 grid takes seconds in a debug build.
+/// On the 3 × 3 grid and a 20 × 20 one: its 400 vertices are above the threshold of the kernel's
+/// loop of candidates, and the sequential kernel of the 40 × 40 grid takes seconds in a debug
+/// build.
 #[test]
 fn a_query_with_a_token_not_cancelled_gives_the_sequential_result() {
     for side in [3, 20] {

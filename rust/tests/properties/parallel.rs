@@ -157,13 +157,13 @@ fn the_forest_in_parallel_is_the_sequential_forest() {
     });
 }
 
-/// Every vertex of a line is in the kernel, so every candidate tests every witness, and
-/// `is_in_kernel` goes parallel after its first witnesses. The line is connected, so the component
-/// kernels are the same computation (the random graphs test them). Its directed copy, two arcs per
-/// edge, is the same on the directed path.
+/// Every vertex of a line of 200 to 400 vertices is in the kernel, so every candidate tests every
+/// witness: the kernel's loop of candidates at its costliest. The line is connected, so the
+/// component kernels are the same computation (the random graphs test them). Its directed copy,
+/// two arcs per edge, is the same on the directed path.
 #[test]
 fn the_kernels_in_parallel_are_the_sequential_kernels_on_a_line() {
-    let lines = (2..=3_usize).prop_flat_map(line);
+    let lines = (2..=3_usize).prop_flat_map(|dimension| line(dimension, 200..=400));
     let beacons = prop::array::uniform2(0..200_u32);
     check_cases(CASES, (lines, beacons), |(g, beacons)| {
         let options = ParallelOptions::threads(4);
@@ -181,16 +181,17 @@ fn the_kernels_in_parallel_are_the_sequential_kernels_on_a_line() {
     });
 }
 
-/// The line with one more vertex just above it, joined to the line's two ends. Toward any other
-/// vertex of the line, its steepest edge passes that vertex by and stops at a dead point, so it
-/// keeps every such vertex out of the kernel, while every vertex of the line still steps along it.
-/// Every vertex has two out-neighbors, and the new vertex has the largest id, so it is the last
-/// witness: `is_in_kernel` finds it in its parallel part, after the first witnesses have passed.
-/// The Large graphs rarely do that: their vertices outside the kernel fail at their first
-/// witnesses.
+/// A line of 1,100 to 1,400 vertices, with one more vertex just above it, joined to the line's two
+/// ends. Toward any other vertex of the line, its steepest edge passes that vertex by and stops at
+/// a dead point, so it keeps every such vertex out of the kernel, while every vertex of the line
+/// still steps along it. Every vertex has two out-neighbors, and the new vertex has the largest
+/// id, so it is the last witness: `is_in_kernel` finds it in its parallel part, after the first
+/// witnesses have passed, and enough of them are left to go parallel. The Large graphs rarely do
+/// that: their vertices outside the kernel fail at their first witnesses. The kernel stays cheap:
+/// once the new vertex fails a candidate, it is every later candidate's first witness.
 #[test]
 fn the_kernel_tests_in_parallel_find_a_late_failing_witness() {
-    let lines = (2..=3_usize).prop_flat_map(line);
+    let lines = (2..=3_usize).prop_flat_map(|dimension| line(dimension, 1100..=1400));
     let beacons = prop::array::uniform2(1..199_u32);
     check_cases(CASES, (lines, beacons), |(mut g, beacons)| {
         let last = g.vertex_count() - 1;

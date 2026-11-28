@@ -269,7 +269,7 @@ fn tiny_precomputed(source: &MutableGraph, options: &ParallelOptions) -> FrozenG
         None,
     )
     .unwrap();
-    frozen.set_precomputed_thresholds(TINY);
+    frozen.set_thresholds(TINY);
     frozen
 }
 

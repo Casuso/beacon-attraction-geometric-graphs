@@ -2,8 +2,8 @@
 
 How the Rust implementation exposes the model (`rust/`, crate `beacon_attraction`). The model
 itself is in [`MODEL.md`](MODEL.md); the C# API is in [`CSHARP-API.md`](CSHARP-API.md) and the
-Python API in [`PYTHON-API.md`](PYTHON-API.md). This file grows as each part is discussed and
-agreed; parts not here yet are still open.
+Python API in [`PYTHON-API.md`](PYTHON-API.md). Every part was agreed before it was built; what
+a query costs is in [`PERFORMANCE.md`](PERFORMANCE.md).
 
 ## Principles (agreed)
 
@@ -332,9 +332,10 @@ match frozen.kernel_with(&options) {         // another thread: token.cancel()
   in order, then the rest in parallel, stopping at the first failure; the covers' components,
   then each one's attracted sets or round trees.
 - **Same results as sequential**, always; property tests compare them.
-- **Thresholds belong to the index**, as in C#. They start from C#'s values (256 items, 64 kernel
-  candidates) and are measured for Rust, whose loops start more cheaply than .NET's: chosen per
-  implementation, as the scan out-degree is.
+- **Thresholds belong to the index**, as in C#, and are chosen per implementation, as the scan
+  out-degree is. Rust's are measured ("Measured: neighbor indexes and parallel thresholds"
+  below). Its parallel loops turned out to start at a higher cost than .NET's, not a lower one,
+  so some of its thresholds are higher than C#'s.
 - **No async**, as in C#: the work is all compute. A caller runs a query on a thread, for example
   with `tokio::task::spawn_blocking`.
 - **Considered:** no options at all, every query on rayon's current pool and limited by the
@@ -361,8 +362,11 @@ widely used.
   conformance checks. No `thiserror` or `anyhow` ("Errors").
 - **Versions** as ranges in `Cargo.toml`, pinned in the committed `Cargo.lock`, as
   `Directory.Packages.props` and `uv.lock`.
-- **No cargo features** for now (such as rayon made optional); one can come if someone needs a
-  build without threads.
+- **No cargo features** for users (such as rayon made optional); one can come if someone needs a
+  build without threads. The one feature, `bench-internals`, off by default, compiles a hidden
+  module of internals for the crate's own tuning benchmarks (chosen with phase 9): benchmarks in
+  `benches/` see only the public API, and the tuning must force an index to search, choose a
+  leaf size and change the thresholds.
 
 ## Tests and benchmarks (agreed)
 
@@ -375,15 +379,164 @@ widely used.
 
 The recipes are written once, in a test-support module the unit tests and `tests/` share.
 
-- **`benches/neighbor_search.rs`** (criterion): one step at each degree, each index against the
-  scan, to measure Rust's own scan out-degrees and leaf sizes, as C#'s
-  `NeighborSearchBenchmarks` and Python's `neighbor_search.py`.
 - **`benches/report.rs`**, a plain timing program: the tables of `docs/PERFORMANCE.md` on C#'s
   rows and columns, with 1 and 8 threads: `cargo bench --bench report -- [NAME …]`.
-- **Parallel thresholds:** measured once the parallel code exists, as C#'s research note did.
+- **`benches/neighbor_search.rs`** (criterion): one step at each degree, each index against the
+  scan, in both arithmetics, as C#'s `NeighborSearchBenchmarks` and Python's
+  `neighbor_search.py`: `cargo bench --features bench-internals --bench neighbor_search`, about
+  a quarter of an hour.
+- **`benches/parallel_thresholds.rs`** (criterion): a query's hand-off to the pool; loops of
+  single steps and of costlier items, forced parallel, against the same loops run sequentially;
+  the trees' hand-off level; and the witnesses `is_in_kernel` tries in order, as C#'s research
+  notes measured: `cargo bench --features bench-internals --bench parallel_thresholds`, about
+  ten minutes.
+- Both tuning benchmarks print their tables at the end, from criterion's saved results. Their
+  numbers, and the values chosen from them, are in the next section.
+
+## Measured: neighbor indexes and parallel thresholds
+
+Measured on an Apple M1 Pro (8 performance and 2 efficiency cores), macOS 26.7, Rust 1.100.1,
+the bench profile, on 2026-11-28. Rust started with C#'s values; these replace them. No result
+depends on them, only the time a query takes.
+
+### Scanning small vertices, and the tree's leaves
+
+One step from a vertex of each degree toward 256 beacons in random directions; the index forced
+to search, and the linear scan on the same copy. The index's time over the scan's, in `i128`
+(below 1, the index is faster):
+
+| Degree | 2D, circular | 3D, k-d tree | 4D | 5D | 6D |
+|--:|--:|--:|--:|--:|--:|
+| 2 | 1.78 | | | | |
+| 3 | 1.54 | | | | |
+| 4 | 1.15 | | | | |
+| 5 | 1.12 | | | | |
+| 6 | 0.97 | 1.15 | | | |
+| 7 | | 1.07 | | | |
+| 8 | 0.65 | 0.99 | | | |
+| 10 | | 0.90 | | | |
+| 12 | 0.58 | 0.79 | 0.96 | | |
+| 14 | | 0.73 | 1.02 | | |
+| 16 | 0.44 | 0.70 | 0.92 | | |
+| 20 | | | 0.78 | 1.02 | |
+| 24 | | 0.53 | 0.74 | 1.01 | |
+| 28 | | | 0.65 | 0.89 | |
+| 32 | 0.24 | | 0.61 | 0.88 | |
+| 36 | | | | | 1.09 |
+| 40 | | | 0.52 | 0.74 | 1.06 |
+| 44 | | | | | 0.98 |
+| 48 | | | | 0.67 | 0.92 |
+| 56 | | | | 0.65 | 0.89 |
+| 64 | | | | 0.61 | 0.81 |
+| 80 | | | | | 0.75 |
+| 96 | | | | | 0.71 |
+
+The tree has leaves of 4 here. A step of the linear scan costs about 15 to 18 ns per neighbor
+in 2D, and 22 to 38 ns from 3D to 6D (1.5 µs at 40 neighbors in 6D).
+
+The crossovers are 5 to 6 neighbors in 2D, then 8, 14, 24 and 42 from 3D to 6D, where C#'s were
+5, then 10, 16, 29 and 44. So the scan out-degrees are:
+
+- **2D: 5** (C#: 4). At 5 neighbors the scan is 12% faster, at 6 the search 3%.
+- **3D to 5D: 8, 14 and 24** (C#: `d·(d + 1)`, 12, 20 and 30). C#'s formula scans too long here:
+  at 12 neighbors in 3D the tree is 21% faster, at 20 in 4D 22%.
+- **From 6D: `d·(d + 1)`**, C#'s formula, which is the 42 measured in 6D; above 6D it is an
+  extrapolation, as in C#.
+
+**One threshold serves both arithmetics, chosen in `i128`**, which most graphs compute in, as
+C#'s is. In the big integer a step costs 8 to 11 times as much as in `i128` (C#: 3 to 5 times),
+and the ratios moved by up to 0.25 between two runs, with the state of the memory allocator. In
+2D the big integer would search from 3 neighbors: there the scan costs a vertex of 4 or 5
+neighbors about a third more. From 3D it would scan a little longer: up to 11 to 13 neighbors
+in 3D, depending on the run.
+
+**Leaves of 4 in every dimension** (C#: 4 in 3D, 8 above). Around the crossovers, leaves of 2,
+4, 8 and 16 are within about 3% of each other. At hundreds of neighbors larger leaves are slower;
+the tree's time over its time with leaves of 4, at 256 / 1,024 neighbors:
+
+| Leaves | 3D | 4D | 5D | 6D |
+|--:|--:|--:|--:|--:|
+| 2 | 0.97 / 0.97 | 0.99 / 0.99 | 1.01 / 1.01 | 1.01 / 1.00 |
+| 8 | 1.14 / 1.04 | 1.09 / 1.13 | 1.09 / 1.04 | 1.01 / 1.04 |
+| 16 | 1.46 / 1.24 | 1.25 / 1.34 | 1.22 / 1.25 | 1.07 / 1.15 |
+
+### Parallel thresholds
+
+On 8 threads (`ParallelOptions::threads(8)`):
+
+- **A query's hand-off costs about 13 µs.** A `_with` query runs in the options' pool, so that
+  every loop it nests keeps the limit (`run_with`). Getting there and back costs about 13 µs,
+  whatever the query then does. A `_with` query on a small graph is that much slower than the
+  plain one: `is_in_kernel` on `random-geometric-2d-2k`, which fails at its first witness, takes
+  0.1 µs, and `is_in_kernel_with` 13 µs.
+- **Inside the pool, a parallel loop pays once it holds about 50 to 100 µs of work**, where C#'s
+  paid from 10 to 20 µs. Loops of 8 to 2,048 items, forced parallel, against the same loops run
+  sequentially, both in the pool; the parallel time over the sequential one (and the
+  sequential time):
+
+  | Items | 1 step each | 8 steps each | 64 steps each |
+  |--:|--:|--:|--:|
+  | 8 | 2.14 (14 µs) | 1.72 (21 µs) | 0.85 (59 µs) |
+  | 32 | 2.78 (17 µs) | 1.50 (38 µs) | 0.41 (207 µs) |
+  | 128 | 2.54 (30 µs) | 0.85 (112 µs) | 0.24 (793 µs) |
+  | 256 | 2.47 (39 µs) | 0.58 (213 µs) | 0.20 (1.6 ms) |
+  | 512 | 1.70 (62 µs) | 0.39 (409 µs) | 0.17 (3.2 ms) |
+  | 1,024 | 1.09 (117 µs) | 0.28 (806 µs) | 0.16 (6.3 ms) |
+  | 2,048 | 0.67 (218 µs) | 0.22 (1.6 ms) | 0.15 (12.6 ms) |
+
+  These are computed steps on `king-grid-90k`, about 110 ns each; the times include the
+  hand-off. Lookups on a precomputed copy of `king-grid-2k`, a few nanoseconds each, were 1.7 to
+  4.5 times slower in parallel at every size up to 2,048 items, with 1 or 8 lookups an item;
+  with 64 an item, the parallel loop paid from 1,024 items (0.64).
+- **A tree hands off at its first level of 256 vertices**, as in C#. The central beacon's tree,
+  sequential, then on 8 threads by hand-off level:
+
+  | Scenario | Tree | Widest level | Sequential | 32 | 64 | 128 | 256 | 512 | 1,024 | Never |
+  |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+  | `king-grid-90k` | 90,000 | 1,186 | 28.4 ms | 18.7 ms | 17.6 ms | 17.3 ms | 17.0 ms | 17.7 ms | 24.7 ms | 28.1 ms |
+  | `grid-3d-64k` | 64,000 | 8,666 | 48.4 ms | 8.6 ms | 8.6 ms | 8.7 ms | 8.7 ms | 8.9 ms | 10.1 ms | 49.4 ms |
+  | `random-geometric-2d-100k` | 18,997 | 177 | 8.7 ms | 12.4 ms | 11.1 ms | 10.0 ms | 8.7 ms | 8.6 ms | 8.9 ms | 9.3 ms |
+  | `cycle-100k` | 99,999 | 2 | 11.8 ms | 11.7 ms | 11.7 ms | 11.6 ms | 11.7 ms | 11.6 ms | 11.6 ms | 11.7 ms |
+  | precomputed `king-grid-2k` | 2,025 | 175 | 72 µs | 887 µs | 721 µs | 377 µs | 83 µs | 84 µs | 83 µs | 83 µs |
+
+  256 is the fastest on the 2D grid, within 1% on the 3D grid, and the only level that loses
+  nothing on the random graph, whose widest level is 177. Lower levels are ruinous for small
+  precomputed trees, whose lookups are too cheap for a parallel pass.
+- **`is_in_kernel` tries 16 witnesses in order** (C#: 128). The central beacon, sequentially,
+  then on 8 threads by the witnesses tried in order before the rest go parallel:
+
+  | Scenario | Sequential | 0 | 16 | 32 | 64 | 128 | 256 | 512 | All |
+  |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+  | `line-2k` | 78 µs | 70 µs | 74 µs | 82 µs | 90 µs | 100 µs | 111 µs | 120 µs | 89 µs |
+  | `king-grid-2k` | 236 µs | 99 µs | 109 µs | 126 µs | 134 µs | 149 µs | 157 µs | 186 µs | 247 µs |
+  | `random-geometric-2d-2k` | 0.1 µs | 19 µs | 13 µs | 13 µs | 13 µs | 13 µs | 13 µs | 13 µs | 13 µs |
+  | precomputed `king-grid-2k` | 5.8 µs | 42 µs | 42 µs | 42 µs | 43 µs | 44 µs | 50 µs | 52 µs | 19 µs |
+
+  The random graph's beacon fails at its first witness: 16 in order spare it a parallel loop,
+  as 128 do, and cost a passing beacon 10 µs where 128 cost 50 (`king-grid-2k`). With
+  precomputed steps every parallel variant loses: the whole test takes 6 µs.
+
+The values, against C#'s:
+
+| Threshold | C# | Rust | Why |
+|---|--:|--:|---|
+| `step_loop`, computed steps | 256 | 1,024 | a loop of single steps pays from about 1,000 |
+| `tree_level` | 256 | 256 | the table above |
+| `kernel_loop` | 64 | 64 | a candidate or an attracted set costs many steps |
+| `sequential_witnesses`, computed steps | 128 | 16 | the table above |
+| `is_in_kernel`'s other witnesses go parallel from | `kernel_loop` | `step_loop` | a witness is one step |
+| precomputed `step_loop` and `sequential_witnesses` | never | never | lookups never pay |
+| precomputed `tree_level` and `kernel_loop` | 256 and 64 | 256 and 64 | as computed steps |
+| precomputed rows built in parallel from | 16 | 32 | a row is `V` steps: 32 rows of 32 are 1,024 |
+| the frozen copy's arrangement goes parallel from | 256 vertices | 256 vertices | an item of several steps pays from about 128 |
+
+They are one machine's: a parallel loop's start cost differs between systems, so on another
+the thresholds may lean high or low. To measure again, the two commands of "Tests and
+benchmarks" above.
 
 ## Implementation phases
 
 As Python's, with tests and conformance in between: numbers and predicates; graphs and
 validation; attraction; kernel; covers; the indexes (the circular order, then the cone k-d
-tree); precomputed steps; parallelism; benchmarks and `docs/PERFORMANCE.md`.
+tree); precomputed steps; parallelism; benchmarks and `docs/PERFORMANCE.md`. All nine are done
+(2026-11-28), a commit each.

@@ -16,8 +16,10 @@ use rayon::{ThreadPool, ThreadPoolBuilder};
 use super::parallel_options::{Cancelled, ParallelOptions};
 
 /// Below this many items a loop runs sequentially, even when parallel is asked for: a parallel
-/// loop costs a few microseconds to start. C#'s measured value, for items of about one steepest
-/// step, until Rust measures its own; a loop with heavier items passes its own minimum.
+/// loop costs tens of microseconds to start. For items of several steps' cost, such as arranging
+/// one vertex's neighbors: loops of items of 8 steps pay from about 128 of them (docs/RUST-API.md,
+/// "Parallelism"). The loops of single steps and of costlier items take their index's thresholds
+/// instead (`ParallelThresholds`).
 pub(crate) const MIN_PARALLEL_COUNT: usize = 256;
 
 /// Runs `work` where `options` say: in the pool of their thread count, built once per count and

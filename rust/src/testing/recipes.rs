@@ -356,11 +356,15 @@ pub fn kings_grid(dimension: usize, side: usize, jitter: Option<u64>) -> (Geomet
     (graph, center as u32)
 }
 
-/// Line: 200 to 400 vertices at distinct random points of the x axis, in `[−10⁶, 10⁶]`, joined in
-/// order along it. Every vertex is in the kernel, so every kernel candidate tests every witness:
-/// the worst case. Built without validation, to keep generation fast.
-pub fn line(dimension: usize) -> impl Strategy<Value = GeometricGraph> {
-    prop::collection::btree_set(-1_000_000..=1_000_000_i64, 200..=400).prop_map(move |xs| {
+/// Line: `vertices` (such as 200 to 400) at distinct random points of the x axis, in
+/// `[−10⁶, 10⁶]`, joined in order along it. Every vertex is in the kernel, so every kernel
+/// candidate tests every witness: the worst case. Built without validation, to keep generation
+/// fast.
+pub fn line(
+    dimension: usize,
+    vertices: std::ops::RangeInclusive<usize>,
+) -> impl Strategy<Value = GeometricGraph> {
+    prop::collection::btree_set(-1_000_000..=1_000_000_i64, vertices).prop_map(move |xs| {
         let mut graph = GeometricGraph::without_validation(dimension, 0).unwrap();
         for &x in &xs {
             let mut point = vec![0; dimension];

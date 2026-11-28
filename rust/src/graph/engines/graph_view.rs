@@ -10,6 +10,7 @@ use crate::numerics::arithmetic::ArithmeticPath;
 use crate::numerics::decimal::Decimal;
 use crate::numerics::integer::Integer;
 use crate::numerics::precision::Precision;
+use crate::parallelism::parallel_thresholds::ParallelThresholds;
 
 /// What the algorithms read from a graph's engine. They work on arcs: a step from `u` follows an
 /// arc `u→v`. An undirected graph has both arcs of every edge, and its in-neighbors are its
@@ -45,6 +46,13 @@ pub(crate) trait GraphView: Sync {
 
     /// How the steepest neighbor is found (MODEL.md §7).
     fn neighbor_index(&self) -> &NeighborIndex;
+
+    /// The sizes from which the algorithms run in parallel on this graph: its index's own, which
+    /// depend on what a step costs there. A frozen copy keeps them, so that tests and benchmarks
+    /// can set others.
+    fn thresholds(&self) -> ParallelThresholds {
+        self.neighbor_index().thresholds()
+    }
 
     /// Whether the steps are stored, precomputed, rather than computed (MODEL.md §7): then a
     /// lookup is cheaper than keeping the steps found.

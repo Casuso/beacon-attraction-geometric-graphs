@@ -11,9 +11,10 @@ use crate::numerics::integer::Integer;
 use crate::numerics::predicates::angular_order;
 use crate::numerics::vector_math::direction;
 
-/// The out-degree up to which scanning beats the binary search: C#'s measured value, until Rust
-/// measures its own (`benches/neighbor_search.rs`).
-pub(crate) const DEFAULT_SCAN_OUT_DEGREE: usize = 4;
+/// The out-degree up to which scanning beats the binary search, measured in `i128`
+/// (`benches/neighbor_search.rs`; docs/RUST-API.md, "Neighbor indexes"): at 5 neighbors the scan
+/// is 12% faster, at 6 the search 3%. C#'s is 4.
+pub(crate) const DEFAULT_SCAN_OUT_DEGREE: usize = 5;
 
 /// 2D: each vertex's neighbors in angular order around it (MODEL.md §7). The order is the frozen
 /// graph's own neighbor list, sorted once by [`sort_in_angular_order`]. A vertex with at most

@@ -104,6 +104,8 @@ and discussion.
   "Tooling and layout").
 - Warnings are errors, clippy's default lints, no unsafe code, doc comments on public items
   (`[lints]` in `Cargo.toml`). Formatting: rustfmt's default.
+- The `bench-internals` feature, off by default, compiles a hidden module of internals for the
+  tuning benchmarks only (docs/RUST-API.md, "Dependencies").
 - Commands, from `rust/`:
   - build: `cargo build`
   - test: `cargo test`
@@ -111,3 +113,9 @@ and discussion.
   - lint: `cargo clippy --all-targets`
   - format check: `cargo fmt --check`
   - documentation: `cargo doc --no-deps`
+  - lint the benchmarks' internals too: `cargo clippy --all-targets --features bench-internals`
+  - tuning benchmarks (docs/RUST-API.md, "Measured"), criterion:
+    `cargo bench --features bench-internals --bench neighbor_search`, and
+    `--bench parallel_thresholds` (it needs the scenarios)
+  - performance report (docs/PERFORMANCE.md), after generating the scenarios:
+    `cargo bench --bench report [-- NAME …]`

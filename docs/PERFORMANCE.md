@@ -2,7 +2,7 @@
 
 What the library's calls cost on the shared benchmark scenarios
 ([`scenarios/`](../scenarios/README.md)), from 2,000 to a million vertices, in each
-implementation: C#, then Python. These are measurements on one machine, not guarantees: times
+implementation: C#, Python and Rust. These are measurements on one machine, not guarantees: times
 depend on the machine, the graph and the beacon. Every implementation runs the same calls on the
 same scenarios, on the same machine, so their numbers can be set side by side.
 
@@ -30,6 +30,11 @@ same scenarios, on the same machine, so their numbers can be set side by side.
   add up to ten seconds, and a call of a second or more is its own warm-up, so the slowest calls
   ran once or twice. Run of 2026-11-27; the kernel table comes from a run of 2026-11-28,
   after the precomputed steps, which reproduced the earlier kernel times within 5%.
+- **Rust:** Rust 1.100.1, the bench profile (Cargo's release settings). "1 / 8 threads": the
+  plain call, which is sequential, then its `_with` twin with `ParallelOptions::threads(8)`.
+  As in Python's report, a call of a second or more is its own warm-up. The neighbor indexes'
+  scan out-degrees and leaf sizes and the parallel thresholds are Rust's own, measured on the
+  same machine ([`RUST-API.md`](RUST-API.md), "Measured"). Run of 2026-11-28.
 
 To reproduce, from the repository root:
 
@@ -39,41 +44,53 @@ cd dotnet
 dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- report
 cd ../python
 uv run python benchmarks/report.py
+cd ../rust
+cargo bench --bench report
 ```
 
 The generator takes about three minutes. The C# report takes about fifteen minutes, twelve of
 them for the greedy covers of the largest graphs; the Python report takes about an hour, more
-than half of it for those same two covers. Either report takes scenario names to run only
-those. For BenchmarkDotNet's finer statistics on the scenarios of about 100,000 vertices, on 1,
+than half of it for those same two covers; the Rust report takes about seven minutes. Each
+report takes scenario names to run only those. For BenchmarkDotNet's finer statistics on the scenarios of about 100,000 vertices, on 1,
 2, 4 and 8 threads, run the C# query benchmarks instead: `-- --filter '*ForestBenchmarks*'`, or `AttractionTreeBenchmarks`,
 `ToFrozenBenchmarks`, `KernelBenchmarks` and `GreedyCoverBenchmarks`.
 
-## C# and Python side by side
+## Side by side
 
-On one thread: C# / Python, and how many times longer Python takes.
+On one thread: C# / Rust / Python.
 
 | Scenario | Build, validated | Freeze | Forest | Beacon tree | Greedy cover |
 |---|--:|--:|--:|--:|--:|
-| `king-grid-90k` | 120 ms / 1.29 s (11×) | 22.5 ms / 623 ms (28×) | 25.3 ms / 411 ms (16×) | 27.3 ms / 518 ms (19×) | 37.6 ms / 584 ms (16×) |
-| `random-geometric-2d-100k` | 366 ms / 3.19 s (9×) | 55.1 ms / 1.19 s (22×) | 23.5 ms / 594 ms (25×) | 10.9 ms / 159 ms (15×) | 5.68 s / 95.18 s (17×) |
-| `random-geometric-3d-50k` | 178 ms / 1.46 s (8×) | 44.2 ms / 886 ms (20×) | 36.2 ms / 757 ms (21×) | 44.9 ms / 847 ms (19×) | 2.44 s / 42.57 s (17×) |
-| `grid-3d-64k` | 141 ms / 2.06 s (15×) | 71.3 ms / 1.98 s (28×) | 38.5 ms / 946 ms (25×) | 53.1 ms / 1.17 s (22×) | 47.3 ms / 1.03 s (22×) |
-| `directed-random-geometric-2d-100k` | 473 ms / 3.58 s (8×) | 31.4 ms / 882 ms (28×) | 21.7 ms / 574 ms (26×) | 422 µs / 3.4 ms (8×) | 5.91 s / 73.75 s (12×) |
-| `king-grid-1m` | 1.95 s / 15.94 s (8×) | 256 ms / 7.12 s (28×) | 186 ms / 5.03 s (27×) | 323 ms / 6.12 s (19×) | 445 ms / 6.61 s (15×) |
-| `random-geometric-2d-1m` | 7.14 s / 32.04 s (4×) | 769 ms / 13.75 s (18×) | 499 ms / 7.11 s (14×) | 18.5 ms / 195 ms (11×) | 77.52 s / 1,164.83 s (15×) |
-| `grid-3d-216k` | 509 ms / 6.86 s (13×) | 237 ms / 6.79 s (29×) | 130 ms / 3.21 s (25×) | 213 ms / 3.96 s (19×) | 165 ms / 3.51 s (21×) |
-| `directed-random-geometric-2d-1m` | 9.32 s / 33.83 s (4×) | 495 ms / 9.56 s (19×) | 439 ms / 6.97 s (16×) | 486 µs / 2.5 ms (5×) | 105.30 s / 877.09 s (8×) |
+| `king-grid-90k` | 120 ms / 120 ms / 1.29 s | 22.5 ms / 32.9 ms / 623 ms | 25.3 ms / 11.9 ms / 411 ms | 27.3 ms / 28.1 ms / 518 ms | 37.6 ms / 25.4 ms / 584 ms |
+| `random-geometric-2d-100k` | 366 ms / 286 ms / 3.19 s | 55.1 ms / 58.2 ms / 1.19 s | 23.5 ms / 17.8 ms / 594 ms | 10.9 ms / 8.3 ms / 159 ms | 5.68 s / 4.74 s / 95.18 s |
+| `random-geometric-3d-50k` | 178 ms / 145 ms / 1.46 s | 44.2 ms / 59.6 ms / 886 ms | 36.2 ms / 20.9 ms / 757 ms | 44.9 ms / 31.0 ms / 847 ms | 2.44 s / 1.85 s / 42.57 s |
+| `grid-3d-64k` | 141 ms / 185 ms / 2.06 s | 71.3 ms / 90.6 ms / 1.98 s | 38.5 ms / 22.8 ms / 946 ms | 53.1 ms / 46.6 ms / 1.17 s | 47.3 ms / 41.9 ms / 1.03 s |
+| `directed-random-geometric-2d-100k` | 473 ms / 321 ms / 3.58 s | 31.4 ms / 42.6 ms / 882 ms | 21.7 ms / 16.7 ms / 574 ms | 422 µs / 181 µs / 3.4 ms | 5.91 s / 4.26 s / 73.75 s |
+| `king-grid-1m` | 1.95 s / 1.89 s / 15.94 s | 256 ms / 379 ms / 7.12 s | 186 ms / 134 ms / 5.03 s | 323 ms / 379 ms / 6.12 s | 445 ms / 337 ms / 6.61 s |
+| `random-geometric-2d-1m` | 7.14 s / 3.79 s / 32.04 s | 769 ms / 850 ms / 13.75 s | 499 ms / 382 ms / 7.11 s | 18.5 ms / 13.2 ms / 195 ms | 77.52 s / 77.68 s / 1,164.83 s |
+| `grid-3d-216k` | 509 ms / 833 ms / 6.86 s | 237 ms / 312 ms / 6.79 s | 130 ms / 74.5 ms / 3.21 s | 213 ms / 175 ms / 3.96 s | 165 ms / 155 ms / 3.51 s |
+| `directed-random-geometric-2d-1m` | 9.32 s / 4.12 s / 33.83 s | 495 ms / 698 ms / 9.56 s | 439 ms / 334 ms / 6.97 s | 486 µs / 152 µs / 2.5 ms | 105.30 s / 90.94 s / 877.09 s |
 
-- **Same answers.** Every beacon tree, kernel and greedy cover has the same size in both, from
-  the same algorithms and the same random draws (MODEL.md §9). Only a minimum cover stopped by
-  its time limit can differ: the limit stops each search wherever it is.
-- **Python takes 14 to 31 times longer to query** a frozen graph: forests, the beacon trees
-  that hold most of the graph, and kernels. A beacon tree that holds a small part of the graph,
-  as in the random graphs, takes 5 to 15 times longer, and a greedy cover 8 to 22 times.
-- **Building and validating** takes only 4 to 15 times longer, and **freezing** 18 to 29 times:
-  the exact angular sort and the tree arrangement are pure Python.
-- **C# also runs on eight threads**, which makes its forests 5 to 9 times faster again (the
-  C# tables below). Against those, Python's forests take 100 to 170 times longer.
+- **Same answers.** Every beacon tree, kernel and greedy cover has the same size in all
+  three, from the same algorithms and the same random draws (MODEL.md §9). Only a minimum
+  cover stopped by its time limit can differ: the limit stops each search wherever it is.
+- **On one thread, Rust's queries mostly take less time than C#'s:** forests 1.3 to 2.1 times
+  less, most beacon trees 1.1 to 1.5 times less and the directed graphs' small ones 2 to 3
+  times less, paths 2 to 13 times less, and greedy covers up to 1.5 times less. The 2D king's
+  grids' trees take 3 to 17% longer. **Building and validating** takes from 1.6 times longer
+  (the 3D grids) to 2.3 times less (the random graphs), and **freezing** 1.1 to 1.5 times
+  longer.
+- **On eight threads C# gains more** (the tables below): its forests run 5 to 9 times faster
+  than on one thread, Rust's 3 to 5, so either is within a third of the other. Rust's parallel
+  loops cost more to start on this machine ([`RUST-API.md`](RUST-API.md), "Measured"), which
+  shows most in the 2D grids' trees: 1.2 to 3.4 times faster on eight threads, where C#'s are
+  3.6 to 6.2.
+- **Python takes 14 to 31 times longer than C# to query** a frozen graph: forests, the beacon
+  trees that hold most of the graph, and kernels. A beacon tree that holds a small part of the
+  graph, as in the random graphs, takes 5 to 15 times longer, and a greedy cover 8 to 22
+  times. Building and validating takes only 4 to 15 times longer, and freezing 18 to 29 times:
+  the exact angular sort and the tree arrangement are pure Python. Against the eight threads
+  of C#, Python's forests take 100 to 170 times longer.
 
 ## C#
 
@@ -261,3 +278,100 @@ The calls are those of the C# tables, under their Python names.
   the greedy cover has 19, in 0.85 s.
 - **The greedy cover reaches a million vertices, slowly.** The random graphs need from 3 to
   4,569 beacons: 43 to 95 s at 50,000 to 100,000 vertices, and 15 to 19 minutes at a million.
+
+## Rust
+
+The calls are those of the C# tables, under their Rust names: "1 / 8 threads" is the plain call,
+then its `_with` twin with `ParallelOptions::threads(8)`.
+
+### Building and querying
+
+| Scenario | Vertices | Links | Build, validated | to_frozen 1 / 8 threads | Forest 1 / 8 | Beacon tree 1 / 8 | Tree size | Path | is_in_kernel | Forest, mutable |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| `king-grid-90k` | 90,000 | 358,102 | 120 ms | 32.9 ms / 10.1 ms | 11.9 ms / 3.7 ms | 28.1 ms / 22.6 ms | 90,000 | 16 µs | 10.0 ms | 15.5 ms |
+| `random-geometric-2d-100k` | 100,000 | 497,421 | 286 ms | 58.2 ms / 12.4 ms | 17.8 ms / 5.0 ms | 8.3 ms / 8.2 ms | 18,997 | 2.0 µs | 0.1 µs | 34.0 ms |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | 145 ms | 59.6 ms / 11.6 ms | 20.9 ms / 4.2 ms | 31.0 ms / 8.1 ms | 41,858 | 4.3 µs | 0.2 µs | 26.3 ms |
+| `grid-3d-64k` | 64,000 | 789,516 | 185 ms | 90.6 ms / 16.3 ms | 22.8 ms / 4.4 ms | 46.6 ms / 8.2 ms | 64,000 | 5.8 µs | 21.1 ms | 39.8 ms |
+| `directed-random-geometric-2d-100k` | 100,000 | 663,816 | 321 ms | 42.6 ms / 11.7 ms | 16.7 ms / 4.9 ms | 181 µs / 187 µs | 479 | 1.7 µs | 0.1 µs | 24.6 ms |
+| `king-grid-1m` | 1,000,000 | 3,992,906 | 1.89 s | 379 ms / 86.9 ms | 134 ms / 38.4 ms | 379 ms / 110 ms | 999,161 | 42 µs | 35.2 ms | 177 ms |
+| `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | 3.79 s | 850 ms / 160 ms | 382 ms / 88.4 ms | 13.2 ms / 13.8 ms | 22,414 | 2.2 µs | 0.1 µs | 661 ms |
+| `grid-3d-216k` | 216,000 | 2,711,876 | 833 ms | 312 ms / 57.0 ms | 74.5 ms / 14.1 ms | 175 ms / 26.0 ms | 216,000 | 4.6 µs | 71.0 ms | 137 ms |
+| `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | 4.12 s | 698 ms / 161 ms | 334 ms / 88.3 ms | 152 µs / 153 µs | 361 | 2.6 µs | 0.1 µs | 545 ms |
+
+### Kernels
+
+| Scenario | Vertices | Links | kernel 1 / 8 threads | Kernel size | is_in_kernel | Precomputed: to_frozen 8 threads | Precomputed: kernel 1 / 8 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 150 ms / 20.7 ms | 2,000 | 77 µs | 19.1 ms | 9.1 ms / 1.5 ms |
+| `king-grid-2k` | 2,025 | 7,831 | 397 ms / 55.5 ms | 1,610 | 233 µs | 54.0 ms | 8.5 ms / 1.6 ms |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 539 µs / 508 µs | 0 | 0.1 µs | 59.2 ms | 379 µs / 508 µs |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 943 µs / 951 µs | 0 | 0.1 µs | 55.3 ms | 942 µs / 964 µs |
+
+- **Precomputed:** `to_frozen_with(NeighborIndexKind::Precomputed, &options)` computes every
+  vertex's step toward every beacon once (4·V² bytes), and the kernel then looks them up.
+
+### Covers
+
+| Scenario | Vertices | Links | minimum_cover 1 / 8 threads | Minimum | greedy_cover 1 / 8 threads | Greedy |
+|---|--:|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 197 µs / 221 µs | 1 | 200 µs / 227 µs | 1 |
+| `king-grid-2k` | 2,025 | 7,831 | 514 µs / 431 µs | 1 | 499 µs / 403 µs | 1 |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 951 ms / 237 ms | 4 | 42.1 ms / 8.9 ms | 5 |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 10.00 s / 10.00 s | 15 (≥ 12) | 42.4 ms / 11.9 ms | 19 |
+| `king-grid-90k` | 90,000 | 358,102 | — | — | 25.4 ms / 15.0 ms | 1 |
+| `random-geometric-2d-100k` | 100,000 | 497,421 | — | — | 4.74 s / 930 ms | 59 |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | — | — | 1.85 s / 306 ms | 3 |
+| `grid-3d-64k` | 64,000 | 789,516 | — | — | 41.9 ms / 25.9 ms | 1 |
+| `directed-random-geometric-2d-100k` | 100,000 | 663,816 | — | — | 4.26 s / 1.03 s | 494 |
+| `king-grid-1m` | 1,000,000 | 3,992,906 | — | — | 337 ms / 194 ms | 1 |
+| `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | — | — | 77.68 s / 15.15 s | 417 |
+| `grid-3d-216k` | 216,000 | 2,711,876 | — | — | 155 ms / 96.8 ms | 1 |
+| `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | — | — | 90.94 s / 22.98 s | 4,569 |
+
+- **minimum_cover:** `minimum_cover(Some(Duration::from_secs(10)))`. "15 (≥ 12)": the search
+  stopped at the limit with a cover of 15 beacons, and a minimum cover has at least 12.
+
+### What the numbers say
+
+- **A million vertices is routine.** Building and validating a graph of a million vertices
+  takes 1.9 to 4.1 seconds. Freezing it takes 0.4 to 0.85 s on one thread, under 0.17 s on
+  eight. Its forest then takes 0.13 to 0.38 s on one thread, and under 0.09 s on eight.
+- **Freeze a graph before querying it often.** The frozen copy's forest is 1.3 to 1.9 times
+  faster than the mutable graph's. The mutable graph's linear scan is quick in Rust, so
+  freezing on one thread costs what 3 to 11 forests save, and on eight at most 3.
+- **Forests run 3 to 5 times faster on eight threads** (C#: 5 to 9). On one thread they take
+  1.3 to 2.1 times less than C#'s; on eight, the two are within a third of each other.
+- **A beacon tree gains from threads when it holds most of the graph, more in 3D.** The 3D
+  trees, 84% of their graph or more, run 3.8 to 6.7 times faster on eight threads, as in C#;
+  the 2D grids' 1.2 to 3.4 times, where C#'s run 3.6 to 6.2 times faster. Their parallel phase
+  is about 125 levels, each a parallel loop, and a parallel loop's start costs tens of
+  microseconds here ([`RUST-API.md`](RUST-API.md), "Measured"; [`TODO.md`](../TODO.md)). The
+  other trees, a fifth of their graph or less, never go parallel, and take under 14 ms.
+- **A path costs 1.7 to 42 µs.** `is_in_kernel(b)` stops at the first vertex that `b` does not
+  attract: 0.1 or 0.2 µs in the random graphs. When `b` attracts most of the graph, as at a
+  grid's center, it walks from nearly every vertex: 10 to 71 ms on the grids.
+- **Kernels grow with V².** At 2,000 vertices, a kernel that holds most of the graph takes 0.15
+  to 0.4 s on one thread, or 21 to 56 ms on eight, 1.6 to 1.9 times less than C#'s. An empty
+  kernel, as in the random graphs, takes 0.5 to 1 ms on any number of threads, 2 to 3 times
+  C#'s ([`TODO.md`](../TODO.md)).
+- **Precomputed steps make such a kernel 16 to 47 times faster:** about 9 ms instead of 150 to
+  400 ms, or 1.5 ms on eight threads. Building them on eight threads takes about what one such
+  kernel takes there, so they pay off from the second kernel query on the same graph. Where
+  every candidate fails at its first witnesses, as in the random graphs, they gain nothing,
+  and their 55 to 59 ms of building are lost.
+- **A kernel vertex makes either cover quick.** Both covers start with the early-exit test, so
+  the line and the grid of 2,000 vertices take under a millisecond, and the grids of up to a
+  million vertices take 25 to 337 ms with `greedy_cover` on one thread, 15 to 194 ms on eight,
+  for their single beacon. Eight threads gain only 1.6 to 1.7 times there (C#: 3 to 4).
+- **Without a kernel vertex, the minimum cover is costly.** On the 2D random graph of 2,000
+  vertices, `minimum_cover` computes 2,000 trees and then searches: 0.95 s for 4 beacons, or
+  0.24 s on eight threads, where `greedy_cover` takes 42 ms for 5, or 8.9 ms. On its directed
+  copy the search had not finished after 10 s (15 beacons found, at least 12 needed); the
+  greedy cover has 19, in 42 ms.
+- **The greedy cover reaches a million vertices.** The random graphs, which have no kernel
+  vertex, need from 3 to 4,569 beacons: 0.3 to 1.0 s at 50,000 to 100,000 vertices on eight
+  threads, and 15 to 23 s at a million. Eight threads make it 4 to 6 times faster than one
+  there.
+- **A `_with` query costs about 13 µs more to start than the plain one**, its hand-off to the
+  pool ([`RUST-API.md`](RUST-API.md), "Measured"): on the smallest calls the eight-thread column
+  is the slower one, as in the covers of `line-2k`, 221 µs against 197.

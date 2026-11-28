@@ -74,7 +74,7 @@ fn attracted_sets<V: GraphView>(
         }
         set
     };
-    let kernel_loop = view.neighbor_index().thresholds().kernel_loop;
+    let kernel_loop = view.thresholds().kernel_loop;
     parallel_loop::map(component.to_vec(), parallel, kernel_loop, attracted_set)
 }
 

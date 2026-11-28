@@ -7,11 +7,10 @@ use crate::graph::engines::GraphView;
 use crate::numerics::arithmetic::in_query_arithmetic;
 use crate::parallelism::parallel_loop;
 use crate::parallelism::parallel_options::{Cancelled, ParallelOptions};
-use crate::parallelism::parallel_thresholds::ParallelThresholds;
 
-/// The rows are built in parallel from this many: each row costs `V` steps, so 16 rows of a
-/// 16-vertex graph are already 256 steps (C#'s value).
-const MIN_PARALLEL_ROWS: usize = 16;
+/// The rows are built in parallel from this many: each row costs `V` steps, so 32 rows of a
+/// 32-vertex graph are 1,024 steps, from which a loop of single steps pays.
+const MIN_PARALLEL_ROWS: usize = 32;
 
 /// How a row stores a step, as C#'s: the next vertex (≥ 0) for a move; −1 at the beacon, −2 a
 /// tie, −3 no descent; `−4 − next` for a dead point on the segment toward `next`.
@@ -51,9 +50,6 @@ pub(crate) fn decode(code: i32) -> Step {
 pub(crate) struct PrecomputedIndex {
     /// `rows[b][u]`: the step of `u` toward `b`, as [`encode`] stores it.
     rows: Vec<Vec<i32>>,
-    /// Where the algorithms go parallel when a step is a lookup:
-    /// [`ParallelThresholds::PRECOMPUTED`], unless tests set smaller ones.
-    pub(crate) thresholds: ParallelThresholds,
 }
 
 impl PrecomputedIndex {
@@ -80,10 +76,7 @@ impl PrecomputedIndex {
                 (0..vertex_count).map(|u| encode(search.steepest(u))).collect()
             })
         })?;
-        Ok(PrecomputedIndex {
-            rows,
-            thresholds: ParallelThresholds::PRECOMPUTED,
-        })
+        Ok(PrecomputedIndex { rows })
     }
 
     /// The steps toward `beacon`.

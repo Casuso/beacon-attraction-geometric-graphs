@@ -110,7 +110,7 @@ fn kernel_of<V: GraphView>(
         return Ok(Vec::new());
     }
     let witnesses = by_out_degree(view, component);
-    let kernel_loop = view.neighbor_index().thresholds().kernel_loop;
+    let kernel_loop = view.thresholds().kernel_loop;
     let passing: Vec<Option<u32>> = in_query_arithmetic!(view, T => parallel_loop::map_init(
         &candidates,
         parallel,
@@ -150,7 +150,7 @@ fn passes_every_witness_in_order<V: GraphView, T: Integer>(
     witnesses: &[u32],
     parallel: Option<&ParallelOptions>,
 ) -> Result<bool, Cancelled> {
-    let thresholds = view.neighbor_index().thresholds();
+    let thresholds = view.thresholds();
     let mut search = view.search::<T>(beacon);
     let first = thresholds.sequential_witnesses.min(witnesses.len());
     for &v in &witnesses[..first] {
@@ -159,10 +159,11 @@ fn passes_every_witness_in_order<V: GraphView, T: Integer>(
             return Ok(false);
         }
     }
+    // A witness costs one step, so the rest go parallel as a loop of single steps does.
     let any_fails = parallel_loop::any_init(
         &witnesses[first..],
         parallel,
-        thresholds.kernel_loop,
+        thresholds.step_loop,
         || view.search::<T>(beacon),
         |search, v| fails(search, beacon, v),
     )?;

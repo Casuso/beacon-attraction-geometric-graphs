@@ -34,8 +34,8 @@ impl NeighborIndex {
     /// The sizes from which the algorithms run in parallel with this index: its steps cost what
     /// the index makes them cost.
     pub(crate) fn thresholds(&self) -> ParallelThresholds {
-        if let NeighborIndex::Precomputed(index) = self {
-            return index.thresholds;
+        if let NeighborIndex::Precomputed(_) = self {
+            return ParallelThresholds::PRECOMPUTED;
         }
         ParallelThresholds::COMPUTED
     }

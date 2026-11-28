@@ -17,6 +17,11 @@ mod validation;
 #[cfg(test)]
 mod testing;
 
+// Internals for the crate's own tuning benchmarks, with the `bench-internals` feature only.
+#[cfg(feature = "bench-internals")]
+#[doc(hidden)]
+pub mod bench_internals;
+
 // The test support shared with `tests/` names the crate as other crates do.
 #[cfg(test)]
 extern crate self as beacon_attraction;

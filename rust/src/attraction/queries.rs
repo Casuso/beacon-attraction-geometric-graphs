@@ -72,7 +72,7 @@ pub(crate) fn forest<V: GraphView>(
     parallel: Option<&ParallelOptions>,
 ) -> Result<AttractionForest, Cancelled> {
     let vertices: Vec<u32> = (0..view.vertex_count()).collect();
-    let step_loop = view.neighbor_index().thresholds().step_loop;
+    let step_loop = view.thresholds().step_loop;
     let steps: Vec<Step> = in_query_arithmetic!(view, T => parallel_loop::map_init(
         &vertices,
         parallel,
@@ -246,7 +246,7 @@ fn reverse_search<V: GraphView, T: Integer>(
     // vertices directly under the end, whose paths end there.
     let mut level = under_end(&end, &mut step_of);
     let mut found: Vec<(u32, Option<u32>)> = level.iter().map(|&v| (v, None)).collect();
-    let hand_off = view.neighbor_index().thresholds().tree_level;
+    let hand_off = view.thresholds().tree_level;
     while !level.is_empty() && (parallel.is_none() || level.len() < hand_off) {
         check(parallel)?;
         let mut children = Vec::new();
@@ -312,7 +312,7 @@ fn expand_in_parallel<V: GraphView, T: Integer>(
         level_of[v as usize] = 1;
     }
 
-    let tree_level = view.neighbor_index().thresholds().tree_level;
+    let tree_level = view.thresholds().tree_level;
     let mut found = Vec::new();
     let mut number = 1;
     while !level.is_empty() {
@@ -382,7 +382,7 @@ fn expand_reading_steps<V: GraphView, T: Integer>(
     mut level: Vec<u32>,
     parallel: &ParallelOptions,
 ) -> Result<Vec<(u32, Option<u32>)>, Cancelled> {
-    let tree_level = view.neighbor_index().thresholds().tree_level;
+    let tree_level = view.thresholds().tree_level;
     let mut found = Vec::new();
     while !level.is_empty() {
         let children = parallel_loop::map_init(
