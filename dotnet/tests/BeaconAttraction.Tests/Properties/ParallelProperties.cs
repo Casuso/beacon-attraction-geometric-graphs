@@ -5,8 +5,8 @@ using static BeaconAttraction.Tests.Properties.TreeText;
 namespace BeaconAttraction.Tests.Properties;
 
 /// <summary>
-/// Parallel runs give exactly the sequential results (docs/API.md, "Parallel execution"). The
-/// graphs have 1,100 to 1,500 vertices, above the size where the loops go parallel, with
+/// Parallel runs give exactly the sequential results (docs/CSHARP-API.md, "Parallel execution").
+/// The graphs have 1,100 to 1,500 vertices, above the size where the loops go parallel, with
 /// random edges and a hub of 60 neighbors, so the indexes build real trees. They are built
 /// without validation, to keep generation fast; the comparison does not need a valid graph.
 /// </summary>
@@ -62,8 +62,8 @@ public class ParallelProperties
 
     /// <summary>
     /// A frozen copy queried from many threads at once gives every query the result it gives
-    /// alone (docs/API.md: any number of threads can query a frozen copy). Each query here is
-    /// sequential; the threads are the callers', 8 of them sharing one copy, with every beacon
+    /// alone (docs/CSHARP-API.md: any number of threads can query a frozen copy). Each query here
+    /// is sequential; the threads are the callers', 8 of them sharing one copy, with every beacon
     /// asked three times. The directed copy too: its in-arrays are read by the reverse search.
     /// Fewer graphs than the other tests: what varies here is the threads, not the graph.
     /// </summary>

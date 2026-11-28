@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace BeaconAttraction.Benchmarks;
 
 /// <summary>
-/// The numbers of docs/PERFORMANCE.md: what a user's calls cost on the shared scenarios
+/// The C# numbers of docs/PERFORMANCE.md: what a user's calls cost on the shared scenarios
 /// (scenarios/README.md), up to about a million vertices. Each time is the median of several
 /// runs after a warm-up, measured with a stopwatch: on graphs this size a single call takes
 /// milliseconds to seconds, and BenchmarkDotNet's many iterations would take hours. Prints

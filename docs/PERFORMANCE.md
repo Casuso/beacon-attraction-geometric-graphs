@@ -1,29 +1,33 @@
 # Performance
 
-What the C# library's calls cost on the shared benchmark scenarios
-([`scenarios/`](../scenarios/README.md)), from 2,000 to a million vertices. These are
-measurements on one machine, not guarantees: times depend on the machine, the graph and the
-beacon. Every implementation is measured on the same scenarios, so its numbers can be set next
-to these.
+What the library's calls cost on the shared benchmark scenarios
+([`scenarios/`](../scenarios/README.md)), from 2,000 to a million vertices, in each
+implementation: C#, then Python. These are measurements on one machine, not guarantees: times
+depend on the machine, the graph and the beacon. Every implementation runs the same calls on the
+same scenarios, on the same machine, so their numbers can be set side by side.
 
 ## Setup
 
-- Apple M1 Pro (8 performance and 2 efficiency cores), 32 GB of memory, macOS 26.7, .NET
-  10.0.6, Release build.
-- Each time is the median of several runs after a warm-up, measured with a stopwatch: five
-  runs, or three on the graphs of a million vertices, and more for the calls that take
-  microseconds. Building a graph is timed once, after one warm-up build.
-- "1 / 8 threads": sequential (no `ParallelOptions`), then
+- Apple M1 Pro (8 performance and 2 efficiency cores), 32 GB of memory, macOS 26.7.
+- Queries run on the frozen copy, with the index chosen by dimension (the circular order in 2D,
+  the cone k-d tree from 3D), from the scenario's central beacon.
+- Each time is the median of several runs after a warm-up, measured with a stopwatch: five runs,
+  or three on the graphs of a million vertices, and more for the calls that take microseconds.
+  Building a graph is timed once. The covers run three times, or once on the graphs of a
+  million vertices.
+- **C#:** .NET 10.0.6, Release build. "1 / 8 threads": sequential (no `ParallelOptions`), then
   `new ParallelOptions { MaxDegreeOfParallelism = 8 }`.
-- Queries run on the frozen copy (`ToFrozen()`, with the index chosen by dimension: the
-  circular order in 2D, the cone k-d tree in 3D), from the scenario's central beacon.
-- The 3D rows come from a later run, after commit `90a4619` made the cone k-d tree's
-  half-space test cheaper: their frozen forests got 4 to 9% faster. The other rows come from
-  the first run; the later run reproduced them within a few percent, except
-  `king-grid-90k`'s parallel forest and beacon tree, which vary from run to run.
-- The covers table comes from a run of 2026-11-27, after `GreedyCover` gained its kernel test
-  and its exact route for small components. That run reproduced the other tables within a
-  few percent, except `king-grid-90k`'s parallel forest.
+  - The 3D rows come from a later run, after commit `90a4619` made the cone k-d tree's
+    half-space test cheaper: their frozen forests got 4 to 9% faster. The other rows come from
+    the first run; the later run reproduced them within a few percent, except
+    `king-grid-90k`'s parallel forest and beacon tree, which vary from run to run.
+  - The covers table comes from a run of 2026-11-27, after `GreedyCover` gained its kernel test
+    and its exact route for small components. That run reproduced the other tables within a
+    few percent, except `king-grid-90k`'s parallel forest.
+- **Python:** CPython 3.14.7, one thread (the library is sequential so far:
+  [`PYTHON-API.md`](PYTHON-API.md), "Parallelism"). The runs of one measurement stop once they
+  add up to ten seconds, and a call of a second or more is its own warm-up, so the slowest calls
+  ran once or twice. Run of 2026-11-27.
 
 To reproduce, from the repository root:
 
@@ -31,15 +35,47 @@ To reproduce, from the repository root:
 python3 tools/scenarios/build.py
 cd dotnet
 dotnet run -c Release --project benchmarks/BeaconAttraction.Benchmarks -- report
+cd ../python
+uv run python benchmarks/report.py
 ```
 
-The generator takes about three minutes and the report about fifteen, twelve of them for
-the greedy covers of the largest graphs. For BenchmarkDotNet's finer statistics on the
-scenarios of about 100,000 vertices, on 1, 2, 4 and 8 threads, run the query benchmarks
-instead: `-- --filter '*ForestBenchmarks*'`, or `AttractionTreeBenchmarks`,
+The generator takes about three minutes. The C# report takes about fifteen minutes, twelve of
+them for the greedy covers of the largest graphs; the Python report takes about an hour, more
+than half of it for those same two covers. Either report takes scenario names to run only
+those. For BenchmarkDotNet's finer statistics on the scenarios of about 100,000 vertices, on 1,
+2, 4 and 8 threads, run the C# query benchmarks instead: `-- --filter '*ForestBenchmarks*'`, or `AttractionTreeBenchmarks`,
 `ToFrozenBenchmarks`, `KernelBenchmarks` and `GreedyCoverBenchmarks`.
 
-## Building and querying
+## C# and Python side by side
+
+On one thread: C# / Python, and how many times longer Python takes.
+
+| Scenario | Build, validated | Freeze | Forest | Beacon tree | Greedy cover |
+|---|--:|--:|--:|--:|--:|
+| `king-grid-90k` | 120 ms / 1.29 s (11×) | 22.5 ms / 623 ms (28×) | 25.3 ms / 411 ms (16×) | 27.3 ms / 518 ms (19×) | 37.6 ms / 584 ms (16×) |
+| `random-geometric-2d-100k` | 366 ms / 3.19 s (9×) | 55.1 ms / 1.19 s (22×) | 23.5 ms / 594 ms (25×) | 10.9 ms / 159 ms (15×) | 5.68 s / 95.18 s (17×) |
+| `random-geometric-3d-50k` | 178 ms / 1.46 s (8×) | 44.2 ms / 886 ms (20×) | 36.2 ms / 757 ms (21×) | 44.9 ms / 847 ms (19×) | 2.44 s / 42.57 s (17×) |
+| `grid-3d-64k` | 141 ms / 2.06 s (15×) | 71.3 ms / 1.98 s (28×) | 38.5 ms / 946 ms (25×) | 53.1 ms / 1.17 s (22×) | 47.3 ms / 1.03 s (22×) |
+| `directed-random-geometric-2d-100k` | 473 ms / 3.58 s (8×) | 31.4 ms / 882 ms (28×) | 21.7 ms / 574 ms (26×) | 422 µs / 3.4 ms (8×) | 5.91 s / 73.75 s (12×) |
+| `king-grid-1m` | 1.95 s / 15.94 s (8×) | 256 ms / 7.12 s (28×) | 186 ms / 5.03 s (27×) | 323 ms / 6.12 s (19×) | 445 ms / 6.61 s (15×) |
+| `random-geometric-2d-1m` | 7.14 s / 32.04 s (4×) | 769 ms / 13.75 s (18×) | 499 ms / 7.11 s (14×) | 18.5 ms / 195 ms (11×) | 77.52 s / 1,164.83 s (15×) |
+| `grid-3d-216k` | 509 ms / 6.86 s (13×) | 237 ms / 6.79 s (29×) | 130 ms / 3.21 s (25×) | 213 ms / 3.96 s (19×) | 165 ms / 3.51 s (21×) |
+| `directed-random-geometric-2d-1m` | 9.32 s / 33.83 s (4×) | 495 ms / 9.56 s (19×) | 439 ms / 6.97 s (16×) | 486 µs / 2.5 ms (5×) | 105.30 s / 877.09 s (8×) |
+
+- **Same answers.** Every beacon tree, kernel and greedy cover has the same size in both, from
+  the same algorithms and the same random draws (MODEL.md §9). Only a minimum cover stopped by
+  its time limit can differ: the limit stops each search wherever it is.
+- **Python takes 14 to 31 times longer to query** a frozen graph: forests, the beacon trees
+  that hold most of the graph, and kernels. A beacon tree that holds a small part of the graph,
+  as in the random graphs, takes 5 to 15 times longer, and a greedy cover 8 to 22 times.
+- **Building and validating** takes only 4 to 15 times longer, and **freezing** 18 to 29 times:
+  the exact angular sort and the tree arrangement are pure Python.
+- **C# also runs on eight threads**, which makes its forests 5 to 9 times faster again (the
+  C# tables below). Against those, Python's forests take 100 to 170 times longer.
+
+## C#
+
+### Building and querying
 
 | Scenario | Vertices | Links | Build, validated | ToFrozen 1 / 8 threads | Forest 1 / 8 | Beacon tree 1 / 8 | Tree size | Path | IsInKernel | Forest, mutable |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -64,7 +100,7 @@ instead: `-- --filter '*ForestBenchmarks*'`, or `AttractionTreeBenchmarks`,
 - **Forest, mutable:** the forest on the mutable graph, which scans every neighbor of every
   vertex instead of searching an index.
 
-## Kernels
+### Kernels
 
 A kernel costs up to V² steps (MODEL.md §9), so these scenarios have about 2,000 vertices.
 
@@ -80,7 +116,7 @@ A kernel costs up to V² steps (MODEL.md §9), so these scenarios have about 2,0
 - **Precomputed:** `ToFrozen(NeighborIndexKind.Precomputed)` computes every vertex's step
   toward every beacon once (4·V² bytes), and the kernel then looks them up.
 
-## Covers
+### Covers
 
 `MinimumCover` computes a beacon tree for every vertex of a component without a kernel vertex,
 then searches (MODEL.md §9). So it runs only on the scenarios of about 2,000 vertices, with its
@@ -109,7 +145,7 @@ scenarios' largest components are all larger, so they take its greedy.
 - **Runs:** the median of three, or a single run on the graphs of a million vertices.
 - **Minimum, Greedy:** the number of beacons.
 
-## What the numbers say
+### What the numbers say
 
 - **A million vertices is routine.** Building and validating a graph of a million vertices
   takes 2 to 9 seconds, with 4 to 6.7 million links. Freezing it takes a quarter to three
@@ -144,3 +180,75 @@ scenarios' largest components are all larger, so they take its greedy.
   vertex, need from 3 to 4,569 beacons: 0.5 to 1.4 s at 50,000 to 100,000 vertices on eight
   threads, and 18 to 26 s at a million. Eight threads make it 4 to 5 times faster than one
   there, and 3 to 4 times on the grids.
+
+## Python
+
+The calls are those of the C# tables, under their Python names.
+
+### Building and querying
+
+| Scenario | Vertices | Links | Build, validated | to_frozen | Forest | Beacon tree | Tree size | Path | is_in_kernel | Forest, mutable |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| `king-grid-90k` | 90,000 | 358,102 | 1.29 s | 623 ms | 411 ms | 518 ms | 90,000 | 569 µs | 387 ms | 676 ms |
+| `random-geometric-2d-100k` | 100,000 | 497,421 | 3.19 s | 1.19 s | 594 ms | 159 ms | 18,997 | 70 µs | 1 µs | 1.18 s |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | 1.46 s | 886 ms | 757 ms | 847 ms | 41,858 | 183 µs | 7 µs | 965 ms |
+| `grid-3d-64k` | 64,000 | 789,516 | 2.06 s | 1.98 s | 946 ms | 1.17 s | 64,000 | 249 µs | 947 ms | 1.62 s |
+| `directed-random-geometric-2d-100k` | 100,000 | 663,816 | 3.58 s | 882 ms | 574 ms | 3.4 ms | 479 | 58 µs | 1 µs | 845 ms |
+| `king-grid-1m` | 1,000,000 | 3,992,906 | 15.94 s | 7.12 s | 5.03 s | 6.12 s | 999,161 | 1.6 ms | 1.41 s | 7.88 s |
+| `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | 32.04 s | 13.75 s | 7.11 s | 195 ms | 22,414 | 72 µs | 1 µs | 13.07 s |
+| `grid-3d-216k` | 216,000 | 2,711,876 | 6.86 s | 6.79 s | 3.21 s | 3.96 s | 216,000 | 188 µs | 3.15 s | 5.38 s |
+| `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | 33.83 s | 9.56 s | 6.97 s | 2.5 ms | 361 | 87 µs | 1 µs | 10.18 s |
+
+### Kernels
+
+| Scenario | Vertices | Links | kernel | Kernel size | is_in_kernel |
+|---|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 8.89 s | 2,000 | 4.3 ms |
+| `king-grid-2k` | 2,025 | 7,831 | 15.15 s | 1,610 | 8.6 ms |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 4.6 ms | 0 | 2 µs |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 2.1 ms | 0 | 1 µs |
+
+### Covers
+
+| Scenario | Vertices | Links | minimum_cover | Minimum | greedy_cover | Greedy |
+|---|--:|--:|--:|--:|--:|--:|
+| `line-2k` | 2,000 | 1,999 | 4.7 ms | 1 | 4.7 ms | 1 |
+| `king-grid-2k` | 2,025 | 7,831 | 9.1 ms | 1 | 9.1 ms | 1 |
+| `random-geometric-2d-2k` | 2,000 | 9,587 | 19.70 s | 4 (≥ 2) | 735 ms | 5 |
+| `directed-random-geometric-2d-2k` | 2,000 | 12,800 | 10.00 s | 16 (≥ 12) | 850 ms | 19 |
+| `king-grid-90k` | 90,000 | 358,102 | — | — | 584 ms | 1 |
+| `random-geometric-2d-100k` | 100,000 | 497,421 | — | — | 95.18 s | 59 |
+| `random-geometric-3d-50k` | 50,000 | 381,989 | — | — | 42.57 s | 3 |
+| `grid-3d-64k` | 64,000 | 789,516 | — | — | 1.03 s | 1 |
+| `directed-random-geometric-2d-100k` | 100,000 | 663,816 | — | — | 73.75 s | 494 |
+| `king-grid-1m` | 1,000,000 | 3,992,906 | — | — | 6.61 s | 1 |
+| `random-geometric-2d-1m` | 1,000,000 | 4,992,301 | — | — | 1,164.83 s | 417 |
+| `grid-3d-216k` | 216,000 | 2,711,876 | — | — | 3.51 s | 1 |
+| `directed-random-geometric-2d-1m` | 1,000,000 | 6,655,994 | — | — | 877.09 s | 4,569 |
+
+- **minimum_cover:** `minimum_cover(time_limit=10)`. "4 (≥ 2)": the search stopped at the
+  limit with a cover of 4 beacons, and a minimum cover has at least 2. On
+  `random-geometric-2d-2k`, the 2,000 attracted sets take 15.6 s and the reductions 3.9 s, so
+  the limit has passed before the search begins: the call returns the search's starting cover
+  after 19.7 s. Without a limit, the search then takes 0.35 s and proves 4 minimum.
+
+### What the numbers say
+
+- **A million vertices works, at Python's pace.** Building and validating a graph of a million
+  vertices takes 16 to 34 seconds, freezing it 7 to 14 s, and its forest 5 to 7 s.
+- **Freeze a graph before querying it often.** The frozen copy's forest is 1.3 to 2.0 times
+  faster than the mutable graph's, and freezing costs what two to four forests save.
+- **A path costs 58 µs to 1.6 ms.** `is_in_kernel(b)` takes a microsecond or a few in the random
+  graphs, where it stops at once, and 0.4 to 3.2 s on the grids, where `b` attracts nearly
+  every vertex.
+- **Kernels grow with V².** At 2,000 vertices, a kernel that holds most of the graph takes 9 to
+  15 s; an empty one comes back in a few milliseconds. Python has no precomputed steps yet
+  ([`PYTHON-API.md`](PYTHON-API.md), "Neighbor indexes").
+- **A kernel vertex makes either cover quick:** 5 to 9 ms at 2,000 vertices, and 0.6 to 6.6 s
+  with `greedy_cover` on the grids of up to a million vertices, for their single beacon.
+- **Without a kernel vertex, the minimum cover is costly** even before its search: 19.7 s on
+  the 2D random graph of 2,000 vertices, where `greedy_cover` takes 0.7 s for 5 beacons. On its
+  directed copy the search had not finished after 10 s (16 beacons found, at least 12 needed);
+  the greedy cover has 19, in 0.85 s.
+- **The greedy cover reaches a million vertices, slowly.** The random graphs need from 3 to
+  4,569 beacons: 43 to 95 s at 50,000 to 100,000 vertices, and 15 to 19 minutes at a million.

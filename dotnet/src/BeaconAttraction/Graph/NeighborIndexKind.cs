@@ -1,6 +1,6 @@
 namespace BeaconAttraction;
 
-/// <summary>How a frozen graph finds its steepest steps (docs/API.md, "Precomputed steps").</summary>
+/// <summary>How a frozen graph finds its steepest steps (docs/CSHARP-API.md, "Precomputed steps").</summary>
 public enum NeighborIndexKind
 {
     /// <summary>

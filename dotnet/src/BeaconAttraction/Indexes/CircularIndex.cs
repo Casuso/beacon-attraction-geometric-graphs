@@ -8,7 +8,7 @@ namespace BeaconAttraction.Indexes;
 /// 2D: each vertex's neighbors in angular order around it (MODEL.md §7), so a step
 /// binary-searches them. The order is the graph's own neighbor array, sorted once by
 /// <see cref="Build"/>. A vertex with at most <see cref="ScanOutDegree"/> out-neighbors is scanned
-/// instead: below that, the scan is faster (docs/API.md, "Neighbor indexes").
+/// instead: below that, the scan is faster (docs/CSHARP-API.md, "Neighbor indexes").
 /// </summary>
 internal sealed class CircularIndex : NeighborIndex
 {

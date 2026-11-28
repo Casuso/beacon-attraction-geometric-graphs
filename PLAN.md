@@ -29,9 +29,9 @@ beacon-attraction-geometric-graphs/
 ├── CLAUDE.md                  # conventions for working in this repo
 ├── docs/
 │   ├── MODEL.md               # the specification
-│   ├── API.md                 # the C# API design
+│   ├── CSHARP-API.md          # the C# API design
 │   ├── PYTHON-API.md          # the Python API design
-│   ├── PERFORMANCE.md         # measured numbers on the benchmark scenarios, for users
+│   ├── PERFORMANCE.md         # what the calls cost, in every language, for users
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
 ├── conformance/               # language-neutral JSON test cases
@@ -75,12 +75,14 @@ beacon-attraction-geometric-graphs/
 - [ ] Package names and license (deferred).
 
 ### Phase 1: C# design (discussion)
-- [x] Public API sketch ([`docs/API.md`](docs/API.md)): graph lifecycle, coordinate input,
-      errors, operations, attraction, kernel, parallel execution.
+- [x] Public API sketch ([`docs/CSHARP-API.md`](docs/CSHARP-API.md)): graph lifecycle,
+      coordinate input, errors, operations, attraction, kernel, parallel execution.
 - [x] Mutable graph vs. immutable graph: mutable, validated per operation, with an
-      immutable copy, `ToFrozen()` → `FrozenGeometricGraph` ([`docs/API.md`](docs/API.md)).
+      immutable copy, `ToFrozen()` → `FrozenGeometricGraph`
+      ([`docs/CSHARP-API.md`](docs/CSHARP-API.md)).
 - [x] Result types: `AttractionPath`, `AttractionBeaconTree`, `AttractionForest`; dead points
-      as `decimal` coordinates, exact value internal, no `t` ([`docs/API.md`](docs/API.md)).
+      as `decimal` coordinates, exact value internal, no `t`
+      ([`docs/CSHARP-API.md`](docs/CSHARP-API.md)).
 - [x] Kernel: `Kernel()` (a list), `IsInKernel(b)`, `ComponentKernel(v)` and
       `IsInComponentKernel(b)`, by the early-exit test
       (MODEL.md §6, result 3).
@@ -117,7 +119,7 @@ beacon-attraction-geometric-graphs/
       `IGeometricGraph`, with packed arrays (neighbors in compressed sparse row form), an
       exact bounding box and the linear scan. The neighbor index for 2D and 3D is
       designed after it.
-- [x] Neighbor indexes (`docs/API.md`, "Neighbor indexes"): `NeighborIndex` (per graph,
+- [x] Neighbor indexes (`docs/CSHARP-API.md`, "Neighbor indexes"): `NeighborIndex` (per graph,
       shared) and `NeighborSearch<T>` (per beacon and thread), with `LinearIndex` /
       `LinearSearch<T>` for the mutable graph and the frozen copy outside 2D.
 - [x] 2D acceleration (in the frozen copy): `CircularIndex` / `CircularSearch<T>`,
@@ -131,9 +133,9 @@ beacon-attraction-geometric-graphs/
 - [x] Property tests: linear scan vs. the 2D and 3D indexes.
 - [x] Index choice per vertex: each index scans the vertices with few neighbors (2D: at most
       4; from 3D: at most `d·(d + 1)`), and the frozen copy uses the cone k-d tree in every
-      dimension from 3. Values from `NeighborSearchBenchmarks` (`docs/API.md`).
+      dimension from 3. Values from `NeighborSearchBenchmarks` (`docs/CSHARP-API.md`).
 - [x] Parallel versions (`ParallelOptions`, sequential by default): forest, kernel,
-      `IsInKernel`, then the attracted tree (level by level). See `docs/API.md`.
+      `IsInKernel`, then the attracted tree (level by level). See `docs/CSHARP-API.md`.
       - One search per thread (it reuses scratch vectors), created by `Parallel.For`'s
         per-thread initializer.
       - The attracted tree: a sequential phase with a `Dictionary`, then, from the first level
@@ -143,20 +145,20 @@ beacon-attraction-geometric-graphs/
         `AttractionBeaconTree` and `AttractionTree`, through `Parallelism/ParallelLoop`, with
         property tests.
 - [x] Property tests: parallel results equal sequential results (`ParallelProperties`).
-- [x] Results as arrays, read bottom-up (`docs/API.md`, "Attraction"): ends as records, paths
-      in travel order, trees and forests as each vertex's next vertex and end; no node
-      objects. The forest got about 2× faster sequentially and 8× on 8 threads.
+- [x] Results as arrays, read bottom-up (`docs/CSHARP-API.md`, "Attraction"): ends as
+      records, paths in travel order, trees and forests as each vertex's next vertex and end;
+      no node objects. The forest got about 2× faster sequentially and 8× on 8 threads.
 - [x] Benchmarks, including the parallel thresholds
       ([`docs/research/parallel-benchmarks.md`](docs/research/parallel-benchmarks.md)):
       `ParallelLoop.MinParallelCount` 256, the kernels' 64 and `SequentialWitnesses` 128,
       `Attraction.MinParallelLevel` 256; three designs of the parallel tree compared (a shared
       `ConcurrentDictionary`, arrays, a work pool), and the arrays kept for the parallel phase.
-- [x] Precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/API.md`,
+- [x] Precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/CSHARP-API.md`,
       "Precomputed steps"): every step stored once, 4 bytes per vertex and beacon, so a step is
       a lookup. The parallel thresholds became per index (`ParallelThresholds`), with values
       measured for lookups, and the tree looks stored steps up again instead of keeping
       them, with a parallel pass that needs no claims ([`docs/research/precomputed-index.md`](docs/research/precomputed-index.md)).
-- [x] Directed graphs (MODEL.md §2 M1, `docs/API.md`): `DirectedGeometricGraph` and
+- [x] Directed graphs (MODEL.md §2 M1, `docs/CSHARP-API.md`): `DirectedGeometricGraph` and
       `FrozenDirectedGeometricGraph`, named by arcs, and `IAttractionGraph`, shared by all
       four graph classes; `ToDirected()` and `ToUndirected()`.
       - Two internal engines, `MutableGraph` and `FrozenGraph`, store the graphs and run the
@@ -189,7 +191,8 @@ list of properties and the recipe for their graphs.
         the checksums, so every language measures the same graphs.
       - The C# query benchmarks read the scenarios. The tuning experiments behind
         `docs/research/` keep their own graphs, so those notes stay reproducible.
-      - `docs/PERFORMANCE.md`: measured numbers on the big scenarios, for users.
+      - `docs/PERFORMANCE.md`: measured numbers on the big scenarios, for users, of every
+        implementation.
 - [x] Organize the C# tests (unit tests by library topic) and benchmarks (scenarios, query
       benchmarks, the performance report, tuning experiments).
 

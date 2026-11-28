@@ -1,8 +1,10 @@
 # Python API
 
 How the Python implementation exposes the model (`python/`, package `beacon_attraction`).
-The model itself is in [`MODEL.md`](MODEL.md); the C# API is in [`API.md`](API.md). This file
-grows as each part is discussed and agreed; parts not here yet are still open.
+The model itself is in [`MODEL.md`](MODEL.md); the C# API is in
+[`CSHARP-API.md`](CSHARP-API.md). What the calls cost, measured on graphs of up to a million
+vertices and set beside C#'s, is in [`PERFORMANCE.md`](PERFORMANCE.md). This file grows as each
+part is discussed and agreed; parts not here yet are still open.
 
 ## Principles (agreed)
 
@@ -227,8 +229,9 @@ results, and the conformance suite, do not depend on which ones exist.
    `index` argument arrive with it; until then `to_frozen()` takes no argument.
 
 Every index's own predicates are tested against their conformance files
-(`angular-order.json`, `cube-face.json`, `half-space.json`). The Python benchmarks run on
-the scenarios of up to about 100,000 vertices (`benchmarks/scenarios.py`): a pure Python
-cover on a million would take hours.
+(`angular-order.json`, `cube-face.json`, `half-space.json`). The index comparisons run on
+the scenarios of up to about 100,000 vertices (`benchmarks/scenarios.py`); the costs of the
+calls, on every scenario up to a million vertices, are in `docs/PERFORMANCE.md`
+(`benchmarks/report.py`).
 
 Every part of the API is now agreed.

@@ -17,7 +17,7 @@ discussion that followed:
   tree stays exactly balanced and needs no stored nodes, at no cost in bit length.
 - **Above 3D too:** benchmarks (2026-11-20) showed the tree pays off from about `d·(d + 1)`
   neighbors (12, 22, 35 and 52 from 3D to 6D), so the frozen copy uses it in every
-  dimension from 3 and scans the vertices below that degree (`docs/API.md`).
+  dimension from 3 and scans the vertices below that degree (`docs/CSHARP-API.md`).
 - **The direction map** stays an option if benchmarks show that backing up dominates a step.
 - An interactive comparison of the k-d tree and the quadtree on the sphere is in
   [`cone-trees.html`](cone-trees.html).
@@ -273,7 +273,7 @@ and P2 gives `9²·4 = 324 > 8²·3 = 192`, so `v₄` is steeper. P3: `n = 9 ≥
 object reaches `v₄`. The linear scan agrees (`v₂`: `9²/9 = 9`, `v₃`: `2²/1 = 4`,
 `v₁`: `8²/4 = 16`, `v₄`: `9²/3 = 27`, `v₅` fails P1).
 
-**Cost [Estimated]**, counting multiplications as in API.md (cosine form, each direction
+**Cost [Estimated]**, counting multiplications as in CSHARP-API.md (cosine form, each direction
 measured once): the linear scan spends 3 per neighbor on `uv·ub`, 3 more on `|uv|²` for
 each that descends, and 4 per P2 comparison: `6 + 10 + 10 + 10 + 3 = 39`. The map spends
 nothing to locate this cell (depth 1 compares against 0 and 1) and `6 + 10 = 16` on the

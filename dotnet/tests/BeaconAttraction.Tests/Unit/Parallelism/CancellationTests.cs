@@ -1,9 +1,10 @@
 namespace BeaconAttraction.Tests.Unit.Parallelism;
 
 /// <summary>
-/// A query given a cancelled token in its options throws (docs/API.md, "Parallel execution"),
-/// whether its loops run in parallel or sequentially. The 3 × 3 grid is below every parallel
-/// threshold, so its loops run sequentially; the 40 × 40 grid (1,600 vertices) is above them.
+/// A query given a cancelled token in its options throws (docs/CSHARP-API.md, "Parallel
+/// execution"), whether its loops run in parallel or sequentially. The 3 × 3 grid is below every
+/// parallel threshold, so its loops run sequentially; the 40 × 40 grid (1,600 vertices) is above
+/// them.
 /// </summary>
 public class CancellationTests
 {

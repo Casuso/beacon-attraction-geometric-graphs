@@ -32,7 +32,7 @@ public class NeighborIndexTests
         Assert.IsType<CircularIndex>(f.Engine.NeighborIndex);
     }
 
-    /// <summary>The measured scan out-degree (docs/API.md): up to 4 neighbors, the scan is faster.</summary>
+    /// <summary>The measured scan out-degree (docs/CSHARP-API.md): up to 4 neighbors, the scan is faster.</summary>
     [Fact]
     public void ToFrozen_ScansUpToFourNeighbors_In2D()
     {

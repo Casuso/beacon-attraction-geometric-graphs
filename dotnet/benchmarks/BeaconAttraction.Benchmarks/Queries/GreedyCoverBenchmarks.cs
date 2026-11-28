@@ -7,7 +7,7 @@ namespace BeaconAttraction.Benchmarks;
 /// sequentially (<see cref="Threads"/> 1) and on 2, 4 and 8 threads. A call takes up to a few
 /// seconds, so a full run takes long: filter it to the scenarios of interest. The minimum cover
 /// has no benchmark here: it computes a beacon tree per vertex, and its search can run for
-/// minutes (docs/PERFORMANCE.md, "Covers").
+/// minutes (docs/PERFORMANCE.md, "C#", "Covers").
 /// </summary>
 public class GreedyCoverBenchmarks
 {

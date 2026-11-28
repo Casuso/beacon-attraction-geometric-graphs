@@ -4,7 +4,7 @@ namespace BeaconAttraction.Benchmarks;
 
 /// <summary>
 /// Runs the benchmarks chosen on the command line (BenchmarkDotNet switcher). With
-/// <c>report</c> (and optionally scenario names), the tables of docs/PERFORMANCE.md
+/// <c>report</c> (and optionally scenario names), the C# tables of docs/PERFORMANCE.md
 /// (<see cref="PerformanceReport"/>). The tuning experiments behind docs/research/: with
 /// <c>analyze</c>, the counts and shares of <see cref="Analysis"/>; with <c>tree</c>, the
 /// attracted tree phase by phase (<see cref="TreeBreakdown"/>); with <c>precomputed</c> and

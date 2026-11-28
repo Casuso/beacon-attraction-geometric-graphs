@@ -6,8 +6,8 @@ namespace BeaconAttraction.Tests.Properties;
 
 /// <summary>
 /// A copy with every step precomputed answers every query as the copy that computes them
-/// (docs/API.md, "Precomputed steps"), sequentially and in parallel. The graphs are small (at
-/// most 196 vertices, since the index holds V² steps), so a second copy gets tiny parallel
+/// (docs/CSHARP-API.md, "Precomputed steps"), sequentially and in parallel. The graphs are small
+/// (at most 196 vertices, since the index holds V² steps), so a second copy gets tiny parallel
 /// thresholds, and its parallel paths run too.
 /// </summary>
 public class PrecomputedIndexProperties

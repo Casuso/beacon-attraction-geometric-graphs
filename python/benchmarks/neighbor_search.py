@@ -1,6 +1,6 @@
 """One steepest step from a vertex of a given degree, by each neighbor index against the linear
 scan: the measurement behind each index's scan out-degree and the k-d tree's leaf size (MODEL.md
-§7). The C# counterpart is ``NeighborSearchBenchmarks`` (docs/API.md, "Neighbor indexes").
+§7). The C# counterpart is ``NeighborSearchBenchmarks`` (docs/CSHARP-API.md, "Neighbor indexes").
 
 Vertex 0 is at the origin with ``degree`` neighbors in random directions, and 256 beacons lie in
 random directions too. The index is forced to search (scan out-degree 0), and both sides see the

@@ -7,7 +7,7 @@ public class PrecomputedIndexTests
     [Fact]
     public void Steps_AreStoredAsTheDocumentedCodes_AndReadBack()
     {
-        // (step, code): docs/API.md, "Neighbor indexes".
+        // (step, code): docs/CSHARP-API.md, "Neighbor indexes".
         var cases = new (Step Step, int Code)[]
         {
             (new Step(StepKind.Moves, 0), 0),

@@ -477,7 +477,7 @@ Both methods return a `Cover`; the method's name says how it was found.
     measured ([`research/cover-heuristics.md`](research/cover-heuristics.md)), so roughly
     linear. On the benchmark scenarios, on eight threads: 10 to 133 ms where one beacon
     covers the graph, up to a million vertices, found by the kernel test, and 18 to 26 s on
-    the random graphs of a million vertices ([`PERFORMANCE.md`](PERFORMANCE.md), "Covers").
+    the random graphs of a million vertices ([`PERFORMANCE.md`](PERFORMANCE.md), "C#", "Covers").
   - **Memory:** the pool's trees, 4 bytes per tree vertex, kept to the end for the swaps.
   - **Quality:** within 1.0 to 1.4 times the minimum on most families of 2,000 vertices; on
     triangulations and grids, one beacon, which is minimum.

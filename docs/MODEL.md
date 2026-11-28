@@ -497,9 +497,9 @@ they differ only in cost.
 An index may **scan** a vertex with few neighbors instead of searching its structure: the
 answer is the same, and below some degree the scan is faster. That degree, the **scan
 out-degree**, is a constant of each implementation, chosen by measurement (C#:
-`docs/API.md`, "Neighbor indexes"; Python: `docs/PYTHON-API.md`, "Neighbor indexes"). In a
-directed graph, an index searches a vertex's out-neighbors, and `deg u` in this section is
-its out-degree.
+`docs/CSHARP-API.md`, "Neighbor indexes"; Python: `docs/PYTHON-API.md`, "Neighbor
+indexes"). In a directed graph, an index searches a vertex's out-neighbors, and `deg u` in
+this section is its out-degree.
 
 **Angular order.** Directions in the plane are ordered by their angle, counterclockwise
 from the positive x axis, in `[0°, 360°)`. Two exact integer tests decide whether `pq`
@@ -669,7 +669,7 @@ directions are spread out, and `O(deg u)` at worst, like the linear scan. So the
 last column has the linear scan's worst cases, which are proven, and typical costs, which
 are measured, not proven. The tree's
 constant factor grows with the dimension, so it pays off only at larger degrees: about
-`d·(d + 1)` neighbors in the C# and the Python measurements (`docs/API.md`,
+`d·(d + 1)` neighbors in the C# and the Python measurements (`docs/CSHARP-API.md`,
 `docs/PYTHON-API.md`).
 
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,

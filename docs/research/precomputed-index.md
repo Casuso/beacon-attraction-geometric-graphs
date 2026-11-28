@@ -1,7 +1,7 @@
 # Precomputed index
 
 Research note, November 2026. It is not part of the specification. It measures the
-precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/API.md`, "Precomputed
+precomputed index (`ToFrozen(NeighborIndexKind.Precomputed)`, `docs/CSHARP-API.md`, "Precomputed
 steps"): what building its table costs, the parallel thresholds for steps that are lookups,
 a change to the tree that lookups call for, and what each query gains.
 

@@ -6,7 +6,7 @@ namespace BeaconAttraction.Tests.Unit.Indexes;
 public class KDTreeIndexTests
 {
     /// <summary>
-    /// From 3D on, with the measured defaults (docs/API.md): a vertex with at most
+    /// From 3D on, with the measured defaults (docs/CSHARP-API.md): a vertex with at most
     /// <c>d·(d + 1)</c> neighbors is scanned, and leaves hold 4 neighbors in 3D, 8 above.
     /// </summary>
     [Theory]

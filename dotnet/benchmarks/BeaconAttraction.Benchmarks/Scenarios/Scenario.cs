@@ -78,7 +78,7 @@ internal sealed class Scenario
 
     /// <summary>
     /// A new mutable graph of the scenario: every vertex first, then every link, the order
-    /// that keeps validation linear (docs/API.md, "Errors").
+    /// that keeps validation linear (docs/CSHARP-API.md, "Errors").
     /// </summary>
     public IAttractionGraph Build(bool validate)
     {

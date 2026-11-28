@@ -11,11 +11,31 @@ positions are rejected; validation can be disabled; degenerate graphs follow the
 definitions; ties and right angles follow R2, R3 and R9.
 
 ## Future (not v1)
-- [ ] Neighbor index thresholds and leaf sizes (`docs/API.md`, "Scanning small vertices"):
-      measured on Arm64 (Apple M1 Pro) in `Int128` and `BigInteger`, from 2D to 6D
+- [ ] Neighbor index thresholds and leaf sizes (`docs/CSHARP-API.md`, "Scanning small
+      vertices"): measured on Arm64 (Apple M1 Pro) in `Int128` and `BigInteger`, from 2D to 6D
       (2026-11-24), and kept. Still to measure on x64, which needs a native x64 machine,
       such as the CI runners of Phase 4: Rosetta 2 on Apple Silicon translates x64 code, so
       it would time the translator.
+
+## Python (deferred)
+
+What the C# version has and the Python one does not yet.
+
+- [ ] **Parallel queries:** an optional `workers` argument on the queries that gain from it,
+      with the same results (`docs/PYTHON-API.md`, "Parallelism"). Threads first, which run
+      truly in parallel only on free-threaded Python (`python3.14t`); processes only if
+      needed, which pay only for the coarse loops (a tree or a kernel candidate per item).
+      To measure first: the gain on free-threaded Python, and whether the default build's
+      users need processes. C# gains 5 to 9× on forests with eight threads
+      (`docs/PERFORMANCE.md`).
+- [ ] **Precomputed steps:** `to_frozen` with an index argument, as C#'s
+      `NeighborIndexKind.Precomputed` (`docs/PYTHON-API.md`, "Neighbor indexes", item 4).
+      Estimated, not measured: a kernel about 10 to 15× faster (C#: 17 to 80×), because a
+      table removes only the neighbor search and Python's own work per step remains (about
+      0.2 µs against 3.7 µs for a whole step today). Filling the table costs about one full
+      kernel (about 15 s at 2,000 vertices) and 4·V² bytes, so it pays only when one graph
+      answers several costly kernel queries. To measure first: the kernel loop over a table,
+      to confirm the per-step estimate.
 
 ## Possible features (low priority)
 
@@ -42,7 +62,7 @@ Ideas that could make queries faster, not planned.
   forms, P3, the angular order, the face order and the half-space test), counting the
   rounding of coordinates above 2^53, property tests against the exact path, and a change
   to the CLAUDE.md rule on `double` (no decision from a `double` without a proven bound).
-- **Beacon tree in parallel for large, narrow trees** (`docs/API.md`, "Parallel
+- **Beacon tree in parallel for large, narrow trees** (`docs/CSHARP-API.md`, "Parallel
   execution", "Strategies"): `AttractionBeaconTree` goes parallel only at a level of 256
   vertices, so a large tree whose levels stay narrow, such as a cycle's (two vertices per
   level), runs sequentially on any number of threads. Direction-optimizing search (Beamer, Asanović and Patterson,

@@ -9,7 +9,7 @@ namespace BeaconAttraction.Indexes;
 /// grouped by the face of the cube their direction points through, and each face's neighbors
 /// are arranged as a k-d tree on their face coordinates. A vertex with at most
 /// <see cref="ScanOutDegree"/> out-neighbors is scanned instead: below that, the scan is faster
-/// (docs/API.md, "Neighbor indexes").
+/// (docs/CSHARP-API.md, "Neighbor indexes").
 /// </summary>
 /// <remarks>
 /// The arrangement is the graph's own neighbor array, reordered once by <see cref="Build"/>.

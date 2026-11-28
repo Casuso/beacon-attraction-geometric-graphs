@@ -84,7 +84,7 @@ public class AttractionTests
         Assert.Throws<ArgumentException>(() => t.Next(0));
     }
 
-    /// <summary>The top-down walk of docs/API.md: group the vertices by their next vertex.</summary>
+    /// <summary>The top-down walk of docs/CSHARP-API.md: group the vertices by their next vertex.</summary>
     [Fact]
     public void Tree_WalksTopDown_WithALookupOfChildren()
     {

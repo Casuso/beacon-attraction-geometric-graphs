@@ -10,6 +10,9 @@ Spanish. **Everything in this repository is in English**: code, docs, comments, 
 and discussion.
 
 - Specification: [`docs/MODEL.md`](docs/MODEL.md). It is the source of truth for behavior.
+- API design, one file per language: [`docs/CSHARP-API.md`](docs/CSHARP-API.md),
+  [`docs/PYTHON-API.md`](docs/PYTHON-API.md). Measured costs, every language in one file:
+  [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - Roadmap: [`PLAN.md`](PLAN.md). Open questions: [`TODO.md`](TODO.md).
 - Implementations: `dotnet/` (C#, first), `python/` (later), `rust/` (optional).
 
@@ -85,3 +88,4 @@ and discussion.
   - benchmarks, plain scripts timed with `time.perf_counter`: one step by degree, each index
     against the linear scan, `uv run python benchmarks/neighbor_search.py`; the shared
     scenarios with each index, `uv run python benchmarks/scenarios.py [NAME …]`
+  - performance report (docs/PERFORMANCE.md): `uv run python benchmarks/report.py [NAME …]`

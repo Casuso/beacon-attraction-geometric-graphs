@@ -1,7 +1,7 @@
 """Queries on the shared benchmark scenarios (scenarios/README.md), on the frozen copy with its own
 neighbor index (the circular order in 2D, the cone k-d tree in 3D) and with the linear scan.
-Every index gives the same results, so the timings compare their costs alone. The C# numbers on
-the same scenarios are in docs/PERFORMANCE.md.
+Every index gives the same results, so the timings compare their costs alone. The costs of the
+calls themselves, in C# and in Python (benchmarks/report.py), are in docs/PERFORMANCE.md.
 
 The scenarios must be generated first, from the repository root: ``python3
 tools/scenarios/build.py``. Then, from ``python/``::
@@ -80,18 +80,22 @@ def load(name: str) -> dict[str, Any]:
     return scenario
 
 
-def build(scenario: dict[str, Any]) -> GeometricGraph | DirectedGeometricGraph:
-    """The scenario's graph: every vertex, then every link, without validation."""
+def build(
+    scenario: dict[str, Any], validate: bool = False
+) -> GeometricGraph | DirectedGeometricGraph:
+    """The scenario's graph: every vertex, then every link, without validation unless asked.
+    The vertices go first: a vertex added before any link has no segment to be checked
+    against."""
     spec = scenario["graph"]
     dimension = len(spec["vertices"][0])
     if "arcs" in spec:
-        d = DirectedGeometricGraph(dimension, spec["decimals"], validate=False)
+        d = DirectedGeometricGraph(dimension, spec["decimals"], validate=validate)
         for coordinates in spec["vertices"]:
             d.add_vertex(*coordinates)
         for u, v in spec["arcs"]:
             d.add_arc(u, v)
         return d
-    g = GeometricGraph(dimension, spec["decimals"], validate=False)
+    g = GeometricGraph(dimension, spec["decimals"], validate=validate)
     for coordinates in spec["vertices"]:
         g.add_vertex(*coordinates)
     for u, v in spec["edges"]:
@@ -123,11 +127,17 @@ def _time(call: Callable[[], object]) -> float:
 
 
 def text(seconds: float) -> str:
-    if seconds >= 1:
-        return f"{seconds:.2f} s"
-    if seconds >= 1e-3:
-        return f"{seconds * 1e3:.1f} ms"
-    return f"{seconds * 1e6:.0f} µs"
+    """A time as the C# report writes it, so the two read alike in docs/PERFORMANCE.md."""
+    milliseconds = seconds * 1e3
+    if milliseconds < 0.01:
+        return f"{seconds * 1e6:.1f} µs"
+    if milliseconds < 1:
+        return f"{seconds * 1e6:.0f} µs"
+    if milliseconds < 100:
+        return f"{milliseconds:.1f} ms"
+    if milliseconds < 1000:
+        return f"{milliseconds:.0f} ms"
+    return f"{seconds:,.2f} s"
 
 
 def with_index(graph: AttractionGraph, index: NeighborIndex) -> AttractionGraph:

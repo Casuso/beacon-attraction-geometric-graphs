@@ -1,8 +1,8 @@
 # Parallel benchmarks
 
 Research note, November 2026. It is not part of the specification. It measures the parallel
-versions (`docs/API.md`, "Parallel execution") to set their provisional thresholds, choose
-between three designs of the parallel attracted tree, and report speedups.
+versions (`docs/CSHARP-API.md`, "Parallel execution") to set their provisional thresholds,
+choose between three designs of the parallel attracted tree, and report speedups.
 
 **Status: decided (2026-11-21): all four decisions of section 6 are applied** (section 7).
 Section 9 (2026-11-21) measures the parallel 2D tree; its three decisions are applied.
@@ -181,7 +181,7 @@ stopwatch):
    replace the `ConcurrentDictionary` phase with Sol1's array phase (an atomic claim per
    step, two passes per level). Then delete both experiment branches (Sol2 loses everywhere,
    and Sol1's useful part is merged).
-3. **Documentation:** recommend server GC for large graphs in parallel (API.md, "Parallel
+3. **Documentation:** recommend server GC for large graphs in parallel (CSHARP-API.md, "Parallel
    execution").
 4. **Later, in TODO.md: the cost of building results.** It now dominates the forest and the
    trees. Cheap options: count a tree's vertices while building it, instead of walking it in
@@ -211,7 +211,8 @@ sequentially. The experiment branches were deleted.
 
 The cost of building results (section 5) led to a new result design: no node objects, but
 each vertex's next vertex and end, in arrays (a path: its vertices in travel order and its
-end; `docs/API.md`, "Attraction"). Measured again with `analyze` (stopwatch, central beacon):
+end; `docs/CSHARP-API.md`, "Attraction"). Measured again with `analyze` (stopwatch, central
+beacon):
 
 | Family | Forest, sequential | Forest, 8 threads | GCs per forest | Beacon tree, sequential → 8 threads |
 |---|---|---|---|---|
@@ -225,7 +226,7 @@ end; `docs/API.md`, "Attraction"). Measured again with `analyze` (stopwatch, cen
   2.2 ms on 8 threads on `grid2d`), and it causes no garbage collections.
 - **The server collector no longer changes anything:** the same table with
   `DOTNET_gcServer=1` gives the same times within noise (`grid2d` forest: 16.6 and 3.6 ms).
-  So the recommendation of decision 3 was withdrawn from `docs/API.md`.
+  So the recommendation of decision 3 was withdrawn from `docs/CSHARP-API.md`.
 - **The 2D tree still gains little in parallel** (1.27×): its sequential start (levels below
   256), the hand-off, the per-level merge and the final sort remain. Section 9 measures them.
 
