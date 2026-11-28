@@ -12,5 +12,6 @@ mod answers;
 mod recipes;
 
 mod attraction;
+mod covers;
 mod kernels;
 mod validation;

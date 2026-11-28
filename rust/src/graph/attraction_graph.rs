@@ -1,8 +1,12 @@
 //! What every graph shares (C#'s `IAttractionGraph`): its vertices, and every query.
 
+use std::time::Duration;
+
 use self::sealed::EngineRef;
 use crate::attraction::queries;
 use crate::attraction::results::{AttractionForest, AttractionPath, AttractionTree};
+use crate::cover::covers;
+use crate::cover::results::Cover;
 use crate::graph::engines::GraphView;
 use crate::kernel::kernels;
 use crate::numerics::decimal::Decimal;
@@ -143,6 +147,43 @@ pub trait AttractionGraph: sealed::Sealed {
             view.check_vertex(beacon);
             kernels::is_in_component_kernel(view, beacon)
         })
+    }
+
+    /// A minimum cover (MODEL.md §6, "Cover"): the fewest beacons that together attract every
+    /// vertex, exact, for small graphs. A minimum cover is NP-hard to find. Each component with a
+    /// kernel vertex is covered by its smallest one; any other component of `n` vertices costs
+    /// `n` beacon trees and `2·n²` bits for its attracted sets, then the reductions and the search
+    /// of MODEL.md §9, which is exponential in the worst case.
+    ///
+    /// With a time limit, the search stops once that much time has passed since the call began,
+    /// and the cover is the best found, with the lower bound proven so far; `Duration::ZERO`
+    /// skips the search, a quick cover with a proven gap. The kernel tests, the attracted sets and
+    /// the reductions always run in full, so a call can take longer than the limit. Without a
+    /// limit (`None`), the cover is minimum, however long it takes.
+    ///
+    /// ```
+    /// use beacon_attraction::{AttractionGraph, GeometricGraph};
+    ///
+    /// // Two components: attraction never leaves one, so each needs its own beacon.
+    /// let g = GeometricGraph::from_points(0, [[0, 0], [1, 0], [5, 0], [6, 0]], [(0, 1), (2, 3)])?;
+    /// let cover = g.minimum_cover(None);
+    /// assert_eq!(cover.len(), 2);
+    /// assert!(cover.is_optimal());
+    /// # Ok::<(), beacon_attraction::GraphError>(())
+    /// ```
+    fn minimum_cover(&self, time_limit: Option<Duration>) -> Cover {
+        with_engine!(self, view => covers::minimum_cover(view, time_limit))
+    }
+
+    /// A greedy cover (MODEL.md §9, "Greedy cover algorithm"), for graphs too large for
+    /// [`minimum_cover`](AttractionGraph::minimum_cover). Each component takes one of three
+    /// routes: at most 256 vertices, the exact cover; with a kernel vertex, its smallest one;
+    /// otherwise the greedy, which computes only some beacon trees, chosen as it goes, then
+    /// prunes and swaps its beacons, so that none is redundant. The time limit stops only the
+    /// small components' searches. Its size is the same in every implementation when there is no
+    /// limit, random draws included.
+    fn greedy_cover(&self, time_limit: Option<Duration>) -> Cover {
+        with_engine!(self, view => covers::greedy_cover(view, time_limit))
     }
 }
 

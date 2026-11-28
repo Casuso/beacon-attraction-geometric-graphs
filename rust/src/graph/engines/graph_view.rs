@@ -108,6 +108,25 @@ pub(crate) trait GraphView {
         component.into_iter().collect()
     }
 
+    /// Every component of the graph, as [`component`](GraphView::component) gives them, each with
+    /// its vertices ascending, in the order of their smallest vertex.
+    fn components(&self) -> Vec<Vec<u32>> {
+        let mut found = vec![false; self.vertex_count() as usize];
+        let mut components = Vec::new();
+        for v in 0..self.vertex_count() {
+            if found[v as usize] {
+                continue;
+            }
+            let mut component = self.component(v);
+            component.sort_unstable();
+            for &u in &component {
+                found[u as usize] = true;
+            }
+            components.push(component);
+        }
+        components
+    }
+
     /// Adds `start` to `found`, which does not hold it yet, with every vertex it reaches through
     /// vertices not in it: along the arcs when `forward`, against them when `backward`, or both
     /// ways (in an undirected graph the two are the same).

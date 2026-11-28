@@ -50,6 +50,22 @@ pub(crate) fn is_in_component_kernel<V: GraphView>(view: &V, beacon: u32) -> boo
     in_query_arithmetic!(view, T => passes_every_witness_in_order::<V, T>(view, beacon, &witnesses))
 }
 
+/// The smallest vertex in the kernel of `component`, or `None` when its kernel is empty. The
+/// candidates are tested in ascending order, and the first that passes is the answer: the rest
+/// are not tested. Each candidate tries the witnesses in their order by out-degree: a
+/// move-to-front order would cost two lists of the graph's size, which a small component of a
+/// large graph should not pay. The covers use it.
+pub(crate) fn smallest_kernel_vertex<V: GraphView>(view: &V, component: &[u32]) -> Option<u32> {
+    let mut candidates = candidates(view, component);
+    candidates.sort_unstable();
+    let witnesses = by_out_degree(view, component);
+    in_query_arithmetic!(view, T => {
+        candidates
+            .into_iter()
+            .find(|&candidate| passes_every_witness_in_order::<V, T>(view, candidate, &witnesses))
+    })
+}
+
 /// The kernel of `component`: its candidates get the early-exit test, with the witnesses in
 /// move-to-front order: fewest out-neighbors first, and a witness that eliminates a candidate
 /// moves to the front. The order changes the number of steps, not the result.

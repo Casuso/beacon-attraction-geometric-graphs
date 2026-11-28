@@ -6,6 +6,7 @@
 //! back as exact [`Decimal`]s; dead points come back as exact [`Rational`]s.
 
 mod attraction;
+mod cover;
 mod graph;
 mod indexes;
 mod kernel;
@@ -22,6 +23,7 @@ extern crate self as beacon_attraction;
 pub use attraction::results::{
     AttractionEnd, AttractionForest, AttractionPath, AttractionTree, StuckReason,
 };
+pub use cover::results::Cover;
 pub use graph::attraction_graph::AttractionGraph;
 pub use graph::directed_geometric_graph::DirectedGeometricGraph;
 pub use graph::directed_graph::{Arcs, DirectedGraph};

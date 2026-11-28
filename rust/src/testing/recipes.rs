@@ -118,3 +118,84 @@ pub fn medium_directed(dimension: usize) -> impl Strategy<Value = DirectedGeomet
             directed
         })
 }
+
+/// A small generator for the recipes that draw from a seed rather than from proptest: the
+/// SplitMix64 steps, as the greedy cover's own generator.
+struct Seeded(u64);
+
+impl Seeded {
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// A number from 0 to `most`.
+    fn up_to(&mut self, most: u64) -> u64 {
+        self.next_u64() % (most + 1)
+    }
+
+    /// A number in [0, 1).
+    fn fraction(&mut self) -> f64 {
+        (self.next_u64() >> 11) as f64 / (1_u64 << 53) as f64
+    }
+}
+
+/// Random geometric: `n` distinct random points of `[0, 10 000]^d`, each joined to the points
+/// within the radius whose ball holds `degree` points on average. Too large for the brute force,
+/// and with components of more than 256 vertices, which the greedy cover does not hand to the
+/// exact one. The radius is a float: it only picks the pairs to join.
+pub fn random_geometric(dimension: usize, n: usize, degree: usize, seed: u64) -> GeometricGraph {
+    let extent = 10_000;
+    let mut generator = Seeded(seed);
+    let mut points: Vec<Point> = Vec::new();
+    while points.len() < n {
+        let point: Point = (0..dimension)
+            .map(|_| generator.up_to(extent) as i64)
+            .collect();
+        if !points.contains(&point) {
+            points.push(point);
+        }
+    }
+    let unit_ball = if dimension == 2 {
+        std::f64::consts::PI
+    } else {
+        4.0 * std::f64::consts::PI / 3.0
+    };
+    let radius =
+        extent as f64 * (degree as f64 / (n as f64 * unit_ball)).powf(1.0 / dimension as f64);
+    let distance = |p: &Point, q: &Point| {
+        p.iter()
+            .zip(q)
+            .map(|(a, b)| ((a - b) as f64).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    let mut edges = Vec::new();
+    for u in 0..n {
+        for v in u + 1..n {
+            if distance(&points[u], &points[v]) <= radius {
+                edges.push((u as u32, v as u32));
+            }
+        }
+    }
+    undirected(&points, &edges)
+}
+
+/// `graph`, with each arc removed with probability `chance`.
+pub fn without_some_arcs(
+    mut graph: DirectedGeometricGraph,
+    seed: u64,
+    chance: f64,
+) -> DirectedGeometricGraph {
+    let mut generator = Seeded(seed);
+    let arcs: Vec<_> = graph.arcs().collect();
+    for arc in arcs {
+        if generator.fraction() < chance {
+            graph.remove_arc(arc.u(), arc.v());
+        }
+    }
+    graph
+}
