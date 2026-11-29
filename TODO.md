@@ -34,13 +34,29 @@ What the C# version has and the Python one does not yet. (Precomputed steps: don
 What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md`, "Rust";
 `docs/RUST-API.md`, "Measured").
 
-- [ ] **The parallel 2D tree gains little:** 1.2 to 1.7 times on eight threads on
-      `king-grid-90k`, where C#'s gains 3.6 (the 3D grids' trees gain as C#'s do). Its
-      parallel phase is about 125 passes, one per level, and a parallel loop starts at tens of
-      microseconds on the M1 Pro with rayon, against C#'s 5 to 8. It also lacks C#'s main change
-      to that phase (`docs/research/parallel-benchmarks.md`, section 9, variant 2): an array of
-      next vertices read off in vertex order, instead of a list of children per vertex and a
-      final sort. To measure first: what the passes, the lists and the sort each cost.
+- [x] **The parallel 2D tree gains little: measured, and left as is (2026-11-29).** It runs 1.1
+      to 1.7 times faster on eight threads on `king-grid-90k`, where C#'s runs 3.6 times faster;
+      the 3D trees gain 4 to 6 times, as C#'s. A timed copy of the search, since removed, showed:
+      - **The parallel passes are three quarters of the time** (11.6 of 15.3 ms on eight
+        threads): one per level, 128 levels of a median of 695 vertices, about 100 µs of work
+        each.
+      - **The other threads join each pass about 45 µs after it starts** (90th percentile:
+        62 µs). Rayon's idle workers go to sleep after 33 yields, a few microseconds here, and
+        the merge between two levels alone takes about 15 µs. Wider levels absorb the delay:
+        the passes gain 2.1 times at a median of 2,055 vertices (`king-grid-1m`), 4 times at
+        3,458 (`grid-3d-64k`).
+      - **Not the cause:** false sharing (claims and steps on cache lines of their own changed
+        nothing), the list of children per vertex (a buffer per thread saved at most 5%), the
+        final sort (0.6 ms) and the sequential start (1.1 ms).
+
+      Rayon has no setting for when its workers sleep (`ROUNDS_UNTIL_SLEEPY`, a constant of
+      rayon-core), and patching it would not reach the crate's users. The fix would be one
+      parallel region for the whole phase, its threads spinning between levels. It is safe only
+      if the calling thread never waits for a helper to start: a barrier that needs every thread
+      can deadlock two queries sharing a pool. Left as is: about twice the code of today's
+      phase, for about 10 ms on a 2D grid of 90,000 vertices. C#'s array of next vertices
+      (`docs/research/parallel-benchmarks.md`, section 9, variant 2) alone would save 2 to 3 ms
+      of the 15.
 - [ ] **A query's hand-off costs about 13 µs** (`run_with` into the pool of `threads(n)`), so a
       `_with` query on a small graph is slower than the plain one. With
       `ParallelOptions::default()` there is no hand-off per query, but rayon hands off each
