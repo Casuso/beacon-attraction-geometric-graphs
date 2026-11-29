@@ -116,6 +116,45 @@ public class ParallelProperties
     }
 
     /// <summary>
+    /// The lines again, with a vertex <c>s</c> just above the middle, joined to the line's two
+    /// ends, and a vertex <c>t</c> above <c>s</c>, joined to <c>s</c> alone. Toward any other
+    /// vertex of the line, the steepest edge of <c>s</c> passes that vertex by and stops at a
+    /// dead point, so <c>s</c> keeps every such vertex out of the kernel. Every vertex of the line
+    /// still steps along it, and <c>t</c> steps to <c>s</c>. With three neighbors, more than any
+    /// other vertex, <c>s</c> is the last witness, so <c>IsInKernel</c> finds it in its parallel
+    /// part, after the first witnesses have passed. The other kernel properties never get
+    /// there: on the plain lines every witness passes, and on the random graphs a failing
+    /// candidate fails at its first witnesses.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void IsInKernel_InParallel_FindsALateFailingWitness(int dimension)
+    {
+        Gen.Select(LineGen(dimension), Gen.Int[1, 198].Array[2]).Sample((g, beacons) =>
+        {
+            var last = g.VertexCount - 1;
+            var middle = Math.Floor((g.Coordinates(0)[0] + g.Coordinates(last)[0]) / 2);
+            var s = g.AddVertex(Above(dimension, middle, 1000));
+            var t = g.AddVertex(Above(dimension, middle, 2000));
+            g.AddEdge(0, s);
+            g.AddEdge(last, s);
+            g.AddEdge(s, t);
+
+            var d = g.ToDirected();
+            foreach (IAttractionGraph graph in new IAttractionGraph[] { g, g.ToFrozen(), d, d.ToFrozen() })
+            {
+                Assert.Equal(graph.Kernel(), graph.Kernel(_parallel));
+                foreach (var b in beacons)   // inner vertices of the line
+                {
+                    Assert.False(graph.IsInKernel(b));   // s keeps them out, as intended
+                    Assert.False(graph.IsInKernel(b, _parallel));
+                }
+            }
+        }, iter: Iterations);
+    }
+
+    /// <summary>
     /// The random graphs with a path through their first 1,100 vertices: that component's
     /// candidates usually fail early. The rest of the graph is usually disconnected from it.
     /// </summary>
@@ -433,6 +472,15 @@ public class ParallelProperties
 
             return g;
         });
+
+    /// <summary>The point at <paramref name="x"/> on the x axis and <paramref name="height"/> on the y axis, 0 on the others.</summary>
+    private static decimal[] Above(int dimension, decimal x, decimal height)
+    {
+        var point = new decimal[dimension];
+        point[0] = x;
+        point[1] = height;
+        return point;
+    }
 
     /// <summary>
     /// 1,100 to 1,500 distinct random points in [−10⁴, 10⁴]^d, scaled by 1 (Int128 queries) or
