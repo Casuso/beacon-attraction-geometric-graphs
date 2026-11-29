@@ -29,6 +29,30 @@ What the C# version has and the Python one does not yet. (Precomputed steps: don
   a later Python scales the measurement (`python/benchmarks/free_threading.py`) much
   better.
 
+## Rust (open)
+
+What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md`, "Rust";
+`docs/RUST-API.md`, "Measured").
+
+- [ ] **The parallel 2D tree gains little:** 1.2 to 1.7 times on eight threads on
+      `king-grid-90k`, where C#'s gains 3.6 (the 3D grids' trees gain as C#'s do). Its
+      parallel phase is about 125 passes, one per level, and a parallel loop starts at tens of
+      microseconds on the M1 Pro with rayon, against C#'s 5 to 8. It also lacks C#'s main change
+      to that phase (`docs/research/parallel-benchmarks.md`, section 9, variant 2): an array of
+      next vertices read off in vertex order, instead of a list of children per vertex and a
+      final sort. To measure first: what the passes, the lists and the sort each cost.
+- [ ] **A query's hand-off costs about 13 µs** (`run_with` into the pool of `threads(n)`), so a
+      `_with` query on a small graph is slower than the plain one. With
+      `ParallelOptions::default()` there is no hand-off per query, but rayon hands off each
+      parallel loop run from outside a pool on its own. To weigh: handing off at a query's
+      first parallel loop only, and once per query for `default()` too.
+- [ ] **Freezing takes 1.1 to 1.5 times C#'s time on one thread.** The angular sort and the
+      tree arrangement build a direction vector on the heap for every neighbor; to measure,
+      then try the directions in place.
+- [ ] **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices): every
+      candidate makes a search of its own, and a Rust search allocates its buffers. To measure.
+- [ ] **x64:** Rust's measurements are Arm64 (Apple M1 Pro) only, as C#'s (Future, above).
+
 ## Possible features (low priority)
 
 Ideas that could make queries faster, not planned.

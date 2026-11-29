@@ -31,6 +31,7 @@ beacon-attraction-geometric-graphs/
 │   ├── MODEL.md               # the specification
 │   ├── CSHARP-API.md          # the C# API design
 │   ├── PYTHON-API.md          # the Python API design
+│   ├── RUST-API.md            # the Rust API design
 │   ├── PERFORMANCE.md         # what the calls cost, in every language, for users
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
@@ -54,8 +55,8 @@ beacon-attraction-geometric-graphs/
 │   ├── src/BeaconAttraction/
 │   ├── tests/BeaconAttraction.Tests/       # Unit/, Properties/, Conformance/
 │   └── benchmarks/BeaconAttraction.Benchmarks/  # Scenarios/, Queries/, Report/, Tuning/
-├── python/                    # pure Python implementation (later)
-├── rust/                      # Rust implementation (later)
+├── python/                    # pure Python implementation
+├── rust/                      # Rust implementation
 ├── .github/workflows/         # one CI workflow per language
 └── beacon-attraction-geometric-graphs.code-workspace
 ```
@@ -231,9 +232,13 @@ list of properties and the recipe for their graphs.
       parallel queries are left to the Rust-backed package
       ([`docs/research/python-free-threading.md`](docs/research/python-free-threading.md)).
 
-### Phase 7: Rust (later)
-- [ ] Rust implementation passing the conformance suite, testing the shared properties,
-      measured on the shared scenarios.
+### Phase 7: Rust
+- [x] Rust implementation passing the conformance suite, testing the shared properties,
+      measured on the shared scenarios ([`docs/RUST-API.md`](docs/RUST-API.md),
+      [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)): every query, with C#'s neighbor indexes
+      (the linear scan, the circular order, the cone k-d tree and the precomputed steps), and
+      C#'s parallel queries, on rayon, with cancellation. Its scan out-degrees, leaf sizes and
+      parallel thresholds are its own, measured (RUST-API.md, "Measured").
 
 ### Later options
 - A Rust-backed Python package: a separate project that copies the pure-Python package's

@@ -11,10 +11,11 @@ and discussion.
 
 - Specification: [`docs/MODEL.md`](docs/MODEL.md). It is the source of truth for behavior.
 - API design, one file per language: [`docs/CSHARP-API.md`](docs/CSHARP-API.md),
-  [`docs/PYTHON-API.md`](docs/PYTHON-API.md). Measured costs, every language in one file:
+  [`docs/PYTHON-API.md`](docs/PYTHON-API.md), [`docs/RUST-API.md`](docs/RUST-API.md). Measured
+  costs, every language in one file:
   [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - Roadmap: [`PLAN.md`](PLAN.md). Open questions: [`TODO.md`](TODO.md).
-- Implementations: `dotnet/` (C#, first), `python/` (later), `rust/` (optional).
+- Implementations: `dotnet/` (C#, first), `python/` (pure Python, second), `rust/` (third).
 
 ## Working rules
 
@@ -93,3 +94,28 @@ and discussion.
     `uv run python benchmarks/free_threading.py`, then
     `uv run --isolated --python 3.14t python benchmarks/free_threading.py` (`--isolated`
     keeps the project's environment on the default build)
+
+## Rust conventions
+
+- Stable Rust through rustup, at least `rust-version` in `rust/Cargo.toml`, edition 2024;
+  `rust/rust-toolchain.toml` follows stable with rustfmt and clippy. One crate,
+  `beacon-attraction` (`beacon_attraction`): `src/` with a module per C# topic folder, `tests/`
+  for conformance and properties through the public API, `benches/` (docs/RUST-API.md,
+  "Tooling and layout").
+- Warnings are errors, clippy's default lints, no unsafe code, doc comments on public items
+  (`[lints]` in `Cargo.toml`). Formatting: rustfmt's default.
+- The `bench-internals` feature, off by default, compiles a hidden module of internals for the
+  tuning benchmarks only (docs/RUST-API.md, "Dependencies").
+- Commands, from `rust/`:
+  - build: `cargo build`
+  - test: `cargo test`
+  - thorough property tests (about four times the cases): `PROPTEST_CASES=1000 cargo test`
+  - lint: `cargo clippy --all-targets`
+  - format check: `cargo fmt --check`
+  - documentation: `cargo doc --no-deps`
+  - lint the benchmarks' internals too: `cargo clippy --all-targets --features bench-internals`
+  - tuning benchmarks (docs/RUST-API.md, "Measured"), criterion:
+    `cargo bench --features bench-internals --bench neighbor_search`, and
+    `--bench parallel_thresholds` (it needs the scenarios)
+  - performance report (docs/PERFORMANCE.md), after generating the scenarios:
+    `cargo bench --bench report [-- NAME …]`
