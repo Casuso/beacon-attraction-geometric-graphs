@@ -181,14 +181,16 @@ fn the_kernels_in_parallel_are_the_sequential_kernels_on_a_line() {
     });
 }
 
-/// A line of 1,100 to 1,400 vertices, with one more vertex just above it, joined to the line's two
-/// ends. Toward any other vertex of the line, its steepest edge passes that vertex by and stops at
-/// a dead point, so it keeps every such vertex out of the kernel, while every vertex of the line
-/// still steps along it. Every vertex has two out-neighbors, and the new vertex has the largest
-/// id, so it is the last witness: `is_in_kernel` finds it in its parallel part, after the first
-/// witnesses have passed, and enough of them are left to go parallel. The Large graphs rarely do
-/// that: their vertices outside the kernel fail at their first witnesses. The kernel stays cheap:
-/// once the new vertex fails a candidate, it is every later candidate's first witness.
+/// A line of 1,100 to 1,400 vertices, with a vertex `s` just above the middle, joined to the
+/// line's two ends, and a vertex `t` above `s`, joined to `s` alone. Toward any other vertex of the
+/// line, the steepest edge of `s` passes that vertex by and stops at a dead point, so `s` keeps
+/// every such vertex out of the kernel. Every vertex of the line still steps along it, and `t`
+/// steps to `s`. With three out-neighbors, more than any other vertex, `s` is the last witness,
+/// however a sort orders equal degrees: `is_in_kernel` finds it in its parallel part, after the
+/// first witnesses have passed, and enough of them are left to go parallel. The other kernel
+/// properties never get there: on the plain lines every witness passes, and on the Large graphs a
+/// failing candidate fails at its first witnesses. The kernel stays cheap: once `s` fails a
+/// candidate, it is every later candidate's first witness.
 #[test]
 fn the_kernel_tests_in_parallel_find_a_late_failing_witness() {
     let lines = (2..=3_usize).prop_flat_map(|dimension| line(dimension, 1100..=1400));
@@ -196,12 +198,11 @@ fn the_kernel_tests_in_parallel_find_a_late_failing_witness() {
     check_cases(CASES, (lines, beacons), |(mut g, beacons)| {
         let last = g.vertex_count() - 1;
         let middle = (g.coordinates(0)[0].mantissa() + g.coordinates(last)[0].mantissa()) / 2;
-        let mut above = vec![0; g.dimension()];
-        above[0] = middle;
-        above[1] = 1000;
-        let spoiler = g.add_vertex(above).unwrap();
-        g.add_edge(0, spoiler).unwrap();
-        g.add_edge(last, spoiler).unwrap();
+        let s = g.add_vertex(above(g.dimension(), middle, 1000)).unwrap();
+        let t = g.add_vertex(above(g.dimension(), middle, 2000)).unwrap();
+        g.add_edge(0, s).unwrap();
+        g.add_edge(last, s).unwrap();
+        g.add_edge(s, t).unwrap();
 
         let options = ParallelOptions::threads(4);
         let d = g.to_directed();
@@ -209,12 +210,21 @@ fn the_kernel_tests_in_parallel_find_a_late_failing_witness() {
         for graph in forms {
             prop_assert_eq!(graph.kernel_with(&options).unwrap(), graph.kernel());
             for &b in &beacons {
-                prop_assert!(!graph.is_in_kernel(b)); // the spoiler keeps it out, as intended
+                // b is an inner vertex of the line
+                prop_assert!(!graph.is_in_kernel(b)); // s keeps it out, as intended
                 prop_assert!(!graph.is_in_kernel_with(b, &options).unwrap());
             }
         }
         Ok(())
     });
+}
+
+/// The point at `x` on the x axis and `height` on the y axis, 0 on the others.
+fn above(dimension: usize, x: i128, height: i128) -> Vec<i128> {
+    let mut point = vec![0; dimension];
+    point[0] = x;
+    point[1] = height;
+    point
 }
 
 /// The Large recipe with a path through its first 1,100 vertices: that component's candidates
