@@ -2,13 +2,18 @@
 ``b`` is in the kernel when every other vertex (of the graph, or of its component) has a steepest
 step that reaches its neighbor (MODEL.md §6, result 3). No tree is built.
 
-In a directed graph, a kernel vertex must be reached from every vertex, which only the vertices
-of one strongly connected part can be, so the kernels test only them (MODEL.md §6, result 5).
+In a directed graph, a kernel vertex must be reached by every vertex, which only the vertices
+of one strongly connected part can be, so the kernels test only the vertices reached by all of
+the component: its kernel candidates (MODEL.md §6, result 5).
+
+A frozen copy keeps its components and the vertices reached by all of each (``ComponentTable``),
+so its kernel queries make no graph search, and the single tests return ``False`` at once for a
+beacon that is not a candidate. A mutable graph searches its components on each call.
 """
 
 from collections.abc import Iterable, Sequence
 
-from beacon_attraction._graph.components import add_reachable, component
+from beacon_attraction._graph.components import component, reached_by_all
 from beacon_attraction._graph.view import GraphView, by_out_degree
 from beacon_attraction._indexes.search import NeighborSearch
 from beacon_attraction._indexes.steps import StepKind
@@ -34,12 +39,21 @@ def component_kernel(view: GraphView, vertex: int) -> tuple[int, ...]:
 
 def is_in_kernel(view: GraphView, beacon: int) -> bool:
     """Whether ``beacon`` is in the vertex kernel. It needs no connectivity check: a vertex with
-    no path to the beacon cannot step closer, so the test fails on its own (MODEL.md §9)."""
+    no path to the beacon cannot step closer, so the test fails on its own (MODEL.md §9). With
+    kept components, ``False`` at once when the graph is disconnected or some vertex does not
+    reach the beacon."""
+    kept = view.kept_components
+    if kept is not None and (kept.component_count > 1 or not kept.is_reached_by_all(beacon)):
+        return False  # disconnected, or some vertex does not reach the beacon
     return _passes(view.index.search(beacon), beacon, view.vertices_by_out_degree())
 
 
 def is_in_component_kernel(view: GraphView, beacon: int) -> bool:
-    """Whether ``beacon`` is in the kernel of its own component."""
+    """Whether ``beacon`` is in the kernel of its own component. With kept components, ``False``
+    at once when some vertex of its component does not reach the beacon."""
+    kept = view.kept_components
+    if kept is not None and not kept.is_reached_by_all(beacon):
+        return False  # some vertex of its component does not reach the beacon
     witnesses = by_out_degree(view.out_neighbors, component(view, beacon))
     return _passes(view.index.search(beacon), beacon, witnesses)
 
@@ -99,34 +113,15 @@ def _witnesses(view: GraphView, vertices: Sequence[int]) -> Sequence[int]:
 
 def _candidates(view: GraphView, vertices: Sequence[int]) -> Sequence[int]:
     """The vertices of a component that can attract all of it: those every vertex of it reaches.
-    In an undirected graph that is all of it, since it is connected."""
-    if view.directed:
-        return _reached_by_all(view, vertices)
-    return vertices
-
-
-def _reached_by_all(view: GraphView, vertices: Sequence[int]) -> list[int]:
-    """The vertices of a weakly connected component of a directed graph that every vertex of it
-    reaches: its strongly connected part that no arc leaves, when it has just one; otherwise
-    none (MODEL.md §6, result 5; §9).
-
-    The component is searched backward, against the arcs, from each vertex not found yet. If
-    some vertex ``m`` is reached by every vertex, the last search starts at one too: the search
-    that finds ``m`` starts at a vertex that ``m`` reaches, which every vertex then reaches, so
-    that search finds every vertex not found before. One more backward search tells whether
-    every vertex reaches that start; if so, the vertices every vertex reaches are those the
-    start reaches. Three searches, linear in the component's size.
-    """
+    In an undirected graph that is all of it, since it is connected. A frozen directed copy
+    keeps them; otherwise three graph searches find them."""
+    if not view.directed:
+        return vertices
+    kept = view.kept_components
+    if kept is not None:
+        component_number = kept.component_number(vertices[0])
+        return kept.reached_by_all(component_number)
     found: set[int] = set()
-    last = vertices[0]
-    for v in vertices:
-        if v not in found:
-            last = v
-            add_reachable(view, v, forward=False, backward=True, found=found)
     reaching_last: set[int] = set()
-    add_reachable(view, last, forward=False, backward=True, found=reaching_last)
-    if len(reaching_last) < len(vertices):
-        return []  # two or more parts that no arc leaves
-    part: set[int] = set()
-    add_reachable(view, last, forward=True, backward=False, found=part)
-    return list(part)
+    reached_from_last: set[int] = set()
+    return reached_by_all(view, vertices, found, reaching_last, reached_from_last)
