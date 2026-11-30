@@ -47,7 +47,7 @@ internal static class MinimumCovers
 
         // Each component writes only its own cover. Their costs differ a lot, from an isolated
         // vertex to a component that needs the search, so the loop goes parallel from two.
-        var components = graph.Components().ToArray();
+        var components = graph.Components();
         var covers = new Cover[components.Length];
         ParallelLoop.For(
             components.Length,
@@ -71,7 +71,7 @@ internal static class MinimumCovers
     /// <param name="timeLimit">How long after <paramref name="start"/> the searches stop.</param>
     /// <param name="parallel">Options for the kernel tests and the attracted sets.</param>
     public static Cover ComponentCover(
-        IGraphView graph, int[] component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
+        IGraphView graph, ReadOnlyMemory<int> component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
     {
         // One beacon covers the component exactly when it is a kernel vertex (MODEL.md §6, result 7).
         var kernelVertex = Kernels.SmallestKernelVertex(graph, component, parallel);
@@ -99,7 +99,7 @@ internal static class MinimumCovers
         lowerBound = Math.Max(lowerBound, 2);
 
         // Set i of the set cover is the attracted set of vertex component[i].
-        var beacons = cover.Select(i => component[i]);
+        var beacons = cover.Select(i => component.Span[i]);
         return new Cover(beacons, lowerBound);
     }
 
@@ -109,7 +109,7 @@ internal static class MinimumCovers
     /// A beacon tree can cost as much as a kernel candidate, so the loop goes parallel from as
     /// many items as the kernel's.
     /// </summary>
-    private static BitSet[] AttractedSets(IGraphView graph, int[] component, ParallelOptions? parallel)
+    private static BitSet[] AttractedSets(IGraphView graph, ReadOnlyMemory<int> component, ParallelOptions? parallel)
     {
         var attracted = new BitSet[component.Length];
         ParallelLoop.For(
@@ -117,12 +117,12 @@ internal static class MinimumCovers
             parallel,
             i =>
             {
-                var beacon = component[i];
+                var beacon = component.Span[i];
                 var tree = Attraction.BeaconTree(graph, beacon, parallel: null);
                 var set = new BitSet(component.Length);
                 foreach (var v in tree.Vertices)
                 {
-                    var index = Array.BinarySearch(component, v);   // v's index in the component: component[index] is v
+                    var index = component.Span.BinarySearch(v);   // v's index in the component: component[index] is v
                     set.Add(index);
                 }
 

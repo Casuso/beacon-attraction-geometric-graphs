@@ -672,10 +672,22 @@ constant factor grows with the dimension, so it pays off only at larger degrees:
 `d·(d + 1)` neighbors in the C# and the Python measurements (`docs/CSHARP-API.md`,
 `docs/PYTHON-API.md`).
 
+**Components.** Graph searches find the components, `O(V + E)` for all of them (following
+arcs either way, in a directed graph: weak components, M4). A graph that no longer changes
+may find them once and keep them: the component of each vertex, and the vertices of each
+component, ascending, `2V` numbers in all. Listing a component then costs `O(|C|)`, and
+telling whether the graph is connected `O(1)`. A directed graph also keeps the vertices
+**reached by all** of each component, those that every vertex of it reaches: its sink part
+when it has just one (§6, result 5), ascending, and none when it has two or more. They are
+the kernel algorithm's candidates (below), found by its three searches run on each
+component, `O(V + E)` in all, and take at most `V` more numbers. An undirected graph keeps
+no more numbers: every vertex of a component reaches every other, so all its vertices are
+reached by all.
+
 **Kernel algorithm.** A disconnected graph with two or more vertices has an empty kernel,
-which is checked first in `O(V + E)` (weak components, in a directed graph). A directed
-graph then keeps as candidates only its sink part (§6, result 5), found by three graph
-searches, `O(V + E)` in all:
+which is checked first, by a graph search, `O(V + E)`, or from the kept components. A
+directed graph then keeps as candidates only its sink part (§6, result 5): the kept one, or
+one found by three graph searches, `O(V + E)` in all:
 
 1. Search backward (along arcs reversed) from each vertex not found yet, until every
    vertex is found. If the graph has a single sink part, the start of the last search is
@@ -695,12 +707,17 @@ not change; the order helps when the kernel is small or empty. A single test of 
 `b` is in the vertex kernel uses the same fewest-first order and needs no connectivity
 check: the vertex closest to `b` among those with no path to it (in another component, or,
 in a directed graph, with no path of arcs to `b`) cannot step closer, so the test already
-fails.
+fails. With kept components, the test fails at once when the graph has two or more
+components, or, in a directed graph, when `b` is not reached by all: every vertex that `b`
+attracts reaches `b` (§6, result 5).
 
-**Component kernel algorithm.** Find the component `C` by a breadth-first search,
-`O(|C| + E_C)` (following arcs either way, in a directed graph), then run the same
-algorithm on `C` (candidates and witnesses from `C` only). Its cost follows the component,
-not the graph: `O(|C|·E_C)` by linear scan.
+**Component kernel algorithm.** Find the component `C` by a graph search,
+`O(|C| + E_C)` (following arcs either way, in a directed graph), or read it from the kept
+components, `O(|C|)`, with the vertices reached by all of it in a directed graph, then run
+the same algorithm on `C` (candidates and witnesses from `C` only). Its cost follows the
+component, not the graph: `O(|C|·E_C)` by linear scan. The single test of whether `b` is in
+the kernel of its component fails at once, with kept components, when `b` is not reached by
+all of its component.
 
 **Cover algorithm.** Each component `C` gets a minimum cover of its own (§6, result 6):
 

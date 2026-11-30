@@ -17,7 +17,8 @@ on graphs of up to a million vertices, is in [`PERFORMANCE.md`](PERFORMANCE.md).
   no operations. The name and the `To` prefix follow .NET's frozen collections
   (`ToFrozenDictionary()`): the source graph stays mutable. It builds the structures that
   need the whole graph (packed arrays, an exact bounding box, the vertices in order of
-  out-degree for the kernel tests, and in 2D the circular order of neighbors). Results
+  out-degree for the kernel tests, the components and a directed graph's sink parts, and in
+  2D the circular order of neighbors). Results
   computed from a frozen copy never go stale, and it can be queried from any number of
   threads at once. `g.ToFrozen(NeighborIndexKind.Precomputed)` also computes every
   steepest step once and keeps them ("Precomputed steps", below).
@@ -195,6 +196,35 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   (compressed sparse row): every vertex's out-neighbors back to back, and the offset where
   each vertex's run starts; a directed copy has a second pair for the in-neighbors. The
   validator keeps the segments.
+- **Components.** The frozen copy also keeps its components (MODEL.md §9), weak ones in a
+  directed graph, in a `ComponentTable` built in `ToFrozen` by one graph search per
+  component, sequentially:
+  - the component of each vertex (an `int[V]`), numbered in the order of the components'
+    smallest vertex;
+  - the vertices of each component, packed as the neighbors are: every component's vertices
+    back to back, ascending (an `int[V]`), and the offset where each component's run starts;
+  - the vertices reached by all of each component (those that every vertex of it reaches:
+    the kernel's candidates), packed the same way. In a directed copy, its sink part,
+    ascending, or an empty run when it has two or more (at most an `int[V]`), found by the
+    three searches of MODEL.md §9, run on each component. In an undirected copy, all its
+    vertices: the same two arrays, as its in-neighbors are its out-neighbors.
+
+  The table is read by component number: `ComponentNumber(v)` gives `v`'s, and
+  `ComponentVertices(c)` and `ReachedByAll(c)` give component `c`'s runs as views of the
+  table's arrays (`ReadOnlyMemory<int>`), so reading copies nothing; a caller that needs its
+  own array copies the view. Two vertices are in the same component when their numbers are
+  equal, and the graph is connected when it has one component. The graph searches'
+  `Component(v)` and `Components()` give these views on a frozen copy. The mutable graph,
+  whose components change with every link, finds them by graph searches on each call. At 100,000 vertices the table adds about
+  10 ms to `ToFrozen` (2026-11-30): 15–40% of a freeze on one thread, and on eight threads
+  up to twice a directed freeze's time, since the table is built on one thread.
+
+  A graph search marks the vertices it finds in an `IVertexSet` of one of two kinds:
+  `VertexFlags`, one flag per vertex, for a search that may cover the whole graph, or for
+  the searches of every component, which share no vertex and so share the flags; and
+  `VertexHashSet` for one component of a mutable graph, which may be much smaller than the
+  graph. Both are structs, so each search is compiled for its kind, with no interface call
+  per vertex.
 - **Neighbor order** is unspecified. The mutable graph keeps insertion order (removing a
   link moves the last neighbor into its place); the frozen copy may reorder them for its
   search structures (in 2D, by angle). `ToUndirected()` lists each vertex's out-neighbors,
@@ -382,14 +412,19 @@ All four use the early-exit test of MODEL.md §6, result 3: `b` is in the kernel
 other vertex (of the graph, or of its component) has a steepest step that reaches its
 neighbor, and the test stops at the first vertex that does not. No tree is built.
 
-- `Kernel()` first checks connectivity (`O(V + E)`; a disconnected graph has an empty
-  kernel; weak components in a directed graph). A directed graph then keeps only its sink
-  part as candidates, found by three graph searches (MODEL.md §9). The candidates are
-  tested in the move-to-front order of MODEL.md §9.
-- `ComponentKernel(v)` finds `v`'s component by a graph search, then runs the same
-  algorithm on it; its cost follows the component.
+- `Kernel()` first checks connectivity (by a graph search, `O(V + E)`, or from a frozen
+  copy's kept components; a disconnected graph has an empty kernel; weak components in a
+  directed graph). A directed graph then keeps only its sink part as candidates, found by
+  three graph searches (MODEL.md §9), or read on a frozen copy. The candidates are tested in
+  the move-to-front order of MODEL.md §9.
+- `ComponentKernel(v)` finds `v`'s component by a graph search (a frozen copy reads it,
+  `O(|C|)`, and in a directed graph the vertices reached by all of it, its candidates), then
+  runs the same algorithm on it; its cost follows the component.
 - `IsInKernel(b)` and `IsInComponentKernel(b)` try the vertices fewest out-neighbors first,
-  with no connectivity check (a disconnected graph fails the test on its own).
+  with no connectivity check (a disconnected graph fails the test on its own). On a frozen
+  copy they return false at once when `b` cannot be in the kernel: `IsInKernel(b)` when the
+  graph has two or more components, and both, in a directed graph, when `b` is not reached
+  by all of its component (a binary search of their run).
 - The attracted set is `graph.AttractionBeaconTree(b).Vertices`, and its size `.Vertices.Count`.
 
 A directed example, the street of MODEL.md §6, result 5:
@@ -405,7 +440,10 @@ d.ToUndirected().Kernel()           // [0, 1, 2]: the path 0–1–2
 ```
 
 Internals (folder `Kernel/`, namespace `BeaconAttraction`): `Kernels`, with one algorithm over a
-set of vertices (the whole graph or one component); `WitnessOrder`, the move-to-front list,
+set of vertices (the whole graph or one component), which on a frozen copy reads the
+components it keeps, and as candidates the vertices reached by all of each (`ComponentTable`,
+"Identity" above), and searches none;
+`WitnessOrder`, the move-to-front list,
 linked over vertex ids so a move costs `O(1)`; the initial order is a sort by out-degree
 (`VerticesByOutDegree`). A frozen copy sorts its vertices by out-degree once, in
 `ToFrozen`, whatever its index, and keeps them (an `int[V]`): the order depends only on the

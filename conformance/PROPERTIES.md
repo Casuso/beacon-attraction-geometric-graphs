@@ -82,6 +82,7 @@ Checked for **every beacon** of each graph.
 | Every index gives the linear scan's step, for every vertex and beacon: the circular order (2D), the cone k-d tree (3D to 6D, with small leaves and scan thresholds, so the trees are deep), and precomputed steps. | the linear scan | Grid, Hub | `CircularIndex_…`, `KDTree_…`, `PrecomputedIndex_GivesTheSameStepsAsTheLinearScan` |
 | A precomputed copy answers every query as the copy that computes its steps. | the computing copy | Small to 196 vertices, d = 1 to 4 | `EveryQuery_IsThatOfTheComputedSteps` |
 | Structure: in 2D each vertex's neighbors are in strictly increasing angular order; from 3D on each run is grouped by face, and every cut splits its part as MODEL.md §7 says. Only for implementations with these indexes. | the order and the cut rules | Grid | `FrozenNeighbors_AreInAngularOrder`, `FrozenNeighbors_AreArrangedAsTheConeKDTree` |
+| A frozen copy's kept components (MODEL.md §9, "Components") are those of the definition: numbered in the order of their smallest vertex, each ascending, with the vertices reached by all of each; and the mutable graph's searches find the same components. Only for implementations that keep components. | brute force: the vertices joined to each vertex, the arcs taken either way, and the vertices that every vertex of its component reaches | Small | `Undirected_KeptComponents_MatchTheirDefinition`, `Directed_KeptComponents_MatchTheirDefinition` |
 
 ## Parallel execution
 

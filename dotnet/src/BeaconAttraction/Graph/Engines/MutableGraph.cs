@@ -350,6 +350,8 @@ internal sealed class MutableGraph : IGraphView
 
     public ReadOnlyMemory<int> VerticesByOutDegree() => this.SortByOutDegree([.. Enumerable.Range(0, VertexCount)]);
 
+    public ComponentTable? KeptComponents => null;
+
     public ReadOnlySpan<int> OutNeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_outNeighbors[vertex]);
 
     public ReadOnlySpan<int> InNeighborSpan(int vertex) => CollectionsMarshal.AsSpan(_inNeighbors[vertex]);

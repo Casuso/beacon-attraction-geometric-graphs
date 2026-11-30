@@ -52,7 +52,8 @@ and discussion.
   attraction builders are in `Attraction/`). A topic folder may group related types in a
   subfolder, still in that namespace: `Graph/Violations/` (the violations and
   `GraphValidationException`) and `Graph/Engines/` (the internal engines behind the public
-  graph classes, and `IGraphView`). Shared internal machinery has a folder and a matching
+  graph classes, `IGraphView` with its graph searches and their vertex sets, and the
+  `ComponentTable` a frozen engine keeps). Shared internal machinery has a folder and a matching
   sub-namespace (`Indexes/`, `Numerics/`, `Parallelism/`, `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.

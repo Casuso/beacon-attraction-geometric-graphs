@@ -83,6 +83,8 @@ internal sealed class HubGraph : IGraphView
 
     public ReadOnlyMemory<int> VerticesByOutDegree() => this.SortByOutDegree([.. Enumerable.Range(0, VertexCount)]);
 
+    public ComponentTable? KeptComponents => null;
+
     /// <summary>The first beacon; the beacons are the last vertices.</summary>
     public int FirstBeacon { get; }
 
