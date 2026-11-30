@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from beacon_attraction._numerics.precision import Precision
 
 if TYPE_CHECKING:
+    from beacon_attraction._graph.component_table import ComponentTable
     from beacon_attraction._indexes.search import NeighborIndex
 
 type Position = tuple[int, ...]
@@ -18,8 +19,9 @@ class GraphView:
     The algorithms work on arcs: a step from ``u`` follows an arc ``u→v``. An undirected graph
     has both arcs of every edge, so its in-neighbors are its out-neighbors, the same lists. A
     mutable graph keeps one view and changes its lists in place; a frozen copy's view holds
-    tuples and keeps the vertices in order of out-degree. Its ``index`` finds the steps: the
-    graph sets it right after creating the view, since the index reads the view.
+    tuples, and keeps the vertices in order of out-degree and its components. Its ``index``
+    finds the steps: the graph sets it right after creating the view, since the index reads the
+    view, and a frozen copy sets its ``kept_components`` the same way.
     """
 
     __slots__ = (
@@ -30,11 +32,13 @@ class GraphView:
         "directed",
         "in_neighbors",
         "index",
+        "kept_components",
         "out_neighbors",
         "precision",
     )
 
     index: NeighborIndex
+    kept_components: ComponentTable | None
 
     def __init__(
         self,
@@ -59,6 +63,10 @@ class GraphView:
         self.arc_count = arc_count
         """The number of arcs: two per edge in an undirected graph."""
         self._by_out_degree = by_out_degree
+        self.kept_components = None
+        """The components a frozen copy finds once and keeps (MODEL.md §9, "Components");
+        ``None`` for a mutable graph, whose components change with every link, so its queries
+        search them on each call."""
 
     @property
     def vertex_count(self) -> int:

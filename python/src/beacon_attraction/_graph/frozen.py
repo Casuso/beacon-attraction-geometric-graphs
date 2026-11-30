@@ -1,5 +1,6 @@
 """The frozen copy of a graph: immutable, with the structures that need the whole graph."""
 
+from beacon_attraction._graph.component_table import ComponentTable
 from beacon_attraction._graph.index_kind import NeighborIndexKind
 from beacon_attraction._graph.view import GraphView, by_out_degree
 from beacon_attraction._indexes import circular, kd_tree
@@ -30,8 +31,9 @@ def freeze_automatic(
     view: GraphView, scan_out_degree: int | None = None, leaf_size: int | None = None
 ) -> GraphView:
     """An immutable copy of ``view``, with the same vertex ids: tuples instead of lists, the
-    vertices in order of out-degree, sorted once for the kernel tests, and the neighbor index of
-    its dimension (MODEL.md §7). Each vertex's out-neighbors are in the order the index searches:
+    vertices in order of out-degree, sorted once for the kernel tests, its components, found
+    once (``ComponentTable``), and the neighbor index of its dimension (MODEL.md §7). Each
+    vertex's out-neighbors are in the order the index searches:
 
     - 2D: the circular order, every vertex's out-neighbors in angular order;
     - from 3D: the cone k-d tree, the out-neighbors of each vertex it searches arranged as its
@@ -66,9 +68,10 @@ def freeze_automatic(
 
 
 def _copy(view: GraphView, out_neighbors: tuple[tuple[int, ...], ...]) -> GraphView:
-    """The immutable view of ``view`` with these out-neighbors; its index is still to set."""
+    """The immutable view of ``view`` with these out-neighbors, and its components; its index is
+    still to set."""
     in_neighbors = tuple(map(tuple, view.in_neighbors)) if view.directed else out_neighbors
-    return GraphView(
+    frozen = GraphView(
         view.dimension,
         view.precision,
         view.directed,
@@ -78,3 +81,5 @@ def _copy(view: GraphView, out_neighbors: tuple[tuple[int, ...], ...]) -> GraphV
         view.arc_count,
         by_out_degree=tuple(by_out_degree(out_neighbors, range(len(out_neighbors)))),
     )
+    frozen.kept_components = ComponentTable(frozen)
+    return frozen

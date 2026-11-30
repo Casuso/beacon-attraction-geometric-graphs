@@ -150,6 +150,21 @@ g.is_in_component_kernel(11)    # whether 11 is in the kernel of its own compone
   one vertex and stops early.
 - The attracted set stays with attraction: `g.attraction_beacon_tree(b).vertices`, and its
   size `len(...)`.
+- **A frozen copy keeps its components** (MODEL.md §9, "Components"), found once by
+  `to_frozen()` in a `ComponentTable` (internal, `_graph/component_table.py`), as in C#: the
+  number of each vertex's component, and by component number its vertices and the vertices
+  reached by all of it, ascending. The kernel queries then make no graph search:
+  `is_in_kernel(b)` returns `False` at once when the graph has two or more components, and
+  both single tests when `b` is not reached by all of its component. A mutable graph searches
+  its components on each call. Two differences from C#, both for Python's sake:
+  - **A tuple per component**, which the table returns itself: a tuple cannot change, so it
+    needs no copy. C# packs every component into one array and returns views of it, but a
+    slice of a tuple would be a copy. A component whose vertices are all reached by all, as
+    every undirected one, keeps one tuple for both.
+  - **A `set` for the vertices a search finds**, where C# keeps one flag per vertex when the
+    search may cover the whole graph: in Python both are one built-in operation per vertex,
+    and a flags class would add a method call. The table's own numbering needs neither: its
+    list of component numbers, −1 until found, marks the search.
 
 ## Covers (agreed)
 
