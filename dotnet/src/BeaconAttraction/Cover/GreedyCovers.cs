@@ -57,7 +57,7 @@ internal static class GreedyCovers
 
         // Each component writes only its own cover. Their costs differ a lot, from an isolated
         // vertex to one that needs many rounds, so the loop goes parallel from two.
-        var components = graph.Components().ToArray();
+        var components = graph.Components();
         var covers = new Cover[components.Length];
         ParallelLoop.For(
             components.Length,
@@ -72,7 +72,7 @@ internal static class GreedyCovers
 
     /// <summary>The cover of one component, given by its vertices, ascending.</summary>
     private static Cover ComponentCover(
-        IGraphView graph, int[] component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
+        IGraphView graph, ReadOnlyMemory<int> component, long start, TimeSpan timeLimit, ParallelOptions? parallel)
     {
         if (component.Length <= ExactUpTo)
         {
@@ -98,7 +98,7 @@ internal static class GreedyCovers
         var cover = greedy.Run();
 
         // Set i of the set cover is the attracted set of vertex component[i].
-        var beacons = cover.Select(i => component[i]);
+        var beacons = cover.Select(i => component.Span[i]);
         return new Cover(beacons, LowerBound(graph, component));
     }
 
@@ -106,19 +106,19 @@ internal static class GreedyCovers
     /// The component's vertices, as indices, fewest out-neighbors first (MODEL.md §9, step 3).
     /// The sort is stable, so ties keep the ascending indices, which are the ascending ids.
     /// </summary>
-    private static int[] Seeds(IGraphView graph, int[] component) =>
-        [.. Enumerable.Range(0, component.Length).OrderBy(i => graph.OutNeighborSpan(component[i]).Length)];
+    private static int[] Seeds(IGraphView graph, ReadOnlyMemory<int> component) =>
+        [.. Enumerable.Range(0, component.Length).OrderBy(i => graph.OutNeighborSpan(component.Span[i]).Length)];
 
     /// <summary>
     /// The beacons known to attract the component's vertex <c>component[i]</c>, as indices:
     /// itself and its out-neighbors (MODEL.md §6, result 8).
     /// </summary>
-    private static List<int> KnownAttractors(IGraphView graph, int[] component, int i)
+    private static List<int> KnownAttractors(IGraphView graph, ReadOnlyMemory<int> component, int i)
     {
         var attractors = new List<int> { i };
-        foreach (var w in graph.OutNeighborSpan(component[i]))
+        foreach (var w in graph.OutNeighborSpan(component.Span[i]))
         {
-            attractors.Add(Array.BinarySearch(component, w));   // w's index: an arc stays within the component
+            attractors.Add(component.Span.BinarySearch(w));   // w's index: an arc stays within the component
         }
 
         return attractors;
@@ -131,7 +131,7 @@ internal static class GreedyCovers
     /// computed before), fewer than the kernel loop's threshold. Each is a whole tree, so the
     /// loop goes parallel from two.
     /// </summary>
-    private static int[][] AttractedSets(IGraphView graph, int[] component, int[] beacons, ParallelOptions? parallel)
+    private static int[][] AttractedSets(IGraphView graph, ReadOnlyMemory<int> component, int[] beacons, ParallelOptions? parallel)
     {
         var attracted = new int[beacons.Length][];
         ParallelLoop.For(
@@ -139,12 +139,12 @@ internal static class GreedyCovers
             parallel,
             i =>
             {
-                var beacon = component[beacons[i]];
+                var beacon = component.Span[beacons[i]];
                 var tree = Attraction.BeaconTree(graph, beacon, parallel: null);
                 var set = new int[tree.Vertices.Count];
                 for (var j = 0; j < set.Length; j++)
                 {
-                    set[j] = Array.BinarySearch(component, tree.Vertices[j]);   // the vertex's index in the component
+                    set[j] = component.Span.BinarySearch(tree.Vertices[j]);   // the vertex's index in the component
                 }
 
                 attracted[i] = set;
@@ -158,9 +158,17 @@ internal static class GreedyCovers
     /// or its vertices that no arc leaves, if more. Such a vertex is attracted only by itself
     /// (MODEL.md §9, step 7).
     /// </summary>
-    private static int LowerBound(IGraphView graph, int[] component)
+    private static int LowerBound(IGraphView graph, ReadOnlyMemory<int> component)
     {
-        var sinks = component.Count(v => graph.OutNeighborSpan(v).Length == 0);
+        var sinks = 0;
+        foreach (var v in component.Span)
+        {
+            if (graph.OutNeighborSpan(v).Length == 0)
+            {
+                sinks++;
+            }
+        }
+
         return Math.Max(2, sinks);
     }
 }

@@ -449,6 +449,8 @@ internal static class PrecomputedAnalysis
 
         public ReadOnlyMemory<int> VerticesByOutDegree() => graph.VerticesByOutDegree();
 
+        public ComponentTable? KeptComponents => graph.KeptComponents;
+
         public ReadOnlySpan<Int128> ScaledCoordinates(int vertex) => graph.ScaledCoordinates(vertex);
 
         public ReadOnlySpan<int> OutNeighborSpan(int vertex) => graph.OutNeighborSpan(vertex);

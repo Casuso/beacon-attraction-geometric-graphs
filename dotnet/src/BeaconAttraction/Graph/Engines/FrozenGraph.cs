@@ -18,7 +18,8 @@ namespace BeaconAttraction;
 /// in two more arrays, except in an undirected graph, whose in-neighbors are its
 /// out-neighbors (the same two arrays). In 2D each out-neighbor run is in angular order, for
 /// the circular index. From 3D on, the run of each vertex with many out-neighbors is arranged
-/// as its cone k-d tree (MODEL.md §7); the other runs keep the source's order.
+/// as its cone k-d tree (MODEL.md §7); the other runs keep the source's order. The components,
+/// with the vertices reached by all of each, are packed the same way (<see cref="ComponentTable"/>).
 /// </remarks>
 internal sealed class FrozenGraph : IGraphView
 {
@@ -39,6 +40,10 @@ internal sealed class FrozenGraph : IGraphView
 
     // Every vertex, fewest out-neighbors first: the kernel tests' witness order, sorted once.
     private readonly int[] _verticesByOutDegree;
+
+    // The components and the vertices reached by all of each, found once: the kernel queries
+    // search none.
+    private readonly ComponentTable _components;
 
     /// <param name="source">The graph to copy.</param>
     /// <param name="scanOutDegree">
@@ -82,6 +87,7 @@ internal sealed class FrozenGraph : IGraphView
         };
 
         _verticesByOutDegree = this.SortByOutDegree([.. Enumerable.Range(0, n)]);
+        _components = new ComponentTable(this);
 
         // The precomputed index keeps every step of the computed one, which is then dropped.
         _neighborIndex = index switch
@@ -182,6 +188,8 @@ internal sealed class FrozenGraph : IGraphView
         Covers.GreedyCover(this, timeLimit, parallel);
 
     public ReadOnlyMemory<int> VerticesByOutDegree() => _verticesByOutDegree;
+
+    public ComponentTable KeptComponents => _components;
 
     public ReadOnlySpan<int> OutNeighborSpan(int vertex) =>
         _outNeighbors.AsSpan(_outStart[vertex], _outStart[vertex + 1] - _outStart[vertex]);
