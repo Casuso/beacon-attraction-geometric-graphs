@@ -1,0 +1,30 @@
+[package]
+name = "beacon-attraction-web"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "The web playground's engine: the beacon-attraction crate for the browser, through wasm-bindgen."
+publish = false
+
+[lib]
+# A cdylib is the WebAssembly module the page loads; the rlib lets the native tests use the crate.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+beacon-attraction = { path = "../../rust" }
+serde_json = "1.0.154"
+wasm-bindgen = "0.2"
+
+# The crate's lints, as rust/Cargo.toml's, except that unsafe code is not forbidden: the code
+# that #[wasm_bindgen] generates uses it. This crate writes none.
+[lints.rust]
+warnings = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
+
+# A smaller module for the page to download: one codegen unit, optimized across crates.
+[profile.release]
+lto = true
+codegen-units = 1

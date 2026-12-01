@@ -1,0 +1,5 @@
+# As rust/rust-toolchain.toml, with the WebAssembly target the page's module is built for.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
