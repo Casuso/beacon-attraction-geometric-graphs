@@ -1,46 +1,58 @@
-//! The components a frozen graph finds once and keeps (C#'s `ComponentTable`).
+//! The components of a graph, which `components()` gives and a frozen graph keeps (C#'s
+//! `ComponentTable`).
 
 use super::vertex_set::{VertexFlags, VertexSet};
 use super::{GraphKind, GraphView};
 
-/// The components of a graph, which a frozen graph finds once and keeps (MODEL.md §9,
-/// "Components"): the number of each vertex's component, the vertices of each component, and the
-/// vertices reached by all of each component, those that every vertex of it reaches. A component
-/// is a connected component, or in a directed graph a weakly connected one (the arcs taken either
-/// way).
+// Inside (MODEL.md §9, "Components"): the vertices of the components are packed as the frozen
+// graph packs its neighbors (compressed sparse row): every component's vertices back to back in
+// one list, each run ascending, and where each run starts in another. The table also keeps, for
+// the kernel queries, the vertices reached by all of each component, those that every vertex of
+// it reaches, packed the same way and lent by `reached_by_all`.
+//
+// In a directed graph, the vertices reached by all of a component are its sink part (its strongly
+// connected part that no arc leaves, MODEL.md §6, result 5) when it has just one, and none when
+// it has two or more, since nothing outside a sink part is reached from inside it. In an
+// undirected graph every vertex of a component reaches every other, so all its vertices are
+// reached by all: the table keeps no second pair of lists, and lends the vertex runs, as a frozen
+// undirected graph lends its out-neighbors as its in-neighbors.
+//
+// For example, the directed graph with the arcs `0→2`, `2→5`, `5→2`, `1→4`, `6→3` and `6→7` has
+// three components. The third has two sink parts, `{3}` and `{7}`, so none of its vertices is
+// reached by all:
+//
+//     component_of   = [0, 1, 0, 2, 1, 0, 2, 2]
+//     vertices       = [0, 2, 5,  1, 4,  3, 6, 7]    vertex_start         = [0, 3, 5, 8]
+//     reached_by_all = [2, 5,  4]                    reached_by_all_start = [0, 2, 3, 3]
+//
+// Vertex 6 is in component 2, whose vertices are `vertices[5..8]`, `[3, 6, 7]`, and whose
+// vertices reached by all are `reached_by_all[3..3]`, none.
+
+/// The components of a graph (MODEL.md §6, "Components"), from
+/// [`components`](crate::AttractionGraph::components): the number of each vertex's component, and
+/// the vertices of each component. A component is a connected component, or in a directed graph a
+/// weakly connected one (the arcs taken either way).
 ///
-/// The components are numbered from 0, in the order of their smallest vertex. Their vertices are
-/// packed as the frozen graph packs its neighbors (compressed sparse row): every component's
-/// vertices back to back in one list, each run ascending, and where each run starts in another.
-/// The vertices reached by all are packed the same way.
+/// The components are numbered from 0, in the order of their smallest vertex, and the table is
+/// read by component number: [`component_number`](ComponentTable::component_number) gives a
+/// vertex's, and [`component_vertices`](ComponentTable::component_vertices) lends a component's
+/// vertices, ascending, as a slice of the table, so reading copies nothing. Two vertices are in
+/// the same component exactly when their numbers are equal, and the graph is connected when it
+/// has one component.
 ///
-/// The table is read by component number: [`component_number`](ComponentTable::component_number)
-/// gives a vertex's, and [`component_vertices`](ComponentTable::component_vertices) and
-/// [`reached_by_all`](ComponentTable::reached_by_all) lend a component's runs as slices of the
-/// table's lists, so reading copies nothing; a caller that needs a list of its own copies the
-/// slice. Two vertices are in the same component exactly when their numbers are equal.
-///
-/// In a directed graph, the vertices reached by all of a component are its sink part (its strongly
-/// connected part that no arc leaves, MODEL.md §6, result 5) when it has just one, and none when
-/// it has two or more, since nothing outside a sink part is reached from inside it. In an
-/// undirected graph every vertex of a component reaches every other, so all its vertices are
-/// reached by all: the table keeps no second pair of lists, and lends the vertex runs, as a frozen
-/// undirected graph lends its out-neighbors as its in-neighbors.
-///
-/// For example, the directed graph with the arcs `0→2`, `2→5`, `5→2`, `1→4`, `6→3` and `6→7` has
-/// three components. The third has two sink parts, `{3}` and `{7}`, so none of its vertices is
-/// reached by all:
-///
-/// ```text
-/// component_of   = [0, 1, 0, 2, 1, 0, 2, 2]
-/// vertices       = [0, 2, 5,  1, 4,  3, 6, 7]    vertex_start         = [0, 3, 5, 8]
-/// reached_by_all = [2, 5,  4]                    reached_by_all_start = [0, 2, 3, 3]
 /// ```
+/// use beacon_attraction::{AttractionGraph, GeometricGraph};
 ///
-/// Vertex 6 is in component 2, whose vertices are `vertices[5..8]`, `[3, 6, 7]`, and whose
-/// vertices reached by all are `reached_by_all[3..3]`, none.
-#[derive(Clone, Debug)]
-pub(crate) struct ComponentTable {
+/// // The edges {0, 1} and {2, 3} cross at (2, 0), which does not join them (MODEL.md §2, M3).
+/// let g = GeometricGraph::from_points(0, [[0, 0], [4, 0], [2, -2], [2, 2]], [(0, 1), (2, 3)])?;
+/// let components = g.components();
+/// assert_eq!(components.component_count(), 2);
+/// assert_eq!(components.component_number(3), 1);
+/// assert_eq!(components.component_vertices(1), [2, 3]);
+/// # Ok::<(), beacon_attraction::GraphError>(())
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComponentTable {
     /// Vertex `v` is in component `component_of[v]`.
     component_of: Vec<u32>,
     /// The vertices of component `c` are `vertices[vertex_start[c]..vertex_start[c + 1]]`.
@@ -104,17 +116,35 @@ impl ComponentTable {
     }
 
     /// The number of components; they are numbered from 0 to this, exclusive.
-    pub(crate) fn component_count(&self) -> u32 {
+    pub fn component_count(&self) -> u32 {
         (self.vertex_start.len() - 1) as u32
     }
 
     /// The number of the component of `vertex`.
-    pub(crate) fn component_number(&self, vertex: u32) -> u32 {
+    ///
+    /// # Panics
+    ///
+    /// If `vertex` is not a vertex of the graph.
+    pub fn component_number(&self, vertex: u32) -> u32 {
+        let count = self.component_of.len();
+        assert!(
+            (vertex as usize) < count,
+            "vertex {vertex} does not exist (the graph has {count})"
+        );
         self.component_of[vertex as usize]
     }
 
     /// The vertices of component `component_number`, ascending: a slice of the table, not a copy.
-    pub(crate) fn component_vertices(&self, component_number: u32) -> &[u32] {
+    ///
+    /// # Panics
+    ///
+    /// If there is no component `component_number`.
+    pub fn component_vertices(&self, component_number: u32) -> &[u32] {
+        let count = self.component_count();
+        assert!(
+            component_number < count,
+            "component {component_number} does not exist (the graph has {count})"
+        );
         run(&self.vertices, &self.vertex_start, component_number)
     }
 

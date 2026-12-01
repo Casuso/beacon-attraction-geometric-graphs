@@ -176,9 +176,9 @@ g.is_in_component_kernel(11)    # whether 11 is in the kernel of its own compone
 - The attracted set stays with attraction: `g.attraction_beacon_tree(b).vertices`, and its
   size `len(...)`.
 - **A frozen copy keeps its components** (MODEL.md §9, "Components"), found once by
-  `to_frozen()` in a `ComponentTable` (internal, `_graph/component_table.py`), as in C#: the
-  number of each vertex's component, and by component number its vertices and the vertices
-  reached by all of it, ascending. The kernel queries then make no graph search:
+  `to_frozen()` in a `ComponentTable` (`_graph/component_table.py`; public, "Components" above),
+  as in C#: the number of each vertex's component, and by component number its vertices and the
+  vertices reached by all of it, ascending. The kernel queries then make no graph search:
   `is_in_kernel(b)` returns `False` at once when the graph has two or more components, and
   both single tests when `b` is not reached by all of its component. A mutable graph searches
   its components on each call. Building the table makes `to_frozen()` up to 8% slower for an
