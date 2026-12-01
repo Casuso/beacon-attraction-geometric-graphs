@@ -16,6 +16,8 @@ and discussion.
   [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - Roadmap: [`PLAN.md`](PLAN.md). Open questions: [`TODO.md`](TODO.md).
 - Implementations: `dotnet/` (C#, first), `python/` (pure Python, second), `rust/` (third).
+- Web playground: `web/` ([`docs/WEB.md`](docs/WEB.md)), a static page over the Rust crate
+  compiled to WebAssembly.
 
 ## Working rules
 
@@ -120,3 +122,21 @@ and discussion.
     `--bench parallel_thresholds` (it needs the scenarios)
   - performance report (docs/PERFORMANCE.md), after generating the scenarios:
     `cargo bench --bench report [-- NAME …]`
+
+## Web playground conventions
+
+- `web/engine/` is a crate over `rust/` (by path), compiled to WebAssembly with wasm-bindgen; it
+  follows the Rust conventions, except that unsafe code is not forbidden (wasm-bindgen's
+  generated code uses it). `web/site/` is plain HTML, CSS and ES modules: no framework, no
+  bundler, no runtime dependency.
+- The page never decides anything in floating point: every answer comes from the engine, and
+  coordinates go to it as exact decimal text. Floating point is for drawing only.
+- Built files are not committed: `web/site/pkg/` and `web/site/examples.json`.
+- Commands, from the repository root:
+  - build: `python3 web/build.py` (needs `wasm-bindgen-cli` at the version of
+    `web/engine/Cargo.lock`; it says how to install it)
+  - serve, then open `http://localhost:8000/web/site/`: `python3 -m http.server 8000`
+  - engine tests, from `web/engine/`: `cargo test`, `cargo clippy --all-targets`,
+    `cargo fmt --check`
+  - page self-test: open `web/site/index.html?selftest`, or run it in headless Chrome
+    (`web/README.md`, "Testing it")

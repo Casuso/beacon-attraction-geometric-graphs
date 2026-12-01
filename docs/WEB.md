@@ -22,12 +22,15 @@ design, written top to bottom: the features first, then the page, the engine and
 - **One thread.** The graph, its edits and every query run on the page's own thread, with no
   Web Worker. A WebAssembly call cannot be interrupted while it runs, so the page does not
   respond until Kernel or Cover is done: it shows "Computing…" and lets the browser paint
-  it first, and it offers the minimum cover only up to a size, measured once the engine runs
-  (larger graphs get the greedy cover). A worker can come later if long queries need one; the
-  engine's calls would not change.
-- **It compiles:** `cargo build --target wasm32-unknown-unknown` builds the crate, rayon
-  included (2026-12-01). That rayon stays idle in the browser, where only the plain calls run,
-  is checked with the first page.
+  it first, and it offers the minimum cover only up to 600 vertices (larger graphs get the
+  greedy cover). Measured in WebAssembly (2026-12-01): the minimum cover takes 12 to 82 ms on
+  the random graphs of 400 to 600 vertices of `conformance/covers`; at 2,000 vertices, 1.9 s on
+  `random-geometric-2d-2k`, and more than a minute on its directed copy, where the greedy cover
+  takes about 0.1 s. A worker can come later if long queries need one; the engine's calls would
+  not change.
+- **It runs:** the crate builds for `wasm32-unknown-unknown`, rayon included, and the plain
+  calls run in the browser and in Node with no thread pool (2026-12-01). The module is 1.0 MB,
+  247 KB gzipped; a forest of the playground graph takes about 19 µs in it.
 
 ## Features (agreed)
 
@@ -116,8 +119,8 @@ shows a beacon that attracts everything. The explainer and the page share the gr
   reason (tie or no descent).
 - **A summary:** how many vertices `b` attracts, and how many end at each dead vertex and
   dead point.
-- **One vertex's path** (`attraction_path(b, v)`): hover or select `v` to highlight its path
-  and list it, as in "7 → 6 → dead point (40/17, 160/17) on {6, 8}" under beacon 0.
+- **One vertex's path,** read from the forest (each vertex's next vertex, to its end): hover or
+  select `v` to list it, as in "7 → 6 → dead point (40/17, 160/17) on {6, 8}" under beacon 0.
 - **Is `b` in the kernel?** The summary answers it: `b` is in the kernel exactly when it
   attracts every vertex, and the vertices it does not attract are the reason when it is not.
 
@@ -143,7 +146,7 @@ shows a beacon that attracts everything. The explainer and the page share the gr
   ones. Their beacons are marked, each vertex is colored by a beacon that attracts it, and the
   panel shows the size, the lower bound and whether the cover is optimal.
 - **Size:** the exact cover can take long, and the page cannot stop a running query (one
-  thread, above), so the minimum cover is offered only up to a size; the greedy cover always.
+  thread, above), so the minimum cover is offered up to 600 vertices; the greedy cover always.
 
 ### 8. The view: zoom, pan and 3D
 
@@ -241,7 +244,7 @@ playground graph with beacon 0:
     colors each vertex by its end and draws each step as an arrow. Live while dragging.
   - **Kernel:** Compute; the kernel, or why it is empty; the components, each with its kernel;
     a test of one vertex. The canvas highlights the kernel and outlines the components.
-  - **Cover:** Minimum (up to a size) and Greedy, "Computing…" while one runs; the size, the
+  - **Cover:** Minimum (up to 600 vertices) and Greedy, "Computing…" while one runs; the size, the
     lower bound and whether it is optimal. The canvas marks the beacons and colors each vertex by a beacon that
     attracts it.
 
@@ -252,7 +255,7 @@ playground graph with beacon 0:
   vertices. In 3D, far elements are fainter, and a dragged vertex drops a line to a ground
   grid.
 
-## The files (agreed)
+## The files (built)
 
 ```
 web/
@@ -260,12 +263,19 @@ web/
 ├── build.py           builds the engine into site/pkg/ and writes site/examples.json
 ├── engine/            the wrapper crate: the Rust crate for the browser, through wasm-bindgen
 │   ├── Cargo.toml     depends on ../../rust by path; a cdylib for the browser, an rlib for tests
-│   ├── src/
-│   └── tests/
+│   ├── src/           lib.rs, playground.rs (the calls), json.rs (what crosses to the page)
+│   └── tests/         conformance.rs (the suite through the calls), calls.rs
 └── site/              the static page: everything a server or GitHub Pages serves
     ├── index.html
-    ├── style.css
+    ├── style.css      light and dark, with the system
     ├── js/            plain ES modules: no framework, no bundler
+    │   ├── app.js         the state, the tools and tabs, every gesture
+    │   ├── engine.js      the engine's calls, answering parsed JSON
+    │   ├── view.js        the projection: zoom, pan, 3D rotation, snapping to the grid
+    │   ├── canvas.js      the SVG drawing, and what is under the pointer
+    │   ├── panels.js      the results panel, the legend, the status line
+    │   ├── text.js        the words: ends, violations, lists of vertices
+    │   └── selftest.js    the page's self-test (Tests, below)
     ├── examples.json  generated: the example graphs, from conformance/
     └── pkg/           generated: the built engine (.wasm and its JavaScript glue)
 ```
@@ -274,28 +284,42 @@ web/
   builds them once with `python3 web/build.py`, which needs Rust, its WebAssembly target and
   `wasm-bindgen-cli` at the version of the crate's lock file; CI can publish them later
   (Phase 4).
-- **Opening the page:** `python3 -m http.server -d web/site`, then the address it prints.
+- **Opening the page:** serve the repository root, `python3 -m http.server 8000`, and open
+  `http://localhost:8000/web/site/`. Served from the root, the page's links to the explainer
+  and to `MODEL.md` work too.
+- **Links into the page:** `?example=ID` opens an example of the menu (the ids are the
+  conformance cases' names, such as `three-ends` or `hub-3d`), `?tab=kernel` or `?tab=cover` a
+  tab, and `?compute=kernel`, `minimum` or `greedy` computes it; `?nointro` skips the
+  introduction, which otherwise opens on a first visit.
 
-## The engine (agreed)
+## The engine (built)
 
 - **One object, `Playground`,** holding the library's mutable graph, undirected or directed.
-  Every edit is a call on it, and the page draws what it gives back.
+  Every edit is a call on it, and the page draws what it gives back: `load`, `reset`, `graph`,
+  `toJson`; `addVertex`, `moveVertex`, `removeVertex`, `addLink`, `removeLink`, `setDirected`,
+  `setDecimals`; `forest`, `components`, `kernel`, `kernelTest`, `minimumCover`, `greedyCover`.
 - **Text in, text out.** Lists cross as JSON text, numbers as decimal strings (coordinates) and
-  exact fractions (dead points, as `"40/17"`), so nothing is rounded on the way; the page
-  converts to floating point only to draw. A call that can fail returns `{"ok": false}` with
-  the library's message and its violations, as the conformance suite names them.
+  exact fractions (dead points, as `"40/17"`, with a floating-point copy for drawing only), so
+  nothing is rounded on the way. A call that can fail returns `{"ok": false}` with the
+  library's message and its violations, as the conformance suite names them.
 - **No panic reaches the browser:** a WebAssembly panic leaves the module unusable, so the
   engine checks every vertex id before the library sees it.
 - **The live queries run on the mutable graph** (the linear scan: a few milliseconds at most
-  at the page's sizes); the kernel and the covers on a frozen copy made for the call.
+  at the page's sizes); the kernel and the covers on a frozen copy made for the call. A cover
+  also says, for each vertex, the first of its beacons that attracts it, for the coloring.
 
-## Tests (agreed)
+## Tests (built)
 
-- **The engine:** `cargo test` in `web/engine/`, natively: the conformance cases through the
-  engine's own calls and JSON, so the shapes the page reads are checked against the suite.
-- **The page:** a self-test page, `site/test.html`, that loads the page's modules, drives them
-  (loading, editing, choosing a beacon, the kernel, a cover) and reports in the page; headless
-  Chrome runs it from the command line.
+- **The engine:** `cargo test` in `web/engine/`, natively: every case of the conformance
+  suite's attraction, kernel, component, cover and validation files through the engine's own
+  calls and JSON, so the shapes the page reads are checked against the suite; and the calls the
+  suite has no case for (failures, the kind, the decimals, saving).
+- **The page:** `index.html?selftest` runs `js/selftest.js` after the page starts. It drives the
+  page as a reader would, through pointer events on the drawing where it can (clicking,
+  dragging, linking, deleting, double-clicking, arrow keys, typed coordinates), checks the
+  state and the panel's words that follow, in 2D and 3D, and reports in the page and in its
+  title, "selftest: N passed, M failed". Headless Chrome runs it from the command line
+  (`web/README.md`).
 
 ## Still to design
 
