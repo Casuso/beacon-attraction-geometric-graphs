@@ -5,13 +5,14 @@
 //! A plain model of the graph follows each operation, and a brute force decides which violations
 //! the operation must report: those of the graph it would make, from the definition, with the
 //! `|r|²|s|² = (r·s)²` form of collinearity (the library uses 2×2 minors). No violations means
-//! the operation is accepted.
+//! the operation is accepted. Removing a vertex is never rejected; the operations after it are
+//! checked against the graph it leaves, renumbered, which tests that the validator follows.
 
 use std::collections::{BTreeSet, HashSet};
 
 use beacon_attraction::{
-    AttractionGraph, DirectedGeometricGraph, DirectedGraph, GeometricGraph, GraphError, Segment,
-    UndirectedGraph, Violation,
+    AttractionGraph, Decimal, DirectedGeometricGraph, DirectedGraph, GeometricGraph, GraphError,
+    Segment, UndirectedGraph, Violation,
 };
 use proptest::prelude::*;
 
@@ -36,6 +37,7 @@ enum Operation {
         u: u32,
         v: u32,
     },
+    RemoveVertex(u32),
 }
 
 /// `(dimension, decimals, spacing)`: round data at six decimals has spacing 10⁶.
@@ -67,8 +69,14 @@ fn operations(
     let move_vertex = (0..=9_u32, point()).prop_map(|(vertex, to)| Operation::Move { vertex, to });
     let remove = (0..=most, 0..=most).prop_map(|(u, v)| Operation::Remove { u, v });
     let removals = if arcs { 4 } else { 1 };
-    let operation =
-        prop_oneof![4 => add_vertex, 5 => add_link, 2 => move_vertex, removals => remove];
+    let remove_vertex = (0..=9_u32).prop_map(Operation::RemoveVertex);
+    let operation = prop_oneof![
+        4 => add_vertex,
+        5 => add_link,
+        2 => move_vertex,
+        removals => remove,
+        1 => remove_vertex,
+    ];
     prop::collection::vec(operation, 1..=30)
 }
 
@@ -199,6 +207,17 @@ fn move_violations(model: &Model, vertex: u32, position: &[i128]) -> HashSet<Vio
     violations
 }
 
+/// The links once `removed` is gone (MODEL.md §2, "Removing a vertex"): its own go, and every id
+/// above it takes the id one below its own.
+fn without(links: &BTreeSet<(u32, u32)>, removed: u32) -> BTreeSet<(u32, u32)> {
+    let shift = |v: u32| if v > removed { v - 1 } else { v };
+    links
+        .iter()
+        .filter(|&&(u, v)| u != removed && v != removed)
+        .map(|&(u, v)| (shift(u), shift(v)))
+        .collect()
+}
+
 /// The input text of a scaled coordinate: its original value.
 fn text(scaled: i128, decimals: u8) -> String {
     format!("{scaled}e-{decimals}")
@@ -243,6 +262,21 @@ impl Graph {
         match self {
             Graph::Undirected(g) => g.remove_edge(u, v),
             Graph::Directed(d) => d.remove_arc(u, v),
+        }
+    }
+
+    fn remove_vertex(&mut self, vertex: u32) {
+        match self {
+            Graph::Undirected(g) => g.remove_vertex(vertex),
+            Graph::Directed(d) => d.remove_vertex(vertex),
+        }
+    }
+
+    /// Every vertex's coordinates, in order.
+    fn positions(&self) -> Vec<Vec<Decimal>> {
+        match self {
+            Graph::Undirected(g) => (0..g.vertex_count()).map(|v| g.coordinates(v)).collect(),
+            Graph::Directed(d) => (0..d.vertex_count()).map(|v| d.coordinates(v)).collect(),
         }
     }
 
@@ -345,12 +379,31 @@ fn run(
                 let removed = graph.remove_link(*u, *v);
                 prop_assert_eq!(removed, model.links.remove(&model.link(*u, *v)));
             }
+            Operation::RemoveVertex(vertex) => {
+                if !model.has(*vertex) {
+                    continue;
+                }
+                graph.remove_vertex(*vertex);
+                model.points.remove(*vertex as usize);
+                model.links = without(&model.links, *vertex);
+            }
         }
-        // Afterwards the graph has the links of the model, rejected or not.
+        // Afterwards the graph has the positions and the links of the model, rejected or not.
         prop_assert_eq!(
             graph.links(),
             (model.points.len() as u32, model.links.clone())
         );
+        let positions: Vec<Vec<Decimal>> = model
+            .points
+            .iter()
+            .map(|point| {
+                point
+                    .iter()
+                    .map(|&x| text(x, decimals).parse().unwrap())
+                    .collect()
+            })
+            .collect();
+        prop_assert_eq!(graph.positions(), positions);
     }
     Ok(())
 }

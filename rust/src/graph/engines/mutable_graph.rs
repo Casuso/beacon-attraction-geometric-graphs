@@ -215,6 +215,38 @@ impl MutableGraph {
         true
     }
 
+    /// Removes a vertex and its links; every vertex above it takes the id one below its own, and
+    /// every link follows its vertices (MODEL.md §2, "Removing a vertex"). `O(V·d + E)`: every id
+    /// above it stored in the graph changes.
+    pub(crate) fn remove_vertex(&mut self, vertex: u32) {
+        self.check_vertex(vertex);
+
+        // Its links first, as any removal of a link: the arc count and the validator's segments
+        // follow. An undirected graph keeps no in-neighbor lists.
+        for v in self.out_neighbors[vertex as usize].clone() {
+            self.remove_arc(vertex, v);
+        }
+        if self.kind == GraphKind::Directed {
+            for u in self.in_neighbors[vertex as usize].clone() {
+                self.remove_arc(u, vertex);
+            }
+        }
+
+        // Then the vertex itself: the vertices above it move down one place, and the neighbor
+        // lists, which hold ids, lower those above it by one.
+        let start = vertex as usize * self.dimension;
+        self.coordinates.drain(start..start + self.dimension);
+        self.out_neighbors.remove(vertex as usize);
+        renumber(&mut self.out_neighbors, vertex);
+        if self.kind == GraphKind::Directed {
+            self.in_neighbors.remove(vertex as usize);
+            renumber(&mut self.in_neighbors, vertex);
+        }
+        if let Some(validator) = &mut self.validator {
+            validator.vertex_removed(vertex, &self.coordinates);
+        }
+    }
+
     /// A directed copy of this undirected graph, with the same vertex ids: each edge becomes its
     /// two arcs, one each way. It has the same positions and segments, so nothing is checked
     /// again; its validator learns them as they are, and it validates the copy's own changes
@@ -452,6 +484,15 @@ impl GraphView for MutableGraph {
 
 /// Removes `value` from `list`, moving the last entry into its place. `false` if it was not
 /// there.
+/// Lowers by one every id above `removed` in `lists`.
+fn renumber(lists: &mut [Vec<u32>], removed: u32) {
+    for list in lists {
+        for v in list.iter_mut().filter(|v| **v > removed) {
+            *v -= 1;
+        }
+    }
+}
+
 fn remove_from(list: &mut Vec<u32>, value: u32) -> bool {
     let Some(index) = list.iter().position(|&x| x == value) else {
         return false;

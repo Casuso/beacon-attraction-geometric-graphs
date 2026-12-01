@@ -156,6 +156,23 @@ impl GeometricGraph {
         self.engine.add_arc(u, v)
     }
 
+    /// Removes a vertex and its edges. Every vertex above it takes the id one below its own,
+    /// and every edge follows its vertices, so the ids stay `0` to `vertex_count() − 1`
+    /// (MODEL.md §2, "Removing a vertex"). An id kept from before may name another vertex after
+    /// it, or none; results and frozen copies made before keep their numbering. Removing a
+    /// vertex cannot make a graph invalid, so it is never rejected.
+    ///
+    /// A costly operation: every id above the vertex stored in the graph changes, so it costs
+    /// `O(V·d + E)`, where adding or removing an edge costs its degree. A graph that loses many
+    /// vertices is cheaper built again without them.
+    ///
+    /// # Panics
+    ///
+    /// If `vertex` is not a vertex of the graph.
+    pub fn remove_vertex(&mut self, vertex: u32) {
+        self.engine.remove_vertex(vertex);
+    }
+
     /// Removes the edge `u–v`: `true` if it existed. Removing an edge cannot make a graph
     /// invalid, so it is never rejected.
     ///
