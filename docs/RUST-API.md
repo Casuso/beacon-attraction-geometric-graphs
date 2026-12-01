@@ -279,8 +279,7 @@ g.is_in_component_kernel(11)
   trait, so each is compiled for its kind. Flags matter more here than in C#, since std's
   `HashSet` hashes with SipHash, so a mutable graph uses them for every search that may cover
   the graph: its `components()`, and `kernel()`'s search from vertex 0 and its candidates when
-  the component is the whole graph (C# still uses a hash set there). The hash sets left are in
-  TODO.md.
+  the component is the whole graph, as C#'s does. The hash sets left are in TODO.md.
 
 ## Covers (agreed)
 

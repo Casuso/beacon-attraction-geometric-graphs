@@ -22,7 +22,9 @@ namespace BeaconAttraction;
 /// A frozen graph keeps its components and the vertices reached by all of each
 /// (<see cref="ComponentTable"/>), so its kernel queries make no graph search, and the single
 /// tests return false at once for a beacon that is not a candidate. The mutable graph searches
-/// its components on each call.
+/// its components on each call: with one flag per vertex when the search may cover the whole
+/// graph (<see cref="Kernel(IGraphView, ParallelOptions?)"/>), and with a hash set for one
+/// component, which may be much smaller.
 /// </para>
 /// </remarks>
 internal static class Kernels
@@ -38,13 +40,26 @@ internal static class Kernels
             return [];
         }
 
-        var component = graph.Component(0);
-        if (component.Length < graph.VertexCount)
+        if (graph.KeptComponents is { } kept)
+        {
+            if (kept.ComponentCount > 1)
+            {
+                return [];   // disconnected
+            }
+
+            return Kernel(graph, kept.ComponentVertices(0), parallel);
+        }
+
+        // A mutable graph: the search from vertex 0 is expected to find every vertex, so it marks
+        // them with one flag each.
+        var found = new VertexFlags(graph.VertexCount);
+        var component = graph.AddReachable(0, forward: true, backward: graph.Kind == GraphKind.Directed, found);
+        if (component.Count < graph.VertexCount)
         {
             return [];   // disconnected
         }
 
-        return Kernel(graph, component, parallel);
+        return Kernel(graph, component.ToArray(), parallel);
     }
 
     /// <summary>The vertex kernel of the component containing <paramref name="vertex"/>, ascending.</summary>
@@ -239,7 +254,9 @@ internal static class Kernels
     /// <summary>
     /// The vertices of <paramref name="component"/> that can attract all of it: those that
     /// every vertex of it reaches. In an undirected graph that is all of it (it is connected).
-    /// A frozen directed graph keeps them; otherwise three graph searches find them.
+    /// A frozen directed graph keeps them; otherwise three graph searches find them, with one
+    /// flag per vertex when the component is the whole graph, and with hash sets when it may be
+    /// much smaller.
     /// </summary>
     private static ReadOnlyMemory<int> Candidates(IGraphView graph, ReadOnlyMemory<int> component)
     {
@@ -252,6 +269,15 @@ internal static class Kernels
         {
             var componentNumber = kept.ComponentNumber(component.Span[0]);
             return kept.ReachedByAll(componentNumber);
+        }
+
+        // The whole of a mutable graph: one flag per vertex.
+        if (component.Length == graph.VertexCount)
+        {
+            var foundFlags = new VertexFlags(graph.VertexCount);
+            var reachingLastFlags = new VertexFlags(graph.VertexCount);
+            var reachedFromLastFlags = new VertexFlags(graph.VertexCount);
+            return graph.ReachedByAll(component.Span, foundFlags, reachingLastFlags, reachedFromLastFlags);
         }
 
         // One component of a mutable graph, which may be much smaller than the graph: hash sets.
