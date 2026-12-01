@@ -13,7 +13,8 @@ definitions; ties and right angles follow R2, R3 and R9.
 ## Future (not v1)
 - [ ] Neighbor index thresholds and leaf sizes (`docs/CSHARP-API.md`, "Scanning small
       vertices"): measured on Arm64 (Apple M1 Pro) in `Int128` and `BigInteger`, from 2D to 6D
-      (2026-11-24), and kept. Still to measure on x64, which needs a native x64 machine,
+      (2026-11-24), and kept. Rust's are Arm64 only too (`docs/RUST-API.md`, "Measured").
+      Still to measure on x64, which needs a native x64 machine,
       such as the CI runners of Phase 4: Rosetta 2 on Apple Silicon translates x64 code, so
       it would time the translator.
 
@@ -28,54 +29,6 @@ What the C# version has and the Python one does not yet. (Precomputed steps: don
   queries belong to the Rust-backed package (`PLAN.md`, "Later options"). To revisit only if
   a later Python scales the measurement (`python/benchmarks/free_threading.py`) much
   better.
-
-## Rust (open)
-
-What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md`, "Rust";
-`docs/RUST-API.md`, "Measured").
-
-- [x] **The parallel 2D tree gains little: measured, and left as is (2026-11-29).** It runs 1.1
-      to 1.7 times faster on eight threads on `king-grid-90k`, where C#'s runs 3.6 times faster;
-      the 3D trees gain 4 to 6 times, as C#'s. A timed copy of the search, since removed, showed:
-      - **The parallel passes are three quarters of the time** (11.6 of 15.3 ms on eight
-        threads): one per level, 128 levels of a median of 695 vertices, about 100 µs of work
-        each.
-      - **The other threads join each pass about 45 µs after it starts** (90th percentile:
-        62 µs). Rayon's idle workers go to sleep after 33 yields, a few microseconds here, and
-        the merge between two levels alone takes about 15 µs. Wider levels absorb the delay:
-        the passes gain 2.1 times at a median of 2,055 vertices (`king-grid-1m`), 4 times at
-        3,458 (`grid-3d-64k`).
-      - **Not the cause:** false sharing (claims and steps on cache lines of their own changed
-        nothing), the list of children per vertex (a buffer per thread saved at most 5%), the
-        final sort (0.6 ms) and the sequential start (1.1 ms).
-
-      Rayon has no setting for when its workers sleep (`ROUNDS_UNTIL_SLEEPY`, a constant of
-      rayon-core), and patching it would not reach the crate's users. The fix would be one
-      parallel region for the whole phase, its threads spinning between levels. It is safe only
-      if the calling thread never waits for a helper to start: a barrier that needs every thread
-      can deadlock two queries sharing a pool. Left as is: about twice the code of today's
-      phase, for about 10 ms on a 2D grid of 90,000 vertices. C#'s array of next vertices
-      (`docs/research/parallel-benchmarks.md`, section 9, variant 2) alone would save 2 to 3 ms
-      of the 15.
-- [ ] **A query's hand-off costs about 13 µs** (`run_with` into the pool of `threads(n)`), so a
-      `_with` query on a small graph is slower than the plain one. With
-      `ParallelOptions::default()` there is no hand-off per query, but rayon hands off each
-      parallel loop run from outside a pool on its own. To weigh: handing off at a query's
-      first parallel loop only, and once per query for `default()` too.
-- [ ] **Freezing takes 1.1 to 1.5 times C#'s time on one thread.** The angular sort and the
-      tree arrangement build a direction vector on the heap for every neighbor; to measure,
-      then try the directions in place.
-- [ ] **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices). A frozen
-      copy now keeps its components (2026-11-30), so its kernel makes no graph search, and a
-      directed graph with no vertex reached by all tests no candidate. What remains is where
-      every vertex is a candidate, as in an undirected graph: each candidate makes a search of
-      its own, and a Rust search allocates its buffers; one search per thread, retargeted for
-      each candidate, would allocate once. To measure.
-- [ ] **A mutable graph's component searches hash with SipHash**, std's default:
-      `component_kernel` and `is_in_component_kernel` mark the vertices of the component in a
-      `HashSet`. A multiplicative hasher, about fifteen lines in the crate and no new
-      dependency, would hash a vertex with one multiplication. To measure.
-- [ ] **x64:** Rust's measurements are Arm64 (Apple M1 Pro) only, as C#'s (Future, above).
 
 ## Possible features (low priority)
 
@@ -113,6 +66,54 @@ Ideas that could make queries faster, not planned.
   property tests against the sequential tree, and a measured trigger. It pays only for
   graphs with long chains (paths, cycles, polygons, spirals); the scenarios' large trees
   have wide levels and already gain 3.5 to 8.5×.
+
+### Rust
+
+What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md`, "Rust";
+`docs/RUST-API.md`, "Measured").
+
+- **A parallel 2D tree whose threads stay awake between levels.** Rust's parallel 2D tree
+  runs 1.1 to 1.7 times faster on eight threads on `king-grid-90k`, where C#'s runs 3.6
+  times faster; the 3D trees gain 4 to 6 times, as C#'s. A timed copy of the search, since
+  removed, showed (2026-11-29):
+  - **The parallel passes are three quarters of the time** (11.6 of 15.3 ms on eight
+    threads): one per level, 128 levels of a median of 695 vertices, about 100 µs of work
+    each.
+  - **The other threads join each pass about 45 µs after it starts** (90th percentile:
+    62 µs). Rayon's idle workers go to sleep after 33 yields, a few microseconds here, and
+    the merge between two levels alone takes about 15 µs. Wider levels absorb the delay: the
+    passes gain 2.1 times at a median of 2,055 vertices (`king-grid-1m`), 4 times at 3,458
+    (`grid-3d-64k`).
+  - **Not the cause:** false sharing (claims and steps on cache lines of their own changed
+    nothing), the list of children per vertex (a buffer per thread saved at most 5%), the
+    final sort (0.6 ms) and the sequential start (1.1 ms).
+
+  Rayon has no setting for when its workers sleep (`ROUNDS_UNTIL_SLEEPY`, a constant of
+  rayon-core), and patching it would not reach the crate's users. The fix would be one
+  parallel region for the whole phase, its threads spinning between levels. It is safe only
+  if the calling thread never waits for a helper to start: a barrier that needs every thread
+  can deadlock two queries sharing a pool. Left as is: about twice the code of today's phase,
+  for about 10 ms on a 2D grid of 90,000 vertices. C#'s array of next vertices
+  (`docs/research/parallel-benchmarks.md`, section 9, variant 2) alone would save 2 to 3 ms
+  of the 15.
+- **A query's hand-off costs about 13 µs** (`run_with` into the pool of `threads(n)`), so a
+  `_with` query on a small graph is slower than the plain one. With
+  `ParallelOptions::default()` there is no hand-off per query, but rayon hands off each
+  parallel loop run from outside a pool on its own. To weigh: handing off at a query's first
+  parallel loop only, and once per query for `default()` too.
+- **Freezing takes 1.1 to 1.5 times C#'s time on one thread.** The angular sort and the tree
+  arrangement build a direction vector on the heap for every neighbor; to measure, then try
+  the directions in place.
+- **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices). A frozen
+  copy now keeps its components (2026-11-30), so its kernel makes no graph search, and a
+  directed graph with no vertex reached by all tests no candidate. What remains is where
+  every vertex is a candidate, as in an undirected graph: each candidate makes a search of
+  its own, and a Rust search allocates its buffers; one search per thread, retargeted for
+  each candidate, would allocate once. To measure.
+- **A mutable graph's component searches hash with SipHash**, std's default:
+  `component_kernel` and `is_in_component_kernel` mark the vertices of the component in a
+  `HashSet`. A multiplicative hasher, about fifteen lines in the crate and no new dependency,
+  would hash a vertex with one multiplication. To measure.
 
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
