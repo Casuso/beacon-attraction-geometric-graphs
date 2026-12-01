@@ -18,8 +18,16 @@ design, written top to bottom: the features first, then the page, the engine and
   thread pool. Whether rayon compiles and stays out of the way in the browser is checked
   first.
 - **No time limits.** `std::time::Instant` panics in the browser, and the crate reads it only
-  for a cover's time limit (`rust/src/cover/covers.rs`). The page passes none, and a long
-  query is stopped another way (see "Still to design").
+  for a cover's time limit (`rust/src/cover/covers.rs`). The page passes none.
+- **One thread.** The graph, its edits and every query run on the page's own thread, with no
+  Web Worker. A WebAssembly call cannot be interrupted while it runs, so the page does not
+  respond until Kernel or Cover is done: it shows "Computing…" and lets the browser paint
+  it first, and it offers the minimum cover only up to a size, measured once the engine runs
+  (larger graphs get the greedy cover). A worker can come later if long queries need one; the
+  engine's calls would not change.
+- **It compiles:** `cargo build --target wasm32-unknown-unknown` builds the crate, rayon
+  included (2026-12-01). That rayon stays idle in the browser, where only the plain calls run,
+  is checked with the first page.
 
 ## Features (agreed)
 
@@ -134,8 +142,8 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 - **Computed covers:** `minimum_cover(None)` for small graphs, `greedy_cover(None)` for larger
   ones. Their beacons are marked, each vertex is colored by a beacon that attracts it, and the
   panel shows the size, the lower bound and whether the cover is optimal.
-- **Stopping:** the exact cover can take long on a few hundred vertices, so a running query has
-  a Stop button (see "Still to design").
+- **Size:** the exact cover can take long, and the page cannot stop a running query (one
+  thread, above), so the minimum cover is offered only up to a size; the greedy cover always.
 
 ### 8. The view: zoom, pan and 3D
 
@@ -233,8 +241,8 @@ playground graph with beacon 0:
     colors each vertex by its end and draws each step as an arrow. Live while dragging.
   - **Kernel:** Compute; the kernel, or why it is empty; the components, each with its kernel;
     a test of one vertex. The canvas highlights the kernel and outlines the components.
-  - **Cover:** Minimum and Greedy, Stop while one runs; the size, the lower bound and whether
-    it is optimal. The canvas marks the beacons and colors each vertex by a beacon that
+  - **Cover:** Minimum (up to a size) and Greedy, "Computing…" while one runs; the size, the
+    lower bound and whether it is optimal. The canvas marks the beacons and colors each vertex by a beacon that
     attracts it.
 
   Kernel and Cover compute when asked and are cleared when the graph changes.
@@ -244,13 +252,51 @@ playground graph with beacon 0:
   vertices. In 3D, far elements are fainter, and a dragged vertex drops a line to a ground
   grid.
 
+## The files (agreed)
+
+```
+web/
+├── README.md          how to build, open and test
+├── build.py           builds the engine into site/pkg/ and writes site/examples.json
+├── engine/            the wrapper crate: the Rust crate for the browser, through wasm-bindgen
+│   ├── Cargo.toml     depends on ../../rust by path; a cdylib for the browser, an rlib for tests
+│   ├── src/
+│   └── tests/
+└── site/              the static page: everything a server or GitHub Pages serves
+    ├── index.html
+    ├── style.css
+    ├── js/            plain ES modules: no framework, no bundler
+    ├── examples.json  generated: the example graphs, from conformance/
+    └── pkg/           generated: the built engine (.wasm and its JavaScript glue)
+```
+
+- **Built files are not committed:** `site/pkg/` and `site/examples.json` are generated. A clone
+  builds them once with `python3 web/build.py`, which needs Rust, its WebAssembly target and
+  `wasm-bindgen-cli` at the version of the crate's lock file; CI can publish them later
+  (Phase 4).
+- **Opening the page:** `python3 -m http.server -d web/site`, then the address it prints.
+
+## The engine (agreed)
+
+- **One object, `Playground`,** holding the library's mutable graph, undirected or directed.
+  Every edit is a call on it, and the page draws what it gives back.
+- **Text in, text out.** Lists cross as JSON text, numbers as decimal strings (coordinates) and
+  exact fractions (dead points, as `"40/17"`), so nothing is rounded on the way; the page
+  converts to floating point only to draw. A call that can fail returns `{"ok": false}` with
+  the library's message and its violations, as the conformance suite names them.
+- **No panic reaches the browser:** a WebAssembly panic leaves the module unusable, so the
+  engine checks every vertex id before the library sees it.
+- **The live queries run on the mutable graph** (the linear scan: a few milliseconds at most
+  at the page's sizes); the kernel and the covers on a frozen copy made for the call.
+
+## Tests (agreed)
+
+- **The engine:** `cargo test` in `web/engine/`, natively: the conformance cases through the
+  engine's own calls and JSON, so the shapes the page reads are checked against the suite.
+- **The page:** a self-test page, `site/test.html`, that loads the page's modules, drives them
+  (loading, editing, choosing a beacon, the kernel, a cover) and reports in the page; headless
+  Chrome runs it from the command line.
+
 ## Still to design
 
 - **The page on a phone.**
-- **The engine:** the wrapper crate's calls, in what form graphs and results cross to
-  JavaScript, and running in a Web Worker, so that a long query never freezes the page and
-  Stop ends the worker.
-- **The build and hosting:** the WebAssembly target and wasm-bindgen, where the built files
-  live (committed, or built by CI and published to GitHub Pages), and how to open the page
-  from a clone.
-- **Tests:** the engine's answers against the conformance cases, and the page's behavior.
