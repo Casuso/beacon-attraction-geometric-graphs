@@ -43,7 +43,7 @@ def is_in_kernel(view: GraphView, beacon: int) -> bool:
     kept components, ``False`` at once when the graph is disconnected or some vertex does not
     reach the beacon."""
     kept = view.kept_components
-    if kept is not None and (kept.component_count > 1 or not kept.is_reached_by_all(beacon)):
+    if kept is not None and (kept.component_count > 1 or not kept._is_reached_by_all(beacon)):
         return False  # disconnected, or some vertex does not reach the beacon
     return _passes(view.index.search(beacon), beacon, view.vertices_by_out_degree())
 
@@ -52,7 +52,7 @@ def is_in_component_kernel(view: GraphView, beacon: int) -> bool:
     """Whether ``beacon`` is in the kernel of its own component. With kept components, ``False``
     at once when some vertex of its component does not reach the beacon."""
     kept = view.kept_components
-    if kept is not None and not kept.is_reached_by_all(beacon):
+    if kept is not None and not kept._is_reached_by_all(beacon):
         return False  # some vertex of its component does not reach the beacon
     witnesses = by_out_degree(view.out_neighbors, component(view, beacon))
     return _passes(view.index.search(beacon), beacon, witnesses)
@@ -120,7 +120,7 @@ def _candidates(view: GraphView, vertices: Sequence[int]) -> Sequence[int]:
     kept = view.kept_components
     if kept is not None:
         component_number = kept.component_number(vertices[0])
-        return kept.reached_by_all(component_number)
+        return kept._reached_by_all_of(component_number)
     found: set[int] = set()
     reaching_last: set[int] = set()
     reached_from_last: set[int] = set()

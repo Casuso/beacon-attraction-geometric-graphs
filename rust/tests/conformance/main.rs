@@ -10,6 +10,7 @@ use libtest_mimic::{Arguments, Trial};
 mod json;
 
 mod attraction;
+mod components;
 mod covers;
 mod graphs;
 mod kernels;
@@ -21,6 +22,7 @@ fn main() {
         validation::trials(),
         attraction::trials(),
         kernels::trials(),
+        components::trials(),
         covers::trials(),
     ]
     .into_iter()

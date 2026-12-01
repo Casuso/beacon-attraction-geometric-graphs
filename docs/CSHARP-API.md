@@ -136,7 +136,7 @@ public interface IAttractionGraph                     // what all four classes s
     int Decimals { get; }
     int VertexCount { get; }
     IReadOnlyList<decimal> Coordinates(int vertex);   // original units
-    // and the attraction and kernel queries ("Attraction" and "Kernel", below)
+    // and the components, attraction and kernel queries ("Components", "Attraction" and "Kernel", below)
 }
 
 public interface IGeometricGraph : IAttractionGraph
@@ -213,9 +213,11 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   `ComponentVertices(c)` and `ReachedByAll(c)` give component `c`'s runs as views of the
   table's arrays (`ReadOnlyMemory<int>`), so reading copies nothing; a caller that needs its
   own array copies the view. Two vertices are in the same component when their numbers are
-  equal, and the graph is connected when it has one component. The graph searches'
-  `Component(v)` and `Components()` give these views on a frozen copy. The mutable graph,
-  whose components change with every link, finds them by graph searches on each call.
+  equal, and the graph is connected when it has one component. The public `Components()`
+  ("Components", below) returns this table, without its reached-by-all members, which stay
+  internal; the internal graph search `Component(v)` gives a view of one component on a
+  frozen copy. The mutable graph, whose components change with every link, builds a new
+  table on each call of `Components()`, and its kernel queries search on each call.
   Building the table makes `ToFrozen` up to 10% slower on one thread for an undirected graph,
   and 50 to 70% for a directed one, whose table also needs the three searches of each
   component. On eight threads, as the table is built on one, a directed freeze takes 2.2 to
@@ -397,6 +399,32 @@ All of a forest's trees at once: `Enumerable.Range(0, f.Nexts.Count).GroupBy(f.E
 - Each query records the graph's version and throws `InvalidOperationException` if the
   graph changed while it ran.
 - An internal reference mode forces `BigInteger`, for the property tests.
+
+## Components
+
+```csharp
+ComponentTable components = graph.Components();
+int count = components.ComponentCount;                     // 3, numbered 0, 1 and 2
+int c = components.ComponentNumber(11);                    // 2: the number of 11's component
+ReadOnlyMemory<int> vertices = components.ComponentVertices(c);   // [10, 11, 12], ascending
+bool together = components.ComponentNumber(3) == components.ComponentNumber(8);   // true
+```
+
+(The conformance case `components-mixed`: the playground graph, an isolated vertex and a
+three-vertex path.) The components of MODEL.md §6, weakly connected in a directed graph,
+numbered from 0 in the order of their smallest vertex; `Components()` is on
+`IAttractionGraph`, so all four classes have it.
+
+- **A frozen copy** returns the table it keeps (`ToFrozen`, "Identity" above), in `O(1)`. Each
+  read is `O(1)`, and `ComponentVertices(c)` is a view of the table's array, so reading copies
+  nothing; a caller that needs its own array copies the view (`.ToArray()`).
+- **A mutable graph** builds a new table on each call, `O(V + E)`. Later changes to the graph
+  leave it as it was: it describes the graph when it was built.
+- **The connected test** is `ComponentCount == 1`; the empty graph has no components.
+- **Unknown arguments:** `ComponentNumber(v)` of no vertex, and `ComponentVertices(c)` of no
+  component, throw `ArgumentOutOfRangeException`.
+- **`ComponentTable`** is public, its constructor and its reached-by-all members internal:
+  those are the kernel's candidates ("Identity" above), not a property of the components.
 
 ## Kernel
 

@@ -85,6 +85,8 @@ internal sealed class HubGraph : IGraphView
 
     public ComponentTable? KeptComponents => null;
 
+    public ComponentTable Components() => new(this);
+
     /// <summary>The first beacon; the beacons are the last vertices.</summary>
     public int FirstBeacon { get; }
 

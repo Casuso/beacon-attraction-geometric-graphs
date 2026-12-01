@@ -1,5 +1,6 @@
 //! What every graph shares (C#'s `IAttractionGraph`): its vertices, and every query.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use self::sealed::EngineRef;
@@ -7,6 +8,7 @@ use crate::attraction::queries;
 use crate::attraction::results::{AttractionForest, AttractionPath, AttractionTree};
 use crate::cover::covers;
 use crate::cover::results::Cover;
+use crate::graph::engines::ComponentTable;
 use crate::graph::engines::GraphView;
 use crate::kernel::kernels;
 use crate::numerics::decimal::Decimal;
@@ -178,6 +180,17 @@ pub trait AttractionGraph: sealed::Sealed {
             view.check_vertex(beacon);
             run_with(parallel, || queries::forest(view, beacon, Some(parallel)))
         })
+    }
+
+    /// The components (MODEL.md §6), weakly connected in a directed graph: numbered from 0 in the
+    /// order of their smallest vertex, each with its vertices ascending. A frozen graph lends the
+    /// table it keeps, in `O(1)`; a mutable graph finds them on each call, in `O(V + E)`, and its
+    /// table, owned, describes the graph as it was then.
+    fn components(&self) -> Cow<'_, ComponentTable> {
+        match self.engine().0 {
+            EngineRef::Mutable(engine) => Cow::Owned(ComponentTable::new(engine)),
+            EngineRef::Frozen(engine) => Cow::Borrowed(engine.component_table()),
+        }
     }
 
     /// The vertex kernel (MODEL.md §6): the vertices that attract every vertex, ascending. Empty

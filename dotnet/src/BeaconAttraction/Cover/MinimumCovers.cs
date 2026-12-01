@@ -48,11 +48,11 @@ internal static class MinimumCovers
         // Each component writes only its own cover. Their costs differ a lot, from an isolated
         // vertex to a component that needs the search, so the loop goes parallel from two.
         var components = graph.Components();
-        var covers = new Cover[components.Length];
+        var covers = new Cover[components.ComponentCount];
         ParallelLoop.For(
-            components.Length,
+            components.ComponentCount,
             shared,
-            i => covers[i] = ComponentCover(graph, components[i], start, limit, shared),
+            i => covers[i] = ComponentCover(graph, components.ComponentVertices(i), start, limit, shared),
             minParallelCount: 2);
 
         var beacons = covers.SelectMany(cover => cover.Beacons);

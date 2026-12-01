@@ -33,6 +33,7 @@ pub use cover::results::Cover;
 pub use graph::attraction_graph::AttractionGraph;
 pub use graph::directed_geometric_graph::DirectedGeometricGraph;
 pub use graph::directed_graph::{Arcs, DirectedGraph};
+pub use graph::engines::component_table::ComponentTable;
 pub use graph::errors::{GraphError, Violation};
 pub use graph::frozen_directed_geometric_graph::FrozenDirectedGeometricGraph;
 pub use graph::frozen_geometric_graph::FrozenGeometricGraph;

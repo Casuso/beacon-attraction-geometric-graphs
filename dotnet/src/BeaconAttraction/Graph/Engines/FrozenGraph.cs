@@ -161,6 +161,8 @@ internal sealed class FrozenGraph : IGraphView
         return Attraction.Forest(this, beacon, parallel);
     }
 
+    public ComponentTable Components() => _components;
+
     public IReadOnlyList<int> Kernel(ParallelOptions? parallel) => Kernels.Kernel(this, parallel);
 
     public bool IsInKernel(int beacon, ParallelOptions? parallel)

@@ -15,6 +15,7 @@ from beacon_attraction._attraction.results import (
     StuckReason,
 )
 from beacon_attraction._cover.cover import Cover
+from beacon_attraction._graph.component_table import ComponentTable
 from beacon_attraction._graph.graphs import (
     AttractionGraph,
     DirectedGeometricGraph,
@@ -42,6 +43,7 @@ __all__ = [
     "AttractionTree",
     "BeaconEnd",
     "CoincidentVertices",
+    "ComponentTable",
     "Cover",
     "DeadPointEnd",
     "DeadVertexEnd",

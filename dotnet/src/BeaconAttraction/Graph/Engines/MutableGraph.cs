@@ -322,6 +322,8 @@ internal sealed class MutableGraph : IGraphView
         return Unchanged(Version, Attraction.Forest(this, beacon, parallel));
     }
 
+    public ComponentTable Components() => Unchanged(Version, new ComponentTable(this));
+
     public IReadOnlyList<int> Kernel(ParallelOptions? parallel) => Unchanged(Version, Kernels.Kernel(this, parallel));
 
     public bool IsInKernel(int beacon, ParallelOptions? parallel)

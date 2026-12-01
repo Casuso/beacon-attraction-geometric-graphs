@@ -4,10 +4,11 @@ using static BeaconAttraction.Tests.Properties.AttractionChecks;
 namespace BeaconAttraction.Tests.Properties;
 
 /// <summary>
-/// The components a frozen graph keeps (MODEL.md §9, "Components") match their definition on
-/// random graphs, and the mutable graph's searches find the same ones. A vertex's component is
-/// every vertex joined to it, the arcs taken either way; the vertices reached by all of a
-/// component are those of it that every vertex of it reaches along the arcs.
+/// The components (MODEL.md §6), from the mutable graph and from its frozen copy, which keeps
+/// them (§9, "Components"), match their definition on random graphs, and the mutable graph's
+/// search of one vertex's component finds the same one. A vertex's component is every vertex
+/// joined to it, the arcs taken either way; the vertices reached by all of a component are
+/// those of it that every vertex of it reaches along the arcs.
 /// </summary>
 public class ComponentProperties
 {
@@ -16,24 +17,28 @@ public class ComponentProperties
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
-    public void Undirected_KeptComponents_MatchTheirDefinition(int dimension)
+    public void Undirected_Components_MatchTheirDefinition(int dimension)
     {
         RandomGraphs.Undirected(dimension).Sample(g =>
         {
-            MatchTheirDefinition(g.ToFrozen().Engine.KeptComponents, g.VertexCount, g.Neighbors, g.Neighbors);
-            AssertSameComponents(g.ToFrozen().Engine, g.Engine);
+            var frozen = g.ToFrozen();
+            MatchTheirDefinition(g.Components(), g.VertexCount, g.Neighbors, g.Neighbors);
+            MatchTheirDefinition(frozen.Components(), g.VertexCount, g.Neighbors, g.Neighbors);
+            AssertSameComponents(frozen.Engine, g.Engine);
         }, iter: Iterations);
     }
 
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
-    public void Directed_KeptComponents_MatchTheirDefinition(int dimension)
+    public void Directed_Components_MatchTheirDefinition(int dimension)
     {
         RandomGraphs.Directed(dimension).Sample(d =>
         {
-            MatchTheirDefinition(d.ToFrozen().Engine.KeptComponents, d.VertexCount, d.OutNeighbors, d.InNeighbors);
-            AssertSameComponents(d.ToFrozen().Engine, d.Engine);
+            var frozen = d.ToFrozen();
+            MatchTheirDefinition(d.Components(), d.VertexCount, d.OutNeighbors, d.InNeighbors);
+            MatchTheirDefinition(frozen.Components(), d.VertexCount, d.OutNeighbors, d.InNeighbors);
+            AssertSameComponents(frozen.Engine, d.Engine);
         }, iter: Iterations);
     }
 
@@ -65,13 +70,14 @@ public class ComponentProperties
         Assert.Equal(components, Enumerable.Range(0, table.ComponentCount).Select(c => table.ComponentVertices(c).ToArray()));
     }
 
-    /// <summary>The frozen graph reads the components that the mutable graph searches.</summary>
+    /// <summary>
+    /// The frozen graph gives the components it keeps, and the mutable graph's search of each
+    /// vertex's component finds the same one.
+    /// </summary>
     private static void AssertSameComponents(FrozenGraph frozen, MutableGraph mutable)
     {
         Assert.Null(mutable.KeptComponents);
-        Assert.Equal(
-            frozen.Components().Select(component => component.ToArray()),
-            mutable.Components().Select(component => component.ToArray()));
+        Assert.Same(frozen.KeptComponents, frozen.Components());
         for (var v = 0; v < mutable.VertexCount; v++)
         {
             Assert.Equal(frozen.Component(v).ToArray(), mutable.Component(v).ToArray().Order());

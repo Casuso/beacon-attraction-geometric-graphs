@@ -1,7 +1,8 @@
-//! The components a frozen graph keeps (MODEL.md §9, "Components"; conformance/PROPERTIES.md,
-//! "Frozen copies and neighbor indexes"): the worked example of `ComponentTable`, and the property
-//! that the kept components match their definition on random small graphs, and that a mutable
-//! graph's searches find the same ones. A vertex's component is every vertex joined to it, the
+//! The components of a graph (MODEL.md §6) and those a frozen graph keeps (§9, "Components";
+//! conformance/PROPERTIES.md, "Frozen copies and neighbor indexes"): the worked example of
+//! `ComponentTable`, the public `components()`, and the property that the components, from the
+//! mutable graph and from its frozen copy, match their definition on random small graphs, and
+//! that a mutable graph's searches find the same ones. A vertex's component is every vertex joined to it, the
 //! arcs taken either way; the vertices reached by all of a component are those of it that every
 //! vertex of it reaches along the arcs.
 
@@ -96,6 +97,50 @@ fn a_mutable_graph_keeps_no_components_and_searches_the_same_ones() {
     assert!(matches!(frozen.component(6), Cow::Borrowed(_)));
 }
 
+#[test]
+fn components_lend_a_frozen_copys_table_and_build_one_for_a_mutable_graph() {
+    let d = three_components();
+    let f = d.to_frozen();
+
+    assert!(matches!(f.components(), Cow::Borrowed(_)));
+    assert!(std::ptr::eq(f.components().as_ref(), kept(&f.engine)));
+    let table = d.components();
+    assert!(matches!(table, Cow::Owned(_)));
+    assert_eq!(table.as_ref(), kept(&f.engine));
+    let numbers: Vec<u32> = (0..8).map(|v| table.component_number(v)).collect();
+    assert_eq!(numbers, [0, 1, 0, 2, 1, 0, 2, 2]);
+}
+
+#[test]
+fn a_mutable_graphs_table_stays_as_it_was_when_the_graph_changes() {
+    let mut d = three_components();
+    let table = d.components().into_owned();
+
+    d.add_arc(5, 1).unwrap(); // joins the first two components
+    d.add_vertex([40, 40]).unwrap();
+
+    assert_eq!(table.component_count(), 3);
+    assert_eq!(table.component_vertices(1), [1, 4]);
+    let now = d.components();
+    assert_eq!(now.component_count(), 3); // {0, 1, 2, 4, 5}, {3, 6, 7} and {8}
+    assert_eq!(now.component_vertices(0), [0, 1, 2, 4, 5]);
+}
+
+#[test]
+#[should_panic(expected = "vertex 8 does not exist")]
+fn an_unknown_vertex_panics() {
+    three_components().components().component_number(8);
+}
+
+#[test]
+#[should_panic(expected = "component 3 does not exist")]
+fn an_unknown_component_number_panics() {
+    three_components()
+        .to_frozen()
+        .components()
+        .component_vertices(3);
+}
+
 /// The street of MODEL.md §6, result 5, with a fourth vertex joined to it by an arc out of it:
 /// the sink part is then `{3}`, so a frozen copy answers `false` at once for the street's
 /// vertices, and the mutable graph, which tests them, agrees.
@@ -131,13 +176,29 @@ fn reached(start: u32, linked: impl Fn(u32) -> Vec<u32>) -> BTreeSet<u32> {
     seen
 }
 
-/// The frozen copy of `mutable` keeps the components of the definition, found here by brute
-/// force, and `mutable`'s searches find the same ones.
+/// The frozen copy of `mutable` keeps the components of the definition, and a table built from
+/// `mutable`, as its `components()` builds one, holds them too; `mutable`'s searches find the same
+/// ones.
 fn check_kept_components(mutable: &MutableGraph) -> Result<(), TestCaseError> {
     let frozen = FrozenGraph::new(mutable);
-    let table = kept(&frozen);
     prop_assert!(mutable.kept_components().is_none());
+    check_table(mutable, kept(&frozen))?;
+    check_table(mutable, &ComponentTable::new(mutable))?;
 
+    // The mutable graph's searches find the same components.
+    prop_assert_eq!(mutable.components(), frozen.components());
+    for v in 0..mutable.vertex_count() {
+        let mut component = mutable.component(v).into_owned();
+        component.sort_unstable();
+        let kept_component = frozen.component(v);
+        prop_assert_eq!(component, kept_component.as_ref());
+    }
+    Ok(())
+}
+
+/// `table` holds the components of `mutable` and the vertices reached by all of each, found here
+/// by brute force.
+fn check_table(mutable: &MutableGraph, table: &ComponentTable) -> Result<(), TestCaseError> {
     let n = mutable.vertex_count();
     let reached_from: Vec<BTreeSet<u32>> = (0..n)
         .map(|u| reached(u, |w| mutable.out_neighbors(w).to_vec()))
@@ -170,21 +231,12 @@ fn check_kept_components(mutable: &MutableGraph) -> Result<(), TestCaseError> {
         .map(|c| table.component_vertices(c).to_vec())
         .collect();
     prop_assert_eq!(numbered, found);
-
-    // The mutable graph's searches find the same components.
-    prop_assert_eq!(mutable.components(), frozen.components());
-    for v in 0..n {
-        let mut component = mutable.component(v).into_owned();
-        component.sort_unstable();
-        let kept_component = frozen.component(v);
-        prop_assert_eq!(component, kept_component.as_ref());
-    }
     Ok(())
 }
 
 proptest! {
     #[test]
-    fn kept_components_match_their_definition(g in small(2), h in small(3), d in small_directed(2), e in small_directed(3)) {
+    fn components_match_their_definition(g in small(2), h in small(3), d in small_directed(2), e in small_directed(3)) {
         for mutable in [&g.engine, &h.engine, &d.engine, &e.engine] {
             check_kept_components(mutable)?;
         }

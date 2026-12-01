@@ -53,6 +53,11 @@ pub(crate) struct FrozenGraph {
 }
 
 impl FrozenGraph {
+    /// The components it keeps, which `components()` lends.
+    pub(crate) fn component_table(&self) -> &ComponentTable {
+        &self.components
+    }
+
     /// A frozen copy of `source`, with the neighbor index of its dimension: the circular order in
     /// 2D, the cone k-d tree from 3D, the linear scan in 1D (MODEL.md §7). Each vertex's
     /// out-neighbors are put in the order the index searches.

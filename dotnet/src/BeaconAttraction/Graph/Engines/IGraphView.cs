@@ -53,6 +53,12 @@ internal interface IGraphView
     /// components change with every link, so its queries search them on each call.
     /// </summary>
     ComponentTable? KeptComponents { get; }
+
+    /// <summary>
+    /// The components of the graph: the kept ones of a frozen graph, or for the mutable graph a
+    /// table built on each call, <c>O(V + E)</c>.
+    /// </summary>
+    ComponentTable Components();
 }
 
 /// <summary>
@@ -135,35 +141,6 @@ internal static class GraphViewExtensions
         return component.ToArray();
     }
 
-    /// <summary>
-    /// Every component of the graph, each with its vertices ascending, in the order of their
-    /// smallest vertex. A frozen graph gives views of the components it keeps, and copies
-    /// nothing. The mutable graph searches them, with one flag per vertex: the searches cover the
-    /// whole graph.
-    /// </summary>
-    public static ReadOnlyMemory<int>[] Components(this IGraphView graph)
-    {
-        if (graph.KeptComponents is { } kept)
-        {
-            return [.. Enumerable.Range(0, kept.ComponentCount).Select(kept.ComponentVertices)];
-        }
-
-        var found = new VertexFlags(graph.VertexCount);
-        var components = new List<ReadOnlyMemory<int>>();
-        for (var v = 0; v < graph.VertexCount; v++)
-        {
-            if (found.Contains(v))
-            {
-                continue;
-            }
-
-            var component = graph.AddReachable(v, forward: true, backward: graph.Kind == GraphKind.Directed, found);
-            component.Sort();
-            components.Add(component.ToArray());
-        }
-
-        return [.. components];
-    }
 
     /// <summary>
     /// Adds <paramref name="start"/> to <paramref name="found"/>, which does not hold it yet,

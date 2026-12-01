@@ -1,4 +1,5 @@
-"""The components a frozen copy finds once and keeps: the counterpart of C#'s ``ComponentTable``."""
+"""The components of a graph, which ``components()`` gives and a frozen copy keeps: the counterpart
+of C#'s ``ComponentTable``."""
 
 from bisect import bisect_left
 from collections.abc import Sequence
@@ -8,16 +9,21 @@ from beacon_attraction._graph.view import GraphView
 
 
 class ComponentTable:
-    """The components of a graph, which a frozen copy finds once and keeps (MODEL.md §9,
-    "Components"): the number of each vertex's component, the vertices of each component, and
-    the vertices reached by all of each component, those that every vertex of it reaches. A
-    component is a connected component, or in a directed graph a weakly connected one (the arcs
-    taken either way).
+    """The components of a graph (MODEL.md §6, "Components"): the number of each vertex's
+    component, and the vertices of each component. A component is a connected component, or in
+    a directed graph a weakly connected one (the arcs taken either way). ``components()`` gives
+    a frozen copy's own table, which it finds once and keeps (MODEL.md §9), and builds a new one
+    from a mutable graph on each call, which later changes to the graph leave as it was. Not
+    created directly.
 
     The components are numbered from 0, in the order of their smallest vertex, and the table is
     read by component number: ``component_number`` gives a vertex's, and ``component_vertices``
-    and ``reached_by_all`` give a component's vertices, ascending. Two vertices are in the same
-    component exactly when their numbers are equal.
+    gives a component's vertices, ascending. Two vertices are in the same component exactly
+    when their numbers are equal, and the graph is connected when it has one component.
+
+    The table also keeps the vertices reached by all of each component, those that every vertex
+    of it reaches, for the kernel queries: ``_reached_by_all_of`` and ``_is_reached_by_all``,
+    internal.
 
     Each component keeps its vertices in a tuple of its own, which the table returns itself: a
     tuple cannot change, so the caller gets it with no copy, and copies it only if it needs a
@@ -77,19 +83,29 @@ class ComponentTable:
         return len(self._vertices)
 
     def component_number(self, vertex: int) -> int:
-        """The number of the component of ``vertex``."""
+        """The number of the component of ``vertex``. Raises ``IndexError`` when there is no such
+        vertex."""
+        if not 0 <= vertex < len(self._component_of):
+            raise IndexError(
+                f"There is no vertex {vertex}; the graph has {len(self._component_of)}."
+            )
         return self._component_of[vertex]
 
     def component_vertices(self, component_number: int) -> tuple[int, ...]:
-        """The vertices of component ``component_number``, ascending: the table's own tuple."""
+        """The vertices of component ``component_number``, ascending: the table's own tuple.
+        Raises ``IndexError`` when there is no such component."""
+        if not 0 <= component_number < len(self._vertices):
+            raise IndexError(
+                f"There is no component {component_number}; the graph has {len(self._vertices)}."
+            )
         return self._vertices[component_number]
 
-    def reached_by_all(self, component_number: int) -> tuple[int, ...]:
+    def _reached_by_all_of(self, component_number: int) -> tuple[int, ...]:
         """The vertices that every vertex of component ``component_number`` reaches, ascending:
         the table's own tuple."""
         return self._reached_by_all[component_number]
 
-    def is_reached_by_all(self, vertex: int) -> bool:
+    def _is_reached_by_all(self, vertex: int) -> bool:
         """Whether every vertex of its component reaches ``vertex``: a binary search of the
         component's tuple."""
         component_number = self._component_of[vertex]

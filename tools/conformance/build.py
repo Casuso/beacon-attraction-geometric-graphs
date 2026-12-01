@@ -473,6 +473,42 @@ for name, desc, spec in [
     ker_cases.append({"name": name, "description": desc, "graph": spec, "expected": G.kernel()})
 write("kernels/kernels.json", "The vertex kernel and the component kernels (MODEL.md §6).", ker_cases)
 
+# ---------------- components ----------------
+CROSS = [(0, 0), (4, 0), (2, -2), (2, 2)]  # the segments 0-1 and 2-3 cross at (2, 0)
+comp_cases = []
+for name, desc, spec in [
+    ("empty", "The empty graph has no components.", gspec(0, [], [])),
+    ("single-vertex", "A single vertex is one component.", gspec(0, [(3, 3)], [])),
+    ("isolated-vertices", "Three vertices and no links: three components, numbered by their vertex.",
+     gspec(0, [(5, 0), (0, 0), (2, 4)], [])),
+    ("playground", "The explainer playground graph is connected.", gspec(0, PG, PGE)),
+    ("two-triangles", "Two separate acute triangles: two components.",
+     gspec(0, [(0, 0), (4, 0), (2, 3), (10, 0), (14, 0), (12, 3)], [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])),
+    ("components-mixed", "Three components: the playground graph, an isolated vertex and a three-vertex path.",
+     gspec(0, PG + [(30, 30), (40, 0), (42, 3), (44, 0)], PGE + [(10, 11), (11, 12)])),
+    ("interleaved", "Two components whose vertex ids interleave, numbered by their smallest vertex: 0, 2, 4 and 1, 3.",
+     gspec(0, [(0, 0), (0, 10), (2, 1), (3, 10), (4, 0)], [(0, 2), (2, 4), (1, 3)])),
+    ("crossing-edges", "Two edges that cross at (2, 0) do not join their components (M3): two components.",
+     gspec(0, CROSS, [(0, 1), (2, 3)])),
+    ("directed-crossing-joined", "Directed: the crossing segments as the arcs 0→1 and 2→3, joined by the arc 2→1: "
+     "one weakly connected component, although no vertex reaches every other.", dspec(0, CROSS, [(0, 1), (2, 3), (2, 1)])),
+    ("directed-two-sinks", "Directed: vertex 1 sends arcs to 0 and 2: one weakly connected component.",
+     dspec(0, [(0, 0), (2, 1), (4, 0)], [(1, 0), (1, 2)])),
+    ("directed-components", "Directed: the arc 0→1 and an acute triangle with both arcs on each side: two components.",
+     dspec(0, [(0, 0), (3, 1), (10, 0), (14, 0), (12, 3)], [(0, 1)] + two_ways([(2, 3), (3, 4), (4, 2)]))),
+    ("directed-backward-arc", "Directed: the single arc 1→0 joins its vertices, taken either way: one component.",
+     dspec(0, [(0, 0), (3, 1)], [(1, 0)])),
+    ("directed-empty", "Directed: the empty graph has no components.", dspec(0, [], [])),
+    ("random-geometric-2d-sparse", "60 random points in 2D at average degree 3: many small components.",
+     random_geometric_spec(60, 2, 3, seed=9002)),
+    ("directed-random-geometric-2d-sparse", "The same graph, each edge one arc either way or both arcs.",
+     random_geometric_spec(60, 2, 3, seed=9002, directed=True)),
+]:
+    G = Graph(spec)
+    assert not G.violations(), name
+    comp_cases.append({"name": name, "description": desc, "graph": spec, "expected": {"components": G.components()}})
+write("components/components.json", "The components, numbered by their smallest vertex (MODEL.md §6).", comp_cases)
+
 # ---------------- covers ----------------
 def cut_wheel(k, outer=1000, inner=60):
     """The thesis's cut wheel (MODEL.md §6, result 9): k vertices on a circle joined in a cycle,

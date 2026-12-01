@@ -253,6 +253,31 @@ pub enum AttractionEnd {
 - **Top-down:** group `t.iter()` by its next vertex, for example into a
   `HashMap<Option<u32>, Vec<u32>>`; the group `None` is the vertices directly under the end.
 
+## Components (agreed)
+
+C#'s `Components()`, on the `AttractionGraph` trait, returning the same table:
+
+```rust
+let t = g.components();             // Cow<'_, ComponentTable>
+t.component_count()                 // 3, numbered 0, 1 and 2
+t.component_number(11)              // 2: the number of 11's component
+t.component_vertices(2)             // &[10, 11, 12]: ascending, a slice of the table
+t.component_number(3) == t.component_number(8)   // true: the same component
+```
+
+(The conformance case `components-mixed`.) The components of MODEL.md §6, weakly connected
+in a directed graph, numbered from 0 in the order of their smallest vertex.
+
+- **`Cow`:** a frozen graph lends the table it keeps (`Cow::Borrowed`, `O(1)`); a mutable graph
+  builds one on each call, `O(V + E)`, and gives it away (`Cow::Owned`). Either reads the same
+  through `Deref`, and `into_owned()` keeps a table past the graph's borrow, which then
+  describes the graph as it was. A mutable graph cannot change while a borrowed table, or any
+  query, borrows it ("Graph lifecycle", "No version counter").
+- **The connected test** is `component_count() == 1`; the empty graph has no components.
+- **An unknown vertex or component number panics**, as the queries do for an unknown vertex.
+- **`ComponentTable`** is exported, `Clone`, `Debug` and `Eq`; its constructor and the vertices
+  reached by all of each component, the kernel's candidates, stay inside the crate.
+
 ## Kernel (agreed)
 
 C#'s four queries, with the same early-exit test and algorithms (MODEL.md §6, result 3; §9):
@@ -265,7 +290,8 @@ g.is_in_component_kernel(11)
 ```
 
 - **A frozen copy keeps its components** (MODEL.md §9, "Components"), found once by
-  `to_frozen` in a `ComponentTable` (internal, `graph/engines/component_table.rs`), packed as
+  `to_frozen` in a `ComponentTable` (`graph/engines/component_table.rs`; public, "Components"
+  above, except for the vertices reached by all), packed as
   C#'s: the number of each vertex's component, and by component number its vertices and the
   vertices reached by all of it, ascending, lent as slices (`&[u32]`), so reading copies
   nothing. An undirected table keeps no second pair of lists: its vertices reached by all are
