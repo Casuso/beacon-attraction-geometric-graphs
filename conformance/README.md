@@ -126,12 +126,18 @@ violations it reports. A rejected operation must leave the graph unchanged.
 | `move_vertex` | `{"vertex": v, "to": [coordinates]}` |
 | `remove_edge` | `[u, v]` (undirected graphs; always accepted) |
 | `remove_arc` | `[u, v]` (directed graphs; always accepted, and the arc `v→u` stays) |
+| `remove_vertex` | `v` (always accepted) |
 
 For the four link operations, `expected` also has `changed`: `false` when the edge or arc
 already existed (add) or did not exist (remove). Those operations are accepted and leave
 the graph unchanged, like adding to or removing from a set. In a directed graph, an arc
 whose opposite arc exists lies on a segment that is already valid, so it is accepted
 without checks.
+
+For `remove_vertex`, `expected` also has `graph`: the graph after the removal (MODEL.md §2,
+"Removing a vertex"), in the format above. Every vertex above the removed one has the id one
+below its own, and so do the links. Runners compare its vertices in order and its links as a
+set.
 
 `violations` is every violation the operation would cause, compared as a set. A vertex
 being added is referred to by the id it would get (the current vertex count). The kinds:

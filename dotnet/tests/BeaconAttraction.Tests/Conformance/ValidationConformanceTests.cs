@@ -53,6 +53,11 @@ public class ValidationConformanceTests
         {
             Assert.Equal(before, Snapshot(graph));    // nothing changes
         }
+
+        if (expected.TryGetProperty("graph", out var after))
+        {
+            Assert.Equal(Snapshot(ConformanceGraphs.Build(after)), Snapshot(graph));
+        }
     }
 
     /// <summary>
@@ -85,6 +90,12 @@ public class ValidationConformanceTests
                 return d.AddArc(arg[0].GetInt32(), arg[1].GetInt32());
             case ("remove_arc", DirectedGeometricGraph d):
                 return d.RemoveArc(arg[0].GetInt32(), arg[1].GetInt32());
+            case ("remove_vertex", GeometricGraph g):
+                g.RemoveVertex(arg.GetInt32());
+                return null;
+            case ("remove_vertex", DirectedGeometricGraph d):
+                d.RemoveVertex(arg.GetInt32());
+                return null;
             default:
                 throw new InvalidOperationException($"Unknown operation '{property.Name}' for this graph.");
         }
@@ -111,12 +122,13 @@ public class ValidationConformanceTests
         };
     }
 
+    /// <summary>The vertices' positions in order, then the links, sorted.</summary>
     private static string Snapshot(IAttractionGraph g) =>
         string.Join(" | ", Enumerable.Range(0, g.VertexCount).Select(v => string.Join(",", g.Coordinates(v))))
         + " # " + g switch
         {
-            GeometricGraph u => string.Join(" ", u.Edges.Select(e => $"{e.U}-{e.V}")),
-            DirectedGeometricGraph d => string.Join(" ", d.Arcs.Select(a => $"{a.U}>{a.V}")),
+            GeometricGraph u => string.Join(" ", u.Edges.Select(e => $"{e.U}-{e.V}").Order()),
+            DirectedGeometricGraph d => string.Join(" ", d.Arcs.Select(a => $"{a.U}>{a.V}").Order()),
             _ => throw new InvalidOperationException($"Not a mutable graph: {g}."),
         };
 }

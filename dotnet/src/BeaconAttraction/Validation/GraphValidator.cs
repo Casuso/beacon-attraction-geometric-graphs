@@ -64,6 +64,29 @@ internal sealed class GraphValidator
         _lattice.Extend(_graph.ScaledCoordinates(vertex));
     }
 
+    /// <summary>
+    /// The graph has removed <paramref name="vertex"/>, whose segments were removed before, and
+    /// the vertices above it have the id one below their own. The positions and the segments are
+    /// kept by id, so both are built again. The lattice stays: it still holds every vertex.
+    /// </summary>
+    public void VertexRemoved(int vertex)
+    {
+        _positions.Clear();
+        for (var v = 0; v < _graph.VertexCount; v++)
+        {
+            _positions.Add(v);
+        }
+
+        _segmentPlaces.Clear();
+        for (var place = 0; place < _segments.Count; place++)
+        {
+            var segment = _segments[place];
+            var shifted = new Segment(Shift(segment.U, vertex), Shift(segment.V, vertex));
+            _segments[place] = shifted;
+            _segmentPlaces.Add(shifted, place);
+        }
+    }
+
     /// <summary>The graph has stored the first link on a new segment.</summary>
     public void SegmentAdded(Segment segment)
     {
@@ -81,6 +104,9 @@ internal sealed class GraphValidator
         _segments.RemoveAt(_segments.Count - 1);
         _segmentPlaces.Remove(segment);
     }
+
+    /// <summary>The id of <paramref name="v"/> once <paramref name="removed"/> is gone.</summary>
+    private static int Shift(int v, int removed) => v > removed ? v - 1 : v;
 
     /// <summary>Violations of adding a vertex at <paramref name="position"/>, with id <paramref name="newVertex"/>.</summary>
     public IReadOnlyList<Violation> CheckAddVertex(ReadOnlySpan<Int128> position, int newVertex)

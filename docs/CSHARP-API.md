@@ -52,7 +52,7 @@ g.AddVertex((decimal)x, (decimal)y); // double data: the caller converts (15 sig
 ## Errors
 
 Every operation (add or move a vertex, add or remove an edge or an arc) is checked
-individually when it is called and throws immediately. A rejected operation leaves the
+individually when it is called and throws immediately; removing a vertex needs no check. A rejected operation leaves the
 graph unchanged, so invalid data never enters it.
 
 Build a graph by adding the vertices first, then the edges or arcs. A new link is checked
@@ -90,7 +90,7 @@ violations and throw the standard exceptions: an unknown vertex id
 |---|---|---|
 | Add vertex | yes | Checked against all segments (vertex inside a segment) and all positions (coincidence). |
 | Move vertex | yes | Checked like an addition, plus every segment at the vertex (of its arcs both ways) against all vertices. Rejected moves leave the graph unchanged. |
-| Remove vertex | **no** | Not supported. |
+| Remove vertex | yes | Never rejected. Removes its links, then every vertex above it takes the id one below its own (MODEL.md §2, "Removing a vertex"). **Costly:** `O(V·d + E)`, where every other operation costs a degree or the edges. |
 | Add edge or arc | yes | Checked against all vertices (vertex inside its segment) and self-loops; an arc only when its segment is new. Returns `false` if it already exists (like `HashSet.Add`). |
 | Remove edge or arc | yes | Removing a link cannot create a violation, so it is never rejected. Returns `false` if there was no such link. Removing `u→v` leaves `v→u`, and the segment stays until its last arc goes. |
 
@@ -101,6 +101,7 @@ public sealed class GeometricGraph : IGeometricGraph
 
     public int AddVertex(params ReadOnlySpan<decimal> coordinates);
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);
+    public void RemoveVertex(int vertex);     // the ids above it shift down: costly, O(V·d + E)
     public bool AddEdge(int u, int v);        // false: the edge already exists
     public bool RemoveEdge(int u, int v);
 
@@ -116,6 +117,7 @@ public sealed class DirectedGeometricGraph : IDirectedGeometricGraph
 
     public int AddVertex(params ReadOnlySpan<decimal> coordinates);
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to);
+    public void RemoveVertex(int vertex);     // its arcs both ways; the ids above it shift down
     public bool AddArc(int u, int v);         // false: the arc u→v already exists
     public bool RemoveArc(int u, int v);      // the arc v→u, if any, stays
 
@@ -167,9 +169,22 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
 
 ## Identity
 
-- **Vertex ids.** Vertex ids are stable for the lifetime of the graph and are never
-  reused. You can assume they are contiguous (`0, 1, 2, …`) as long as vertex removal
-  is not supported.
+- **Vertex ids.** Vertex ids are always contiguous, `0` to `VertexCount − 1`: a vertex's id
+  is its place in the graph. Adding, moving and the link operations never change an id.
+  `RemoveVertex(w)` does: every vertex above `w` takes the id one below its own, and every
+  link follows its vertices (MODEL.md §2, "Removing a vertex"). So an id kept from before a
+  removal may name another vertex after it, or none, and nothing detects it; results and
+  frozen copies made before keep the numbering of their time.
+  - **A costly operation.** Every id above `w` stored in the graph changes: the coordinates
+    shift (`RemoveRange`), every neighbor list is renumbered, and the validator builds its
+    hash tables of positions and segments again, `O(V·d + E)` for one vertex. Adding or
+    removing a link costs its degree. A graph that loses many vertices is cheaper built again
+    without them.
+  - **Example:** the path `0 (0,0)`, `1 (2,0)`, `2 (4,1)`, `3 (6,0)` with the edges `{0,1}`,
+    `{1,2}`, `{2,3}`, after `RemoveVertex(1)`, is `0 (0,0)`, `1 (4,1)`, `2 (6,0)` with the edge
+    `{1,2}`, which was `{2,3}`.
+  - The bounding box that picks the arithmetic and the validator's position lattice stay as
+    they were: a removal can only make them looser, which is still correct.
 - **Edges and arcs** have no id. An edge is identified by its two endpoints: `(u, v)` and
   `(v, u)` name the same edge. An arc is identified by its tail and its head: `u→v` and
   `v→u` are two arcs, on one segment. Adding an existing edge or arc changes nothing, so

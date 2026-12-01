@@ -8,7 +8,8 @@ namespace BeaconAttraction.Tests.Properties;
 /// are frequent. A brute-force check of MODEL.md §2 M2, written independently with
 /// BigInteger and the |r|²|s|² = (r·s)² form, decides which violations each operation must
 /// report: those of the graph it would make (the graph before it is valid). None means the
-/// operation is accepted.
+/// operation is accepted. Removing a vertex is never rejected; the operations after it are
+/// checked against the graph it leaves, renumbered, which tests that the validator follows.
 /// </summary>
 public class GraphValidityProperties
 {
@@ -26,6 +27,8 @@ public class GraphValidityProperties
 
     private sealed record AddArcsOp(int U, int V, bool BothWays) : Op;
 
+    private sealed record RemoveVertexOp(int Vertex) : Op;
+
     // Scaled coordinates: mostly on a grid of the given spacing, sometimes anywhere between,
     // which makes the graph's lattice finer (MODEL.md §2, "A coarser lattice").
     private static Gen<long> CoordinateGen(long spacing) => Gen.Frequency(
@@ -39,7 +42,8 @@ public class GraphValidityProperties
             (4, Gen.Select(c, c, c).Select(t => (Op)new AddVertexOp(t.Item1, t.Item2, t.Item3))),
             (5, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new AddEdgeOp(t.Item1, t.Item2))),
             (2, Gen.Select(Gen.Int[0, 9], c, c, c).Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
-            (1, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
+            (1, Gen.Select(Gen.Int[0, 9], Gen.Int[0, 9]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))),
+            (1, Gen.Int[0, 9].Select(v => (Op)new RemoveVertexOp(v))));
     }
 
     // For arcs: an arc, often with its opposite arc too, among the first four vertices, and
@@ -51,7 +55,8 @@ public class GraphValidityProperties
             (4, Gen.Select(c, c, c).Select(t => (Op)new AddVertexOp(t.Item1, t.Item2, t.Item3))),
             (5, Gen.Select(Gen.Int[0, 3], Gen.Int[0, 3], Gen.Bool).Select(t => (Op)new AddArcsOp(t.Item1, t.Item2, t.Item3))),
             (2, Gen.Select(Gen.Int[0, 9], c, c, c).Select(t => (Op)new MoveOp(t.Item1, t.Item2, t.Item3, t.Item4))),
-            (4, Gen.Select(Gen.Int[0, 3], Gen.Int[0, 3]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))));
+            (4, Gen.Select(Gen.Int[0, 3], Gen.Int[0, 3]).Select(t => (Op)new RemoveOp(t.Item1, t.Item2))),
+            (1, Gen.Int[0, 9].Select(v => (Op)new RemoveVertexOp(v))));
     }
 
     /// <param name="dimension">2 or 3.</param>
@@ -154,11 +159,20 @@ public class GraphValidityProperties
 
                             break;
                         }
+
+                    case RemoveVertexOp r when r.Vertex < pts.Count:
+                        {
+                            g.RemoveVertex(r.Vertex);
+                            pts.RemoveAt(r.Vertex);
+                            edges = Without(edges, r.Vertex);
+                            break;
+                        }
                 }
             }
 
             return g.VertexCount == pts.Count && g.EdgeCount == edges.Count
-                && g.Edges.Select(e => (e.U, e.V)).ToHashSet().SetEquals(edges);
+                && g.Edges.Select(e => (e.U, e.V)).ToHashSet().SetEquals(edges)
+                && HasPositions(g, pts, decimals);
         }, iter: Iterations);
     }
 
@@ -237,11 +251,20 @@ public class GraphValidityProperties
 
                             break;
                         }
+
+                    case RemoveVertexOp r when r.Vertex < pts.Count:
+                        {
+                            g.RemoveVertex(r.Vertex);
+                            pts.RemoveAt(r.Vertex);
+                            arcs = Without(arcs, r.Vertex);
+                            break;
+                        }
                 }
             }
 
             return g.VertexCount == pts.Count && g.ArcCount == arcs.Count
-                && g.Arcs.Select(a => (a.U, a.V)).ToHashSet().SetEquals(arcs);
+                && g.Arcs.Select(a => (a.U, a.V)).ToHashSet().SetEquals(arcs)
+                && HasPositions(g, pts, decimals);
         }, iter: Iterations);
     }
 
@@ -279,6 +302,28 @@ public class GraphValidityProperties
     /// <summary>The segments the arcs lie on, each once, smaller id first.</summary>
     private static HashSet<(int, int)> Segments(IEnumerable<(int U, int V)> arcs) =>
         [.. arcs.Select(arc => (Math.Min(arc.U, arc.V), Math.Max(arc.U, arc.V)))];
+
+    /// <summary>
+    /// The links once <paramref name="removed"/> is gone (MODEL.md §2, "Removing a vertex"): its
+    /// own go, and every id above it takes the id one below its own.
+    /// </summary>
+    private static HashSet<(int, int)> Without(HashSet<(int, int)> links, int removed)
+    {
+        var shifted = new HashSet<(int, int)>();
+        foreach (var (u, v) in links)
+        {
+            if (u != removed && v != removed)
+            {
+                shifted.Add((u > removed ? u - 1 : u, v > removed ? v - 1 : v));
+            }
+        }
+
+        return shifted;
+    }
+
+    /// <summary>Whether every vertex of <paramref name="g"/> is at its position in <paramref name="pts"/>, in order.</summary>
+    private static bool HasPositions(IAttractionGraph g, List<long[]> pts, int decimals) =>
+        Enumerable.Range(0, pts.Count).All(v => g.Coordinates(v).SequenceEqual(AsDecimal(pts[v], decimals)));
 
     private static long[] Point(long x, long y, long z, int dimension) => dimension == 2 ? [x, y] : [x, y, z];
 

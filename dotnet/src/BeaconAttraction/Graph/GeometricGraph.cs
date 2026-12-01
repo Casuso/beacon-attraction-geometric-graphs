@@ -59,6 +59,21 @@ public sealed class GeometricGraph : IGeometricGraph
     public void MoveVertex(int vertex, params ReadOnlySpan<decimal> to) => _graph.MoveVertex(vertex, to);
 
     /// <summary>
+    /// Removes a vertex and its edges. Every vertex above it takes the id one below its own, and
+    /// every edge follows its vertices, so the ids stay <c>0</c> to <c>VertexCount − 1</c>
+    /// (MODEL.md §2, "Removing a vertex"). An id kept from before may name another vertex after
+    /// it, or none; results and frozen copies made before keep their numbering.
+    /// </summary>
+    /// <remarks>
+    /// A costly operation: every id above the vertex stored in the graph changes, so it costs
+    /// <c>O(V·d + E)</c>, where adding or removing an edge costs its degree. A graph that loses many
+    /// vertices is cheaper built again without them. It is never rejected: removing a vertex
+    /// cannot make the graph invalid.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="vertex"/> is not a vertex of the graph.</exception>
+    public void RemoveVertex(int vertex) => _graph.RemoveVertex(vertex);
+
+    /// <summary>
     /// Adds the edge <c>u–v</c>. Returns <see langword="false"/> if it already exists (in
     /// either order); nothing changes then, as with <see cref="HashSet{T}.Add"/>.
     /// </summary>
