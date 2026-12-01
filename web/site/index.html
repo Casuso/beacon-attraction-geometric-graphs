@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beacon Attraction Playground</title>
 <meta name="description" content="Draw a geometric graph, put a beacon on it, and watch where every vertex's object goes: attraction, the kernel and the covers, computed exactly by the beacon-attraction library.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
 </head>
@@ -73,6 +74,10 @@
       </div>
       <p id="hint" class="hint"></p>
       <div id="computing" class="computing" hidden><span class="spinner" aria-hidden="true"></span>Computing… the page answers again when it is done.</div>
+      <div id="drop" class="drop" hidden>
+        <p>Drop the file to open it</p>
+        <p class="muted">A graph in the conformance format, or a case or a scenario that holds one</p>
+      </div>
       <div id="fatal" class="fatal" hidden>
         <h2>The engine is not built yet</h2>
         <p>From the repository root, build it, then serve the repository and open this page again:</p>

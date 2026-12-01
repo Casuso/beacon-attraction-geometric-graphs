@@ -90,6 +90,7 @@ export async function run(app) {
     await kinds(app);
     await threeD(app);
     await opening(app);
+    await dropping(app);
     await saving(app);
   } catch (error) {
     check('the self-test ran to its end', false, `${error}\n${error.stack}`);
@@ -278,6 +279,45 @@ async function opening(app) {
   check('JSON that is not a graph is refused', !(await app.open(new File(['{"name": "x"}'], 'x.json'))));
   check('and says why', app.state.message.kind === 'error' && app.state.message.text.includes('no "vertices"'));
   check('a file that is not JSON is refused', !(await app.open(new File(['not json'], 'y.json'))));
+}
+
+/** A drag event carrying `transfer`, sent to the canvas. */
+function dragEvent(app, type, transfer) {
+  const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer });
+  app.el.canvas.dispatchEvent(event);
+  return event;
+}
+
+async function until(condition) {
+  for (let i = 0; i < 100 && !condition(); i++) {
+    await frame();
+  }
+}
+
+async function dropping(app) {
+  app.loadExample('playground');
+  const graph = { decimals: 0, vertices: [['0', '0'], ['3', '0'], ['0', '3']], edges: [[0, 1], [1, 2]] };
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(graph)], 'dropped.json', { type: 'application/json' }));
+  dragEvent(app, 'dragenter', transfer);
+  const over = dragEvent(app, 'dragover', transfer);
+  check('a file dragged over the page shows where to drop it', !app.el.drop.hidden);
+  check('and the page takes the drop, so the browser stays on the page', over.defaultPrevented);
+  dragEvent(app, 'drop', transfer);
+  check('a drop hides the cue', app.el.drop.hidden);
+  await until(() => app.state.graph.vertices.length === 3);
+  equal('a dropped file opens', app.state.graph.vertices.length, 3);
+  check('and says so', app.state.message.text.includes('Opened dropped.json'), app.state.message.text);
+
+  const text = new DataTransfer();
+  text.setData('text/plain', '4');
+  check('a drag of text is left to the browser', !dragEvent(app, 'dragover', text).defaultPrevented);
+
+  const two = new DataTransfer();
+  two.items.add(new File(['{}'], 'a.json'));
+  two.items.add(new File(['{}'], 'b.json'));
+  dragEvent(app, 'drop', two);
+  check('two files are refused', app.state.graph.vertices.length === 3 && app.state.message.text.includes('one file at a time'), app.state.message.text);
 }
 
 async function saving(app) {

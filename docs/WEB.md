@@ -100,8 +100,8 @@ shows a beacon that attracts everything. The explainer and the page share the gr
   the directed playground graphs, `hub-2d`, `random-geometric-2d` (300 vertices). They are
   committed, so the page can bundle them.
 - **A file:** open or drop a JSON file in the conformance format (`conformance/README.md`,
-  "Graphs"); a scenario file (`scenarios/README.md`) is that format too, and its first beacon
-  is selected.
+  "Graphs"), dropped anywhere on the page and one at a time; a scenario file
+  (`scenarios/README.md`) is that format too, and its first beacon is selected.
 - **Saving:** download the current graph in the same format, so a graph drawn on the page can
   become a conformance case or a test.
 - **Limits:** 2D and 3D (feature 8; four dimensions or more are refused with a message), and
@@ -269,6 +269,7 @@ web/
 │   └── tests/         conformance.rs (the suite through the calls), calls.rs
 └── site/              the static page: everything a server or GitHub Pages serves
     ├── index.html
+    ├── icon.svg       the page's icon: the beacon mark of its title
     ├── style.css      light and dark, with the system
     ├── js/            plain ES modules: no framework, no bundler
     │   ├── app.js         the state, the tools and tabs, every gesture

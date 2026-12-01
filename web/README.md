@@ -61,7 +61,8 @@ graph with its minimum cover.
   shows. The kernel and the covers are computed when asked, and the page does not respond
   until they are done; the minimum cover is offered up to 600 vertices.
 - **Files:** Open reads a graph in the conformance format (`conformance/README.md`, "Graphs"),
-  or a case or a scenario that holds one; Save writes the current graph in that format.
+  or a case or a scenario that holds one, and so does dropping the file anywhere on the page;
+  Save writes the current graph in that format.
 
 ## Testing it
 

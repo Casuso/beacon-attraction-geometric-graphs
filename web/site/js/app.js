@@ -52,6 +52,7 @@ export class App {
     };
     this.gesture = null;
     this.frame = null;
+    this.dragDepth = 0;  // how many of the page's elements a dragged file is over: the cue hides at 0
     this.sized = false;
     this.fillExamples();
     this.wire();
@@ -424,6 +425,18 @@ export class App {
     return loaded;
   }
 
+  /** Opens a file dropped on the page, as Open does: one file at a time. */
+  async drop(files) {
+    if (files.length !== 1) {
+      this.say(`Drop one file at a time: ${files.length} were dropped.`, 'error');
+      this.draw();
+      return false;
+    }
+    const opened = await this.open(files[0]);
+    this.draw();
+    return opened;
+  }
+
   // ---- Drawing ----
 
   draw() {
@@ -760,6 +773,38 @@ export class App {
       }
       el.file.value = '';
     });
+    // A file dragged anywhere over the page: without these, the browser would leave the page to
+    // show the dropped file. A drag of anything but files is left to the browser.
+    document.addEventListener('dragenter', (e) => {
+      if (!carriesFiles(e)) {
+        return;
+      }
+      this.dragDepth += 1;
+      el.drop.hidden = false;
+    });
+    document.addEventListener('dragover', (e) => {
+      if (!carriesFiles(e)) {
+        return;
+      }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    document.addEventListener('dragleave', (e) => {
+      if (!carriesFiles(e)) {
+        return;
+      }
+      this.dragDepth = Math.max(0, this.dragDepth - 1);
+      el.drop.hidden = this.dragDepth === 0;
+    });
+    document.addEventListener('drop', (e) => {
+      if (!carriesFiles(e)) {
+        return;
+      }
+      e.preventDefault();
+      this.dragDepth = 0;
+      el.drop.hidden = true;
+      this.drop([...e.dataTransfer.files]);
+    });
     el.save.addEventListener('click', () => {
       this.save();
       this.draw();
@@ -838,6 +883,7 @@ function elements() {
     hint: $('#hint'),
     status: $('#status'),
     computing: $('#computing'),
+    drop: $('#drop'),
     examples: $('#examples'),
     open: $('#open'),
     file: $('#file'),
@@ -864,6 +910,11 @@ function nextPaint() {
 
 function formatDuration(ms) {
   return ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : ms < 1000 ? `${ms.toFixed(ms < 10 ? 1 : 0)} ms` : `${(ms / 1000).toFixed(2)} s`;
+}
+
+/** Whether a drag event carries files, rather than text or a link. */
+function carriesFiles(event) {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files');
 }
 
 function remember(key) {
