@@ -188,10 +188,65 @@ The questions the features raised, all decided; kept as the record of the choice
 4. **Deleting vertices:** decided, with the library's renumbering (feature 3).
 5. **The cover by hand:** decided, later ("Not in the first version").
 
+## The page (agreed): a wide screen
+
+Designed for a wide screen, about 1440×900; a phone comes later. The starting state, the
+playground graph with beacon 0:
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ Beacon attraction playground  Examples ▾ Open Save │ 2D · undirected ⇄ · decimals 0 ▾ │ Explainer Model │
+├────┬──────────────────────────────────────────────────────────┬──────────────────────────┤
+│ ↖  │        8●                                                │ Attraction │ Kernel │ Cover│
+│ ⊕  │         │ ╲                                              │──────────────────────────│
+│ ⟋  │         │   6●─────────●7     ● attracted ● dead vertex  │ Beacon 0                 │
+│ ✕  │         │  ✕ (40/17, 160/17)     ✕ dead point            │ attracts 3 of 9: 0, 3, 8 │
+│ ◎  │      3● ─┼──────●4                                      │ Ends                     │
+│    │       │  │      │  ╲                                    │ ● beacon 0 ........ 3    │
+│    │       │  │      │    ●5                                 │ ● dead vertex 1 ... 4    │
+│    │      0◎  │      ●1──────●2                              │ ✕ dead point {6,8}  2    │
+│    │                                        ┌──────────────┐ │ Path of 5                │
+│    │                                        │ − + Fit      │ │ 5 → 4 → 1, dead vertex   │
+│    │                                        │ Front Top Side│ │ Not in the kernel        │
+├────┴────────────────────────────────────────┴──────────────┤ │ misses 1, 2, 4, 5, 6, 7  │
+│ Selected 5 · (12, 5) · pointer (9, 3)   ⚠ messages here    │ │                          │
+└────────────────────────────────────────────────────────────┴─┴──────────────────────────┘
+```
+
+- **Top bar:** the title; the file actions (Examples, Open, Save); the graph's settings (2D or
+  3D, read from the graph; undirected or directed; the decimals); links to the explainer and
+  `MODEL.md`. The four sentences of feature 1 open from a "What is this?" item, and on the
+  first visit.
+- **The tool rail, on the left:** what a click on the canvas does. Select (V): click selects,
+  dragging a vertex moves it, dragging empty space pans in 2D and turns the view in 3D. Add
+  vertex (A): a click adds one on the grid. Link (L): a drag from one vertex to another adds an
+  edge or an arc. Delete (D): a click removes a vertex or a link. Beacon (B): a click makes a
+  vertex the beacon.
+- **The canvas, in the middle,** the largest region: the graph, the legend of what it shows,
+  and the view's controls (zoom, Fit, and in 3D the three axis views). Under it, a status line:
+  the selected vertex and its coordinates, which can be typed; the pointer's place on the grid;
+  and the library's messages, in words.
+- **The results panel, on the right,** about 360 px, with three tabs. **The active tab decides
+  what the canvas shows:**
+  - **Attraction:** the beacon's summary, its ends with their counts, the selected vertex's
+    path, and whether the beacon is in the kernel, with the vertices it misses. The canvas
+    colors each vertex by its end and draws each step as an arrow. Live while dragging.
+  - **Kernel:** Compute; the kernel, or why it is empty; the components, each with its kernel;
+    a test of one vertex. The canvas highlights the kernel and outlines the components.
+  - **Cover:** Minimum and Greedy, Stop while one runs; the size, the lower bound and whether
+    it is optimal. The canvas marks the beacons and colors each vertex by a beacon that
+    attracts it.
+
+  Kernel and Cover compute when asked and are cleared when the graph changes.
+- **Marks and colors:** the beacon is a ringed vertex; the attracted vertices take the
+  beacon's color, and each dead vertex's tree a hue of its own; a dead point is a ✕ at its
+  exact position; steps are small arrows along the edges, arcs have arrowheads; ids beside the
+  vertices. In 3D, far elements are fainter, and a dragged vertex drops a line to a ground
+  grid.
+
 ## Still to design
 
-- **The page:** its layout on a wide screen and on a phone, the modes (edit, beacon, kernel,
-  cover), and the drawing's marks and colors (the view's controls are feature 8).
+- **The page on a phone.**
 - **The engine:** the wrapper crate's calls, in what form graphs and results cross to
   JavaScript, and running in a Web Worker, so that a long query never freezes the page and
   Stop ends the worker.
