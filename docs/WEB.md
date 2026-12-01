@@ -18,8 +18,19 @@ design, written top to bottom: the features first, then the page, the engine and
   thread pool. Whether rayon compiles and stays out of the way in the browser is checked
   first.
 - **No time limits.** `std::time::Instant` panics in the browser, and the crate reads it only
-  for a cover's time limit (`rust/src/cover/covers.rs`). The page passes none, and a long
-  query is stopped another way (see "Still to design").
+  for a cover's time limit (`rust/src/cover/covers.rs`). The page passes none.
+- **One thread.** The graph, its edits and every query run on the page's own thread, with no
+  Web Worker. A WebAssembly call cannot be interrupted while it runs, so the page does not
+  respond until Kernel or Cover is done: it shows "Computing…" and lets the browser paint
+  it first, and it offers the minimum cover only up to 600 vertices (larger graphs get the
+  greedy cover). Measured in WebAssembly (2026-12-01): the minimum cover takes 12 to 82 ms on
+  the random graphs of 400 to 600 vertices of `conformance/covers`; at 2,000 vertices, 1.9 s on
+  `random-geometric-2d-2k`, and more than a minute on its directed copy, where the greedy cover
+  takes about 0.1 s. A worker can come later if long queries need one; the engine's calls would
+  not change.
+- **It runs:** the crate builds for `wasm32-unknown-unknown`, rayon included, and the plain
+  calls run in the browser and in Node with no thread pool (2026-12-01). The module is 1.0 MB,
+  247 KB gzipped; a forest of the playground graph takes about 19 µs in it.
 
 ## Features (agreed)
 
@@ -89,8 +100,8 @@ shows a beacon that attracts everything. The explainer and the page share the gr
   the directed playground graphs, `hub-2d`, `random-geometric-2d` (300 vertices). They are
   committed, so the page can bundle them.
 - **A file:** open or drop a JSON file in the conformance format (`conformance/README.md`,
-  "Graphs"); a scenario file (`scenarios/README.md`) is that format too, and its first beacon
-  is selected.
+  "Graphs"), dropped anywhere on the page and one at a time; a scenario file
+  (`scenarios/README.md`) is that format too, and its first beacon is selected.
 - **Saving:** download the current graph in the same format, so a graph drawn on the page can
   become a conformance case or a test.
 - **Limits:** 2D and 3D (feature 8; four dimensions or more are refused with a message), and
@@ -100,16 +111,18 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 
 ### 5. Beacons and their results
 
-- **Choosing the beacon:** click a vertex in beacon mode. The beacon can be dragged like any
-  vertex.
+- **Choosing the beacon:** click a vertex in beacon mode, or double-click it. The beacon can be
+  dragged like any vertex. A double-click on empty space clears the beacon, and the selection
+  with it; with the Add and Delete tools it does not, since their clicks there change the
+  graph.
 - **The forest** (`attraction_forest(b)`): every vertex colored by its end, and an arrow from
   each vertex to its next vertex along its edge, so the attraction trees can be seen. Dead
   points are marked at their exact position, shown as fractions; dead vertices show their
   reason (tie or no descent).
 - **A summary:** how many vertices `b` attracts, and how many end at each dead vertex and
   dead point.
-- **One vertex's path** (`attraction_path(b, v)`): hover or select `v` to highlight its path
-  and list it, as in "7 → 6 → dead point (40/17, 160/17) on {6, 8}" under beacon 0.
+- **One vertex's path,** read from the forest (each vertex's next vertex, to its end): hover or
+  select `v` to list it, as in "7 → 6 → dead point (40/17, 160/17) on {6, 8}" under beacon 0.
 - **Is `b` in the kernel?** The summary answers it: `b` is in the kernel exactly when it
   attracts every vertex, and the vertices it does not attract are the reason when it is not.
 
@@ -134,8 +147,8 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 - **Computed covers:** `minimum_cover(None)` for small graphs, `greedy_cover(None)` for larger
   ones. Their beacons are marked, each vertex is colored by a beacon that attracts it, and the
   panel shows the size, the lower bound and whether the cover is optimal.
-- **Stopping:** the exact cover can take long on a few hundred vertices, so a running query has
-  a Stop button (see "Still to design").
+- **Size:** the exact cover can take long, and the page cannot stop a running query (one
+  thread, above), so the minimum cover is offered up to 600 vertices; the greedy cover always.
 
 ### 8. The view: zoom, pan and 3D
 
@@ -188,14 +201,129 @@ The questions the features raised, all decided; kept as the record of the choice
 4. **Deleting vertices:** decided, with the library's renumbering (feature 3).
 5. **The cover by hand:** decided, later ("Not in the first version").
 
+## The page (agreed): a wide screen
+
+Designed for a wide screen, about 1440×900; a phone comes later. The starting state, the
+playground graph with beacon 0:
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ Beacon attraction playground  Examples ▾ Open Save │ 2D · undirected ⇄ · decimals 0 ▾ │ Explainer Model │
+├────┬──────────────────────────────────────────────────────────┬──────────────────────────┤
+│ ↖  │        8●                                                │ Attraction │ Kernel │ Cover│
+│ ⊕  │         │ ╲                                              │──────────────────────────│
+│ ⟋  │         │   6●─────────●7     ● attracted ● dead vertex  │ Beacon 0                 │
+│ ✕  │         │  ✕ (40/17, 160/17)     ✕ dead point            │ attracts 3 of 9: 0, 3, 8 │
+│ ◎  │      3● ─┼──────●4                                      │ Ends                     │
+│    │       │  │      │  ╲                                    │ ● beacon 0 ........ 3    │
+│    │       │  │      │    ●5                                 │ ● dead vertex 1 ... 4    │
+│    │      0◎  │      ●1──────●2                              │ ✕ dead point {6,8}  2    │
+│    │                                        ┌──────────────┐ │ Path of 5                │
+│    │                                        │ − + Fit      │ │ 5 → 4 → 1, dead vertex   │
+│    │                                        │ Front Top Side│ │ Not in the kernel        │
+├────┴────────────────────────────────────────┴──────────────┤ │ misses 1, 2, 4, 5, 6, 7  │
+│ Selected 5 · (12, 5) · pointer (9, 3)   ⚠ messages here    │ │                          │
+└────────────────────────────────────────────────────────────┴─┴──────────────────────────┘
+```
+
+- **Top bar:** the title; the file actions (Examples, Open, Save); the graph's settings (2D or
+  3D, read from the graph; undirected or directed; the decimals); links to the explainer and
+  `MODEL.md`. The four sentences of feature 1 open from a "What is this?" item, and on the
+  first visit.
+- **The tool rail, on the left:** what a click on the canvas does. Select (V): click selects,
+  dragging a vertex moves it, dragging empty space pans in 2D and turns the view in 3D. Add
+  vertex (A): a click adds one on the grid. Link (L): a drag from one vertex to another adds an
+  edge or an arc. Delete (D): a click removes a vertex or a link. Beacon (B): a click makes a
+  vertex the beacon.
+- **The canvas, in the middle,** the largest region: the graph, the legend of what it shows,
+  and the view's controls (zoom, Fit, and in 3D the three axis views). Under it, a status line:
+  the selected vertex and its coordinates, which can be typed; the pointer's place on the grid;
+  and the library's messages, in words.
+- **The results panel, on the right,** about 360 px, with three tabs. **The active tab decides
+  what the canvas shows:**
+  - **Attraction:** the beacon's summary, its ends with their counts, the selected vertex's
+    path, and whether the beacon is in the kernel, with the vertices it misses. The canvas
+    colors each vertex by its end and draws each step as an arrow. Live while dragging.
+  - **Kernel:** Compute; the kernel, or why it is empty; the components, each with its kernel;
+    a test of one vertex. The canvas highlights the kernel and outlines the components.
+  - **Cover:** Minimum (up to 600 vertices) and Greedy, "Computing…" while one runs; the size, the
+    lower bound and whether it is optimal. The canvas marks the beacons and colors each vertex by a beacon that
+    attracts it.
+
+  Kernel and Cover compute when asked and are cleared when the graph changes.
+- **Marks and colors:** the beacon is a ringed vertex; the attracted vertices take the
+  beacon's color, and each dead vertex's tree a hue of its own; a dead point is a ✕ at its
+  exact position; steps are small arrows along the edges, arcs have arrowheads; ids beside the
+  vertices. In 3D, far elements are fainter, and a dragged vertex drops a line to a ground
+  grid.
+
+## The files (built)
+
+```
+web/
+├── README.md          how to build, open and test
+├── build.py           builds the engine into site/pkg/ and writes site/examples.json
+├── engine/            the wrapper crate: the Rust crate for the browser, through wasm-bindgen
+│   ├── Cargo.toml     depends on ../../rust by path; a cdylib for the browser, an rlib for tests
+│   ├── src/           lib.rs, playground.rs (the calls), json.rs (what crosses to the page)
+│   └── tests/         conformance.rs (the suite through the calls), calls.rs
+└── site/              the static page: everything a server or GitHub Pages serves
+    ├── index.html
+    ├── icon.svg       the page's icon: the beacon mark of its title
+    ├── style.css      light and dark, with the system
+    ├── js/            plain ES modules: no framework, no bundler
+    │   ├── app.js         the state, the tools and tabs, every gesture
+    │   ├── engine.js      the engine's calls, answering parsed JSON
+    │   ├── view.js        the projection: zoom, pan, 3D rotation, snapping to the grid
+    │   ├── canvas.js      the SVG drawing, and what is under the pointer
+    │   ├── panels.js      the results panel, the legend, the status line
+    │   ├── text.js        the words: ends, violations, lists of vertices
+    │   └── selftest.js    the page's self-test (Tests, below)
+    ├── examples.json  generated: the example graphs, from conformance/
+    └── pkg/           generated: the built engine (.wasm and its JavaScript glue)
+```
+
+- **Built files are not committed:** `site/pkg/` and `site/examples.json` are generated. A clone
+  builds them once with `python3 web/build.py`, which needs Rust, its WebAssembly target and
+  `wasm-bindgen-cli` at the version of the crate's lock file; CI can publish them later
+  (Phase 4).
+- **Opening the page:** serve the repository root, `python3 -m http.server 8000`, and open
+  `http://localhost:8000/web/site/`. Served from the root, the page's links to the explainer
+  and to `MODEL.md` work too.
+- **Links into the page:** `?example=ID` opens an example of the menu (the ids are the
+  conformance cases' names, such as `three-ends` or `hub-3d`), `?tab=kernel` or `?tab=cover` a
+  tab, and `?compute=kernel`, `minimum` or `greedy` computes it; `?nointro` skips the
+  introduction, which otherwise opens on a first visit.
+
+## The engine (built)
+
+- **One object, `Playground`,** holding the library's mutable graph, undirected or directed.
+  Every edit is a call on it, and the page draws what it gives back: `load`, `reset`, `graph`,
+  `toJson`; `addVertex`, `moveVertex`, `removeVertex`, `addLink`, `removeLink`, `setDirected`,
+  `setDecimals`; `forest`, `components`, `kernel`, `kernelTest`, `minimumCover`, `greedyCover`.
+- **Text in, text out.** Lists cross as JSON text, numbers as decimal strings (coordinates) and
+  exact fractions (dead points, as `"40/17"`, with a floating-point copy for drawing only), so
+  nothing is rounded on the way. A call that can fail returns `{"ok": false}` with the
+  library's message and its violations, as the conformance suite names them.
+- **No panic reaches the browser:** a WebAssembly panic leaves the module unusable, so the
+  engine checks every vertex id before the library sees it.
+- **The live queries run on the mutable graph** (the linear scan: a few milliseconds at most
+  at the page's sizes); the kernel and the covers on a frozen copy made for the call. A cover
+  also says, for each vertex, the first of its beacons that attracts it, for the coloring.
+
+## Tests (built)
+
+- **The engine:** `cargo test` in `web/engine/`, natively: every case of the conformance
+  suite's attraction, kernel, component, cover and validation files through the engine's own
+  calls and JSON, so the shapes the page reads are checked against the suite; and the calls the
+  suite has no case for (failures, the kind, the decimals, saving).
+- **The page:** `index.html?selftest` runs `js/selftest.js` after the page starts. It drives the
+  page as a reader would, through pointer events on the drawing where it can (clicking,
+  dragging, linking, deleting, double-clicking, arrow keys, typed coordinates), checks the
+  state and the panel's words that follow, in 2D and 3D, and reports in the page and in its
+  title, "selftest: N passed, M failed". Headless Chrome runs it from the command line
+  (`web/README.md`).
+
 ## Still to design
 
-- **The page:** its layout on a wide screen and on a phone, the modes (edit, beacon, kernel,
-  cover), and the drawing's marks and colors (the view's controls are feature 8).
-- **The engine:** the wrapper crate's calls, in what form graphs and results cross to
-  JavaScript, and running in a Web Worker, so that a long query never freezes the page and
-  Stop ends the worker.
-- **The build and hosting:** the WebAssembly target and wasm-bindgen, where the built files
-  live (committed, or built by CI and published to GitHub Pages), and how to open the page
-  from a clone.
-- **Tests:** the engine's answers against the conformance cases, and the page's behavior.
+- **The page on a phone.**

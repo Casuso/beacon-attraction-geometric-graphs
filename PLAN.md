@@ -58,7 +58,10 @@ beacon-attraction-geometric-graphs/
 │   └── benchmarks/BeaconAttraction.Benchmarks/  # Scenarios/, Queries/, Report/, Tuning/
 ├── python/                    # pure Python implementation
 ├── rust/                      # Rust implementation
-├── web/                       # the web playground: a static page over the Rust crate in WebAssembly
+├── web/                       # the web playground (docs/WEB.md): a static page over the Rust crate
+│   ├── engine/                # the wrapper crate, compiled to WebAssembly
+│   ├── site/                  # the page: HTML, CSS and ES modules
+│   └── build.py               # builds the engine and the examples (not committed)
 ├── .github/workflows/         # one CI workflow per language
 └── beacon-attraction-geometric-graphs.code-workspace
 ```
@@ -243,11 +246,13 @@ list of properties and the recipe for their graphs.
       parallel thresholds are its own, measured (RUST-API.md, "Measured").
 
 ### Phase 8: Web playground
-- [ ] Design, top to bottom ([`docs/WEB.md`](docs/WEB.md)): the features, the page, the
+- [x] Design, top to bottom ([`docs/WEB.md`](docs/WEB.md)): the features, the page, the
       engine (a wrapper crate over the Rust crate, compiled to WebAssembly), the build and
       hosting, the tests.
-- [ ] Check that the crate compiles to WebAssembly and answers a forest in the browser.
-- [ ] The engine and the page, from a clone with any static server.
+- [x] Check that the crate compiles to WebAssembly and answers a forest in the browser.
+- [x] The engine and the page, for a wide screen, from a clone with any static server
+      ([`web/README.md`](web/README.md)).
+- [ ] The page on a phone.
 - [ ] Published with the explainer (Phase 4).
 
 ### Later options
