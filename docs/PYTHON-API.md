@@ -131,6 +131,31 @@ a = g.attraction_beacon_tree(0)  # the attracted set A_V(0): a.vertices == (0, 1
 f = g.attraction_forest(0)       # one end per tree, each vertex's next vertex and end
 ```
 
+## Components (agreed)
+
+C#'s `Components()`, on every graph, returning the same table (`ComponentTable`, exported):
+
+```python
+t = g.components()            # ComponentTable
+t.component_count             # 3, numbered 0, 1 and 2
+t.component_number(11)        # 2: the number of 11's component
+t.component_vertices(2)       # (10, 11, 12): ascending, the table's own tuple
+t.component_number(3) == t.component_number(8)   # True: the same component
+```
+
+(The conformance case `components-mixed`.) The components of MODEL.md §6, weakly connected
+in a directed graph, numbered from 0 in the order of their smallest vertex.
+
+- **A frozen copy** returns the table it keeps, in `O(1)`; each component is a tuple of the
+  table's own, returned with no copy ("Kernel", below).
+- **A mutable graph** builds a new table on each call, `O(V + E)`, which later changes to the
+  graph leave as it was.
+- **The connected test** is `component_count == 1`; the empty graph has no components.
+- **An unknown vertex or component number** raises `IndexError`, as the graph's queries do for
+  an unknown vertex; a negative one too, unlike a tuple's index.
+- **The vertices reached by all** of each component, the kernel's candidates, stay internal
+  (`_reached_by_all_of`, `_is_reached_by_all`).
+
 ## Kernel (agreed)
 
 The four queries of the C# API, on all four graph classes, with the same early-exit test and

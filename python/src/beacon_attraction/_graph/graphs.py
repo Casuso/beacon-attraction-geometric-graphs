@@ -14,6 +14,7 @@ from beacon_attraction._attraction import queries
 from beacon_attraction._attraction.results import AttractionForest, AttractionPath, AttractionTree
 from beacon_attraction._cover import covers
 from beacon_attraction._cover.cover import Cover
+from beacon_attraction._graph.component_table import ComponentTable
 from beacon_attraction._graph.frozen import freeze
 from beacon_attraction._graph.index_kind import NeighborIndexKind
 from beacon_attraction._graph.mutable import MutableGraph
@@ -76,6 +77,16 @@ class AttractionGraph:
         ``O(E)``. Its trees cover every vertex once."""
         self._view.check_vertex(beacon)
         return queries.forest(self._view, beacon)
+
+    def components(self) -> ComponentTable:
+        """The components (MODEL.md §6), weakly connected in a directed graph: numbered from 0 in
+        the order of their smallest vertex, each with its vertices ascending. A frozen copy gives
+        the table it keeps, in ``O(1)``; a mutable graph finds them on each call, in
+        ``O(V + E)``, and later changes leave its table as it was."""
+        kept = self._view.kept_components
+        if kept is not None:
+            return kept
+        return ComponentTable(self._view)
 
     def kernel(self) -> tuple[int, ...]:
         """The vertex kernel, ascending: the vertices that attract every vertex (MODEL.md §6).
