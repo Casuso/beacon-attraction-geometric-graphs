@@ -224,7 +224,9 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   the searches of every component, which share no vertex and so share the flags; and
   `VertexHashSet` for one component of a mutable graph, which may be much smaller than the
   graph. Both are structs, so each search is compiled for its kind, with no interface call
-  per vertex.
+  per vertex. A mutable graph uses flags for every search that may cover it: its
+  `Components()`, and `Kernel()`'s search from vertex 0 and its candidates' searches when the
+  component is the whole graph.
 - **Neighbor order** is unspecified. The mutable graph keeps insertion order (removing a
   link moves the last neighbor into its place); the frozen copy may reorder them for its
   search structures (in 2D, by angle). `ToUndirected()` lists each vertex's out-neighbors,
