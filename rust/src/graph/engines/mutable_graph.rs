@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::ops::Range;
 
-use super::{GraphKind, GraphView};
+use super::{ComponentTable, GraphKind, GraphView};
 use crate::graph::errors::{GraphError, Violation};
 use crate::graph::links::Segment;
 use crate::indexes::neighbor_index::NeighborIndex;
@@ -432,6 +432,10 @@ impl GraphView for MutableGraph {
     fn vertices_by_out_degree(&self) -> Cow<'_, [u32]> {
         let vertices: Vec<u32> = (0..self.vertex_count()).collect();
         Cow::Owned(self.sort_by_out_degree(&vertices))
+    }
+
+    fn kept_components(&self) -> Option<&ComponentTable> {
+        None
     }
 
     fn out_neighbors(&self, vertex: u32) -> &[u32] {

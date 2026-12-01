@@ -5,13 +5,22 @@
 //!
 //! A component is a connected component; in a directed graph, a weakly connected one (the arcs
 //! taken either way), which attraction never leaves either. In a directed graph, a kernel vertex
-//! must be reached from every vertex, which only the vertices of one strongly connected part can
-//! be, so the kernels test only them (MODEL.md §6, result 5).
+//! must be reached by every vertex, which only the vertices of one strongly connected part can
+//! be, so the kernels test only the vertices reached by all of the component: its kernel
+//! candidates (MODEL.md §6, result 5).
+//!
+//! A frozen graph keeps its components and the vertices reached by all of each
+//! ([`ComponentTable`](crate::graph::engines::ComponentTable)), so its kernel queries make no
+//! graph search, and the single tests return `false` at once for a beacon that is not a
+//! candidate. A mutable graph searches its components on each call: with one flag per vertex
+//! when the search may cover the whole graph, and with a hash set for one component, which may be
+//! much smaller.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
 
 use super::witness_order::WitnessOrder;
+use crate::graph::engines::vertex_set::VertexFlags;
 use crate::graph::engines::{GraphKind, GraphView};
 use crate::indexes::neighbor_index::NeighborSearch;
 use crate::indexes::step::Step;
@@ -29,7 +38,17 @@ pub(crate) fn kernel<V: GraphView>(
     if view.vertex_count() == 0 {
         return Ok(Vec::new());
     }
-    let component = view.component(0);
+    if let Some(kept) = view.kept_components() {
+        if kept.component_count() > 1 {
+            return Ok(Vec::new()); // disconnected (MODEL.md §2, M4)
+        }
+        return kernel_of(view, kept.component_vertices(0), parallel);
+    }
+    // A mutable graph: the search from vertex 0 is expected to find every vertex, so it marks
+    // them with one flag each.
+    let mut found = VertexFlags::new(view.vertex_count());
+    let backward = view.kind() == GraphKind::Directed;
+    let component = view.add_reachable(0, true, backward, &mut found);
     if component.len() < view.vertex_count() as usize {
         return Ok(Vec::new()); // disconnected (MODEL.md §2, M4)
     }
@@ -47,24 +66,37 @@ pub(crate) fn component_kernel<V: GraphView>(
 }
 
 /// Whether `beacon` is in the vertex kernel. It needs no connectivity check: a vertex with no
-/// path to the beacon cannot step closer, so the test fails on its own (MODEL.md §9).
+/// path to the beacon cannot step closer, so the test fails on its own (MODEL.md §9). With kept
+/// components, `false` at once when the graph is disconnected or some vertex does not reach the
+/// beacon.
 pub(crate) fn is_in_kernel<V: GraphView>(
     view: &V,
     beacon: u32,
     parallel: Option<&ParallelOptions>,
 ) -> Result<bool, Cancelled> {
+    if let Some(kept) = view.kept_components()
+        && (kept.component_count() > 1 || !kept.is_reached_by_all(beacon))
+    {
+        return Ok(false); // disconnected, or some vertex does not reach the beacon
+    }
     let witnesses = view.vertices_by_out_degree();
     in_query_arithmetic!(view, T => {
         passes_every_witness_in_order::<V, T>(view, beacon, &witnesses, parallel)
     })
 }
 
-/// Whether `beacon` is in the kernel of its own component.
+/// Whether `beacon` is in the kernel of its own component. With kept components, `false` at once
+/// when some vertex of its component does not reach the beacon.
 pub(crate) fn is_in_component_kernel<V: GraphView>(
     view: &V,
     beacon: u32,
     parallel: Option<&ParallelOptions>,
 ) -> Result<bool, Cancelled> {
+    if let Some(kept) = view.kept_components()
+        && !kept.is_reached_by_all(beacon)
+    {
+        return Ok(false); // some vertex of its component does not reach the beacon
+    }
     let witnesses = by_out_degree(view, &view.component(beacon));
     in_query_arithmetic!(view, T => {
         passes_every_witness_in_order::<V, T>(view, beacon, &witnesses, parallel)
@@ -81,7 +113,8 @@ pub(crate) fn smallest_kernel_vertex<V: GraphView>(
     component: &[u32],
     parallel: Option<&ParallelOptions>,
 ) -> Result<Option<u32>, Cancelled> {
-    let mut candidates = candidates(view, component);
+    // A copy of its own, to sort: a mutable graph's component comes in no particular order.
+    let mut candidates = candidates(view, component).into_owned();
     candidates.sort_unstable();
     let witnesses = by_out_degree(view, component);
     in_query_arithmetic!(view, T => {
@@ -187,39 +220,37 @@ fn by_out_degree<'a, V: GraphView>(view: &'a V, vertices: &[u32]) -> Cow<'a, [u3
 }
 
 /// The vertices of a component that can attract all of it: those every vertex of it reaches. In
-/// an undirected graph that is all of it, since it is connected.
-fn candidates<V: GraphView>(view: &V, component: &[u32]) -> Vec<u32> {
-    if view.kind() == GraphKind::Directed {
-        return reached_by_all(view, component);
+/// an undirected graph that is all of it, since it is connected. A frozen directed graph keeps
+/// them; otherwise three graph searches find them, with one flag per vertex when the component is
+/// the whole graph, and with hash sets when it may be much smaller.
+fn candidates<'a, V: GraphView>(view: &'a V, component: &'a [u32]) -> Cow<'a, [u32]> {
+    if view.kind() == GraphKind::Undirected {
+        return Cow::Borrowed(component);
     }
-    component.to_vec()
-}
-
-/// The vertices of a weakly connected component of a directed graph that every vertex of it
-/// reaches: its strongly connected part that no arc leaves, when it has just one; otherwise none
-/// (MODEL.md §6, result 5; §9).
-///
-/// The component is searched backward, against the arcs, from each vertex not found yet. If some
-/// vertex `m` is reached by every vertex, the last search starts at one too: the search that
-/// finds `m` starts at a vertex that `m` reaches, which every vertex then reaches, so that search
-/// finds every vertex not found before. One more backward search tells whether every vertex
-/// reaches that start; if so, the vertices every vertex reaches are those the start reaches.
-/// Three searches, linear in the component's size.
-fn reached_by_all<V: GraphView>(view: &V, component: &[u32]) -> Vec<u32> {
+    if let Some(kept) = view.kept_components() {
+        let component_number = kept.component_number(component[0]);
+        return Cow::Borrowed(kept.reached_by_all(component_number));
+    }
+    if component.len() == view.vertex_count() as usize {
+        let mut found = VertexFlags::new(view.vertex_count());
+        let mut reaching_last = VertexFlags::new(view.vertex_count());
+        let mut reached_from_last = VertexFlags::new(view.vertex_count());
+        let reached_by_all = view.reached_by_all(
+            component,
+            &mut found,
+            &mut reaching_last,
+            &mut reached_from_last,
+        );
+        return Cow::Owned(reached_by_all);
+    }
     let mut found = HashSet::new();
-    let mut last = component[0];
-    for &v in component {
-        if !found.contains(&v) {
-            last = v;
-            view.add_reachable(v, false, true, &mut found);
-        }
-    }
     let mut reaching_last = HashSet::new();
-    view.add_reachable(last, false, true, &mut reaching_last);
-    if reaching_last.len() < component.len() {
-        return Vec::new(); // two or more parts that no arc leaves
-    }
-    let mut part = HashSet::new();
-    view.add_reachable(last, true, false, &mut part);
-    part.into_iter().collect()
+    let mut reached_from_last = HashSet::new();
+    let reached_by_all = view.reached_by_all(
+        component,
+        &mut found,
+        &mut reaching_last,
+        &mut reached_from_last,
+    );
+    Cow::Owned(reached_by_all)
 }

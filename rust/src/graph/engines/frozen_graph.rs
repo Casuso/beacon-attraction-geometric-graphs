@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use super::{GraphKind, GraphView};
+use super::{ComponentTable, GraphKind, GraphView};
 use crate::graph::index_kind::NeighborIndexKind;
 use crate::indexes::circular::{self, CircularIndex, sort_in_angular_order};
 use crate::indexes::kd_tree::{self, KDTreeIndex};
@@ -23,7 +23,8 @@ use crate::parallelism::parallel_thresholds::ParallelThresholds;
 /// Storage: coordinates in one flat list of scaled integers (`value × 10^k`). Out-neighbors in
 /// compressed sparse row form: every vertex's out-neighbors back to back in one list, and where
 /// each vertex's run starts in another. In-neighbors likewise in two more lists, in a directed
-/// graph only: an undirected graph's in-neighbors are its out-neighbors.
+/// graph only: an undirected graph's in-neighbors are its out-neighbors. The components, with the
+/// vertices reached by all of each, are packed the same way ([`ComponentTable`]).
 #[derive(Clone, Debug)]
 pub(crate) struct FrozenGraph {
     dimension: usize,
@@ -44,6 +45,9 @@ pub(crate) struct FrozenGraph {
     thresholds: ParallelThresholds,
     /// Every vertex, fewest out-neighbors first: the kernel tests' witness order, sorted once.
     vertices_by_out_degree: Vec<u32>,
+    /// The components and the vertices reached by all of each, found once: the kernel queries
+    /// search none.
+    components: ComponentTable,
     /// Tests only: every query computes with the big integer (MODEL.md §8.2).
     reference_mode: bool,
 }
@@ -112,6 +116,8 @@ impl FrozenGraph {
             index: NeighborIndex::Linear,
             thresholds: ParallelThresholds::COMPUTED,
             vertices_by_out_degree: Vec::new(),
+            // The source's arcs are the copy's, so its components are too.
+            components: ComponentTable::new(source),
             reference_mode: false,
         };
         let vertices: Vec<u32> = (0..frozen.vertex_count()).collect();
@@ -268,6 +274,10 @@ impl GraphView for FrozenGraph {
 
     fn vertices_by_out_degree(&self) -> Cow<'_, [u32]> {
         Cow::Borrowed(&self.vertices_by_out_degree)
+    }
+
+    fn kept_components(&self) -> Option<&ComponentTable> {
+        Some(&self.components)
     }
 
     fn out_neighbors(&self, vertex: u32) -> &[u32] {

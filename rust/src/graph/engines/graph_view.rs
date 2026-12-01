@@ -5,6 +5,8 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use super::GraphKind;
+use super::component_table::ComponentTable;
+use super::vertex_set::{VertexFlags, VertexSet};
 use crate::indexes::neighbor_index::{NeighborIndex, Search};
 use crate::numerics::arithmetic::ArithmeticPath;
 use crate::numerics::decimal::Decimal;
@@ -112,49 +114,126 @@ pub(crate) trait GraphView: Sync {
         sorted
     }
 
-    /// The component of `start`, in no particular order: its connected component, or in a
-    /// directed graph its weakly connected one (the arcs taken either way). Attraction never
-    /// leaves it (MODEL.md §6).
-    fn component(&self, start: u32) -> Vec<u32> {
-        let mut component = HashSet::new();
+    /// The components a frozen graph finds once and keeps, with the vertices reached by all of
+    /// each (MODEL.md §9, "Components"); `None` for a mutable graph, whose components change with
+    /// every link, so its queries search them on each call.
+    fn kept_components(&self) -> Option<&ComponentTable>;
+
+    /// The component of `start`: its connected component, or in a directed graph its weakly
+    /// connected one (the arcs taken either way). Attraction never leaves it (MODEL.md §6). A
+    /// frozen graph lends the one it keeps, ascending, with no copy. A mutable graph searches it,
+    /// keeping what it finds in a hash set, since the component may be much smaller than the
+    /// graph, and gives its vertices in no particular order.
+    fn component(&self, start: u32) -> Cow<'_, [u32]>
+    where
+        Self: Sized,
+    {
+        if let Some(kept) = self.kept_components() {
+            let component_number = kept.component_number(start);
+            return Cow::Borrowed(kept.component_vertices(component_number));
+        }
+        let mut found = HashSet::new();
         let backward = self.kind() == GraphKind::Directed;
-        self.add_reachable(start, true, backward, &mut component);
-        component.into_iter().collect()
+        Cow::Owned(self.add_reachable(start, true, backward, &mut found))
     }
 
-    /// Every component of the graph, as [`component`](GraphView::component) gives them, each with
-    /// its vertices ascending, in the order of their smallest vertex.
-    fn components(&self) -> Vec<Vec<u32>> {
-        let mut found = vec![false; self.vertex_count() as usize];
+    /// Every component of the graph, each with its vertices ascending, in the order of their
+    /// smallest vertex. A frozen graph lends the ones it keeps, with no copy. A mutable graph
+    /// searches them, with one flag per vertex: the searches cover the whole graph.
+    fn components(&self) -> Vec<Cow<'_, [u32]>>
+    where
+        Self: Sized,
+    {
+        if let Some(kept) = self.kept_components() {
+            return (0..kept.component_count())
+                .map(|c| Cow::Borrowed(kept.component_vertices(c)))
+                .collect();
+        }
+        let mut found = VertexFlags::new(self.vertex_count());
+        let backward = self.kind() == GraphKind::Directed;
         let mut components = Vec::new();
         for v in 0..self.vertex_count() {
-            if found[v as usize] {
+            if found.contains(v) {
                 continue;
             }
-            let mut component = self.component(v);
+            let mut component = self.add_reachable(v, true, backward, &mut found);
             component.sort_unstable();
-            for &u in &component {
-                found[u as usize] = true;
-            }
-            components.push(component);
+            components.push(Cow::Owned(component));
         }
         components
     }
 
     /// Adds `start` to `found`, which does not hold it yet, with every vertex it reaches through
     /// vertices not in it: along the arcs when `forward`, against them when `backward`, or both
-    /// ways (in an undirected graph the two are the same).
-    fn add_reachable(&self, start: u32, forward: bool, backward: bool, found: &mut HashSet<u32>) {
+    /// ways (in an undirected graph the two are the same). Returns the vertices it added, `start`
+    /// first.
+    fn add_reachable<S: VertexSet>(
+        &self,
+        start: u32,
+        forward: bool,
+        backward: bool,
+        found: &mut S,
+    ) -> Vec<u32>
+    where
+        Self: Sized,
+    {
         found.insert(start);
-        let mut stack = vec![start];
-        while let Some(u) = stack.pop() {
+        // A breadth-first search whose queue is the list it returns.
+        let mut reached = vec![start];
+        let mut next = 0;
+        while next < reached.len() {
+            let u = reached[next];
+            next += 1;
             let outgoing = if forward { self.out_neighbors(u) } else { &[] };
             let incoming = if backward { self.in_neighbors(u) } else { &[] };
             for &v in outgoing.iter().chain(incoming) {
                 if found.insert(v) {
-                    stack.push(v);
+                    reached.push(v);
                 }
             }
         }
+        reached
+    }
+
+    /// The vertices of `component`, a weakly connected component of a directed graph, that every
+    /// vertex of it reaches, ascending: its strongly connected part that no arc leaves (its sink
+    /// part, MODEL.md §6, result 5), when it has just one; otherwise none.
+    ///
+    /// The component is searched backward, against the arcs, from each vertex not found yet. If
+    /// some vertex `m` is reached by every vertex, the last search starts at one too: the search
+    /// that finds `m` starts at a vertex that `m` reaches, which every vertex then reaches, so that
+    /// search finds every vertex not found before. One more backward search tells whether every
+    /// vertex reaches that start. If so, the vertices that every vertex reaches are those the
+    /// start reaches: each of them reaches the start back, so they are its strongly connected
+    /// part. Three searches, linear in the component's size (MODEL.md §9).
+    ///
+    /// Each search marks what it finds in a set of its own: `found`, `reaching_last` and
+    /// `reached_from_last`, which must hold no vertex of the component yet. A search never leaves
+    /// the component, so a caller that runs this on every component of a graph can pass the same
+    /// three sets for all of them.
+    fn reached_by_all<S: VertexSet>(
+        &self,
+        component: &[u32],
+        found: &mut S,
+        reaching_last: &mut S,
+        reached_from_last: &mut S,
+    ) -> Vec<u32>
+    where
+        Self: Sized,
+    {
+        let mut last = component[0];
+        for &v in component {
+            if !found.contains(v) {
+                last = v;
+                self.add_reachable(v, false, true, found);
+            }
+        }
+        let reaching = self.add_reachable(last, false, true, reaching_last);
+        if reaching.len() < component.len() {
+            return Vec::new(); // two or more parts that no arc leaves
+        }
+        let mut part = self.add_reachable(last, true, false, reached_from_last);
+        part.sort_unstable();
+        part
     }
 }
