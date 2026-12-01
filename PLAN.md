@@ -33,6 +33,7 @@ beacon-attraction-geometric-graphs/
 │   ├── PYTHON-API.md          # the Python API design
 │   ├── RUST-API.md            # the Rust API design
 │   ├── PERFORMANCE.md         # what the calls cost, in every language, for users
+│   ├── WEB.md                 # the web playground's design
 │   ├── research/              # research notes (not part of the spec)
 │   └── explainer/             # interactive explainer of the predicates (HTML)
 ├── conformance/               # language-neutral JSON test cases
@@ -57,6 +58,7 @@ beacon-attraction-geometric-graphs/
 │   └── benchmarks/BeaconAttraction.Benchmarks/  # Scenarios/, Queries/, Report/, Tuning/
 ├── python/                    # pure Python implementation
 ├── rust/                      # Rust implementation
+├── web/                       # the web playground: a static page over the Rust crate in WebAssembly
 ├── .github/workflows/         # one CI workflow per language
 └── beacon-attraction-geometric-graphs.code-workspace
 ```
@@ -239,6 +241,14 @@ list of properties and the recipe for their graphs.
       (the linear scan, the circular order, the cone k-d tree and the precomputed steps), and
       C#'s parallel queries, on rayon, with cancellation. Its scan out-degrees, leaf sizes and
       parallel thresholds are its own, measured (RUST-API.md, "Measured").
+
+### Phase 8: Web playground
+- [ ] Design, top to bottom ([`docs/WEB.md`](docs/WEB.md)): the features, the page, the
+      engine (a wrapper crate over the Rust crate, compiled to WebAssembly), the build and
+      hosting, the tests.
+- [ ] Check that the crate compiles to WebAssembly and answers a forest in the browser.
+- [ ] The engine and the page, from a clone with any static server.
+- [ ] Published with the explainer (Phase 4).
 
 ### Later options
 - A Rust-backed Python package: a separate project that copies the pure-Python package's
