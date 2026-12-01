@@ -1,6 +1,9 @@
 namespace BeaconAttraction.Tests.Unit.Graph;
 
-/// <summary>The components a frozen graph keeps, with the vertices reached by all of each (MODEL.md §9, "Components").</summary>
+/// <summary>
+/// The components of a graph (MODEL.md §6), and those a frozen graph keeps, with the vertices
+/// reached by all of each (§9, "Components").
+/// </summary>
 public class ComponentTableTests
 {
     [Fact]
@@ -39,16 +42,57 @@ public class ComponentTableTests
     }
 
     [Fact]
-    public void MutableGraph_KeepsNoComponents_AndSearchesTheSameOnes()
+    public void MutableGraph_KeepsNoComponents_AndFindsTheSameOnes()
     {
         var d = ThreeComponents();
-        var frozen = d.ToFrozen().Engine;
+        var frozen = d.ToFrozen();
+        var mutableTable = d.Components();
+        var frozenTable = frozen.Components();
 
         Assert.Null(d.Engine.KeptComponents);
-        Assert.Equal(
-            frozen.Components().Select(component => component.ToArray()),
-            d.Engine.Components().Select(component => component.ToArray()));
-        Assert.Equal(frozen.Component(6).ToArray(), d.Engine.Component(6).ToArray().Order());
+        Assert.Same(frozen.Engine.KeptComponents, frozenTable);
+        Assert.Equal(frozenTable.ComponentCount, mutableTable.ComponentCount);
+        for (var c = 0; c < frozenTable.ComponentCount; c++)
+        {
+            Assert.Equal(frozenTable.ComponentVertices(c).ToArray(), mutableTable.ComponentVertices(c).ToArray());
+        }
+
+        Assert.Equal(frozen.Engine.Component(6).ToArray(), d.Engine.Component(6).ToArray().Order());
+    }
+
+    [Fact]
+    public void MutableGraph_GivesATableThatLaterChangesLeaveAsItWas()
+    {
+        var d = ThreeComponents();
+        var table = d.Components();
+
+        d.AddArc(5, 1);   // joins the first two components
+        d.AddVertex(40, 40);
+
+        Assert.Equal(3, table.ComponentCount);
+        Assert.Equal([1, 4], table.ComponentVertices(1).ToArray());
+        Assert.Equal(3, d.Components().ComponentCount);   // {0, 1, 2, 4, 5}, {3, 6, 7} and {8}
+        Assert.Equal([0, 1, 2, 4, 5], d.Components().ComponentVertices(0).ToArray());
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    public void UnknownVertex_IsRejected(int vertex)
+    {
+        var table = ThreeComponents().Components();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => table.ComponentNumber(vertex));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void UnknownComponentNumber_IsRejected(int componentNumber)
+    {
+        var table = ThreeComponents().ToFrozen().Components();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => table.ComponentVertices(componentNumber));
     }
 
     /// <summary>

@@ -357,6 +357,16 @@ kernel is the component kernel of `V`; a disconnected graph has an empty vertex 
 while its components can have non-empty kernels. Example: two separate triangles have an
 empty vertex kernel, and each triangle can be its own component kernel.
 
+**Components.** The graph's components (M4: weakly connected in a directed graph) are an
+answer of their own. They are numbered from 0 in the order of their smallest vertex, and each
+lists its vertices ascending; the answer gives their number, the number of each vertex's
+component, and the vertices of each. Two vertices are in the same component exactly when
+their numbers are equal, and the graph is connected when it has one component (the empty
+graph has none). Edges that cross do not join their components (M3). Example: the graph
+of vertices `0 (0,0)`, `1 (4,0)`, `2 (2,−2)`, `3 (2,2)` and edges `{0,1} {2,3}`, which cross
+at `(2,0)`, has two components, `[0, 1]` and `[2, 3]`; with the arc `2 → 1` added, in a directed
+graph, it has one, `[0, 1, 2, 3]`.
+
 Thesis results that implementations rely on, and that property tests check:
 
 1. `F_b` is a forest, with at most one outgoing steepest edge per vertex.
@@ -676,7 +686,8 @@ constant factor grows with the dimension, so it pays off only at larger degrees:
 arcs either way, in a directed graph: weak components, M4). A graph that no longer changes
 may find them once and keep them: the component of each vertex, and the vertices of each
 component, ascending, `2V` numbers in all. Listing a component then costs `O(|C|)`, and
-telling whether the graph is connected `O(1)`. A directed graph also keeps the vertices
+telling whether the graph is connected `O(1)`. So the components (§6) cost `O(V + E)` on a
+graph that may still change, found on each call, and nothing on one that keeps them. A directed graph also keeps the vertices
 **reached by all** of each component, those that every vertex of it reaches: its sink part
 when it has just one (§6, result 5), ascending, and none when it has two or more. They are
 the kernel algorithm's candidates (below), found by its three searches run on each

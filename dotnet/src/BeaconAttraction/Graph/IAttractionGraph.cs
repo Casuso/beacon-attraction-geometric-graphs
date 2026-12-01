@@ -68,6 +68,14 @@ public interface IAttractionGraph
     AttractionForest AttractionForest(int beacon, ParallelOptions? parallel = null);
 
     /// <summary>
+    /// The components of the graph (MODEL.md §6), weakly connected in a directed graph: numbered
+    /// from 0 in the order of their smallest vertex, each with its vertices ascending. A frozen
+    /// graph gives the table it keeps, in <c>O(1)</c>; a mutable graph finds them on each call,
+    /// in <c>O(V + E)</c>, and later changes leave its table as it was.
+    /// </summary>
+    ComponentTable Components();
+
+    /// <summary>
     /// The vertex kernel of the graph (MODEL.md §6): the vertices that attract every vertex, ascending.
     /// Empty when no vertex can be reached from every vertex, as when the graph is disconnected.
     /// </summary>

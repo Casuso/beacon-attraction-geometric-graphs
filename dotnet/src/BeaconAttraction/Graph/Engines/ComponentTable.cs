@@ -1,11 +1,11 @@
 namespace BeaconAttraction;
 
 /// <summary>
-/// The components of a graph, which a frozen graph finds once and keeps (MODEL.md §9,
-/// "Components"): the number of each vertex's component, the vertices of each component, and
-/// the vertices reached by all of each component, those that every vertex of it reaches. A
-/// component is a connected component, or in a directed graph a weakly connected one (the arcs
-/// taken either way).
+/// The components of a graph (MODEL.md §6, "Components"): the number of each vertex's
+/// component, and the vertices of each component. A component is a connected component, or in
+/// a directed graph a weakly connected one (the arcs taken either way). A frozen graph finds
+/// them once and keeps them (MODEL.md §9), with the vertices reached by all of each component,
+/// those that every vertex of it reaches, for its kernel queries.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +19,11 @@ namespace BeaconAttraction;
 /// <see cref="ComponentVertices"/> and <see cref="ReachedByAll"/> give a component's runs as
 /// read-only views of the table's arrays, so reading copies nothing; a caller that needs its
 /// own array copies the view. Two vertices are in the same component exactly when their
-/// numbers are equal.
+/// numbers are equal, and the graph is connected when it has one component.
+/// </para>
+/// <para>
+/// <see cref="IAttractionGraph.Components"/> gives a frozen graph's own table, and builds a new
+/// one from a mutable graph on each call, which later changes to the graph leave as it was.
 /// </para>
 /// <para>
 /// In a directed graph, the vertices reached by all of a component are its sink part (its
@@ -42,7 +46,7 @@ namespace BeaconAttraction;
 /// and whose vertices reached by all are <c>reachedByAll[3..3]</c>, none.
 /// </para>
 /// </remarks>
-internal sealed class ComponentTable
+public sealed class ComponentTable
 {
     // Vertex v is in component _componentOf[v]. The vertices of component c are
     // _vertices[_vertexStart[c] .. _vertexStart[c + 1]], and those that every vertex of it
@@ -57,7 +61,7 @@ internal sealed class ComponentTable
     /// Finds the components of <paramref name="graph"/> in <c>O(V + E)</c>: one graph search per
     /// component, and in a directed graph three more for the vertices reached by all of it.
     /// </summary>
-    public ComponentTable(IGraphView graph)
+    internal ComponentTable(IGraphView graph)
     {
         var n = graph.VertexCount;
         var directed = graph.Kind == GraphKind.Directed;
@@ -108,22 +112,42 @@ internal sealed class ComponentTable
     public int ComponentCount => _vertexStart.Length - 1;
 
     /// <summary>The number of the component of <paramref name="vertex"/>.</summary>
-    public int ComponentNumber(int vertex) => _componentOf[vertex];
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="vertex"/> is not a vertex of the graph.</exception>
+    public int ComponentNumber(int vertex)
+    {
+        if (vertex < 0 || vertex >= _componentOf.Length)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(vertex), vertex, $"There is no vertex {vertex}; the graph has {_componentOf.Length}.");
+        }
+
+        return _componentOf[vertex];
+    }
 
     /// <summary>The vertices of component <paramref name="componentNumber"/>, ascending: a view, not a copy.</summary>
-    public ReadOnlyMemory<int> ComponentVertices(int componentNumber) => Run(_vertices, _vertexStart, componentNumber);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="componentNumber"/> is not a component's number.</exception>
+    public ReadOnlyMemory<int> ComponentVertices(int componentNumber)
+    {
+        if (componentNumber < 0 || componentNumber >= ComponentCount)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(componentNumber), componentNumber, $"There is no component {componentNumber}; the graph has {ComponentCount}.");
+        }
+
+        return Run(_vertices, _vertexStart, componentNumber);
+    }
 
     /// <summary>
     /// The vertices that every vertex of component <paramref name="componentNumber"/> reaches,
     /// ascending: a view, not a copy.
     /// </summary>
-    public ReadOnlyMemory<int> ReachedByAll(int componentNumber) => Run(_reachedByAll, _reachedByAllStart, componentNumber);
+    internal ReadOnlyMemory<int> ReachedByAll(int componentNumber) => Run(_reachedByAll, _reachedByAllStart, componentNumber);
 
     /// <summary>
     /// Whether every vertex of its component reaches <paramref name="vertex"/>: a binary search
     /// of the component's run.
     /// </summary>
-    public bool IsReachedByAll(int vertex)
+    internal bool IsReachedByAll(int vertex)
     {
         var componentNumber = _componentOf[vertex];
         var reachedByAll = ReachedByAll(componentNumber);

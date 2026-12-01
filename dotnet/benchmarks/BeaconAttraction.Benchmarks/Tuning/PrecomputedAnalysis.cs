@@ -451,6 +451,8 @@ internal static class PrecomputedAnalysis
 
         public ComponentTable? KeptComponents => graph.KeptComponents;
 
+        public ComponentTable Components() => graph.Components();
+
         public ReadOnlySpan<Int128> ScaledCoordinates(int vertex) => graph.ScaledCoordinates(vertex);
 
         public ReadOnlySpan<int> OutNeighborSpan(int vertex) => graph.OutNeighborSpan(vertex);

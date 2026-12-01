@@ -62,6 +62,9 @@ public sealed class FrozenGeometricGraph : IGeometricGraph
         _graph.AttractionForest(beacon, parallel);
 
     /// <inheritdoc/>
+    public ComponentTable Components() => _graph.Components();
+
+    /// <inheritdoc/>
     public IReadOnlyList<int> Kernel(ParallelOptions? parallel = null) => _graph.Kernel(parallel);
 
     /// <inheritdoc/>

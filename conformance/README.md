@@ -13,6 +13,7 @@ the expected values. The behavior being tested is specified in
 | `validation/` | which operations are accepted, and which violations rejected ones report |
 | `attraction/` | paths, attraction forests and attracted sets `A_V(b)` |
 | `kernels/` | the vertex kernel and the component kernels |
+| `components/` | the components, numbered by their smallest vertex |
 | `covers/` | the size of a minimum cover; the greedy cover's size and lower bound, and the generator of its random draws |
 
 These cases fix exact results on chosen graphs, from a handful of vertices to a few hundred,
@@ -211,6 +212,17 @@ The tree of the beacon is first; the others follow in the order of their smalles
 
 `component_kernels` has one entry per connected component (vertices ascending; weakly
 connected, in a directed graph), listed by smallest vertex id. Runners compare it as a set of components. Both fields are optional.
+
+## Component cases
+
+```json
+{"name": "...", "graph": { ... },
+ "expected": {"components": [[0, 2, 4], [1, 3]]}}
+```
+
+The components (MODEL.md §6; weakly connected, in a directed graph), in the order of their
+numbers: by their smallest vertex, each with its vertices ascending. Runners compare it
+exactly, in order, and check that each vertex's component number is its position here.
 
 ## Cover cases
 
