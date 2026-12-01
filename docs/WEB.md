@@ -111,8 +111,10 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 
 ### 5. Beacons and their results
 
-- **Choosing the beacon:** click a vertex in beacon mode. The beacon can be dragged like any
-  vertex.
+- **Choosing the beacon:** click a vertex in beacon mode, or double-click it. The beacon can be
+  dragged like any vertex. A double-click on empty space clears the beacon, and the selection
+  with it; with the Add and Delete tools it does not, since their clicks there change the
+  graph.
 - **The forest** (`attraction_forest(b)`): every vertex colored by its end, and an arrow from
   each vertex to its next vertex along its edge, so the attraction trees can be seen. Dead
   points are marked at their exact position, shown as fractions; dead vertices show their

@@ -51,8 +51,9 @@ graph with its minimum cover.
 ## Using it
 
 - **Tools** (left): Select and move (V), Add vertex (A), Link (L), Delete (D), Beacon (B).
-  Double-click a vertex to make it the beacon; arrow keys move the selected vertex one step of
-  the grid; Delete removes it.
+  Double-click a vertex to make it the beacon, and empty space for no beacon and no selection
+  (not with Add or Delete, whose clicks change the graph); Escape clears the selection; arrow
+  keys move the selected vertex one step of the grid; Delete removes it.
 - **View:** the mouse wheel or a pinch zooms; dragging empty space pans in 2D and turns the view
   in 3D (Shift-drag pans there); F frames the graph; in 3D, Front, Top and Side give the axis
   views.

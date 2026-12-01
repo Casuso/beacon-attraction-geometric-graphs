@@ -224,9 +224,9 @@ export function toolHint(tool, dimension) {
     case 'delete':
       return 'Click a vertex or a link to remove it';
     case 'beacon':
-      return 'Click a vertex to make it the beacon';
+      return 'Click a vertex to make it the beacon · double-click empty space for none';
     default:
-      return `Drag a vertex to move it · ${empty} · double-click a vertex for the beacon`;
+      return `Drag a vertex to move it · ${empty} · double-click a vertex for the beacon, empty space for none`;
   }
 }
 

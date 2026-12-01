@@ -39,6 +39,13 @@ function click(app, [x, y]) {
   pointer(app, 'pointerup', x, y);
 }
 
+function doubleClick(app, [x, y]) {
+  click(app, [x, y]);
+  click(app, [x, y]);
+  const rect = app.el.svg.getBoundingClientRect();
+  app.el.svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: rect.left + x, clientY: rect.top + y }));
+}
+
 function drag(app, [x0, y0], [x1, y1], options = {}) {
   pointer(app, 'pointerdown', x0, y0, options);
   for (let i = 1; i <= 8; i++) {
@@ -119,7 +126,11 @@ async function beacons(app) {
   check('beacon 5 is in the kernel', panelText(app).includes('In the kernel: 5 attracts every vertex'));
 
   app.setTool('select');
-  app.el.svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: app.el.svg.getBoundingClientRect().left + at(app, 0)[0], clientY: app.el.svg.getBoundingClientRect().top + at(app, 0)[1] }));
+  app.select(3);
+  doubleClick(app, [12, 12]);
+  check('a double-click on empty space clears the beacon and the selection', app.state.beacon === null && app.state.selected === null);
+  check('without a beacon, the panel asks for one', panelText(app).includes('Choose a beacon'));
+  doubleClick(app, at(app, 0));
   equal('a double-click makes a vertex the beacon', app.state.beacon, 0);
 }
 

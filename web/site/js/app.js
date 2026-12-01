@@ -249,6 +249,14 @@ export class App {
     this.draw();
   }
 
+  /** No beacon and no selection: the drawing shows the bare graph. The tab stays. */
+  clearBeacon() {
+    this.state.beacon = null;
+    this.state.forest = null;
+    this.state.highlightEnd = null;
+    this.select(null);
+  }
+
   select(vertex) {
     this.state.selected = vertex;
     if (this.state.tab === 'kernel') {
@@ -711,10 +719,18 @@ export class App {
       }
     });
     el.svg.addEventListener('dblclick', (e) => {
+      // A double-click comes after its two clicks: with Delete they removed what they hit, and
+      // with Add, on empty space, they added a vertex there.
       const vertex = this.drawing.pickVertex(...this.local(e));
-      if (vertex !== null && this.state.tool !== 'delete') {
-        this.setBeacon(vertex);
+      const tool = this.state.tool;
+      if (tool === 'delete' || (vertex === null && tool === 'add')) {
+        return;
       }
+      if (vertex === null) {
+        this.clearBeacon();
+        return;
+      }
+      this.setBeacon(vertex);
     });
     el.svg.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     document.addEventListener('keydown', (e) => this.keyDown(e));
