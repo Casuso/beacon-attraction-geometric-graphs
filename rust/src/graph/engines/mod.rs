@@ -2,10 +2,16 @@
 //! [`MutableGraph`], the frozen copies a [`FrozenGraph`], and the algorithms read either through
 //! [`GraphView`]. A public graph forwards every call to its engine.
 
+pub(crate) mod component_table;
 pub(crate) mod frozen_graph;
 pub(crate) mod graph_view;
 pub(crate) mod mutable_graph;
+pub(crate) mod vertex_set;
 
+#[cfg(test)]
+mod tests;
+
+pub(crate) use component_table::ComponentTable;
 pub(crate) use frozen_graph::FrozenGraph;
 pub(crate) use graph_view::GraphView;
 pub(crate) use mutable_graph::MutableGraph;

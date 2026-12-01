@@ -65,8 +65,16 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
 - [ ] **Freezing takes 1.1 to 1.5 times C#'s time on one thread.** The angular sort and the
       tree arrangement build a direction vector on the heap for every neighbor; to measure,
       then try the directions in place.
-- [ ] **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices): every
-      candidate makes a search of its own, and a Rust search allocates its buffers. To measure.
+- [ ] **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices). A frozen
+      copy now keeps its components (2026-11-30), so its kernel makes no graph search, and a
+      directed graph with no vertex reached by all tests no candidate. What remains is where
+      every vertex is a candidate, as in an undirected graph: each candidate makes a search of
+      its own, and a Rust search allocates its buffers; one search per thread, retargeted for
+      each candidate, would allocate once. To measure.
+- [ ] **A mutable graph's component searches hash with SipHash**, std's default:
+      `component_kernel` and `is_in_component_kernel` mark the vertices of the component in a
+      `HashSet`. A multiplicative hasher, about fifteen lines in the crate and no new
+      dependency, would hash a vertex with one multiplication. To measure.
 - [ ] **x64:** Rust's measurements are Arm64 (Apple M1 Pro) only, as C#'s (Future, above).
 
 ## Possible features (low priority)

@@ -264,6 +264,24 @@ g.component_kernel(11)        // the kernel of 11's component
 g.is_in_component_kernel(11)
 ```
 
+- **A frozen copy keeps its components** (MODEL.md §9, "Components"), found once by
+  `to_frozen` in a `ComponentTable` (internal, `graph/engines/component_table.rs`), packed as
+  C#'s: the number of each vertex's component, and by component number its vertices and the
+  vertices reached by all of it, ascending, lent as slices (`&[u32]`), so reading copies
+  nothing. An undirected table keeps no second pair of lists: its vertices reached by all are
+  the vertex runs, as an undirected copy's in-neighbors are its out-neighbors. The kernel
+  queries then make no graph search: `is_in_kernel(b)` returns `false` at once when the graph
+  has two or more components, and both single tests when `b` is not reached by all of its
+  component. A mutable graph searches its components on each call.
+- **Two kinds of set for the vertices a search finds**, as in C#: `VertexFlags`, one flag per
+  vertex, for a search that may cover the whole graph, and a `HashSet` for one component of a
+  mutable graph, which may be much smaller. The searches are generic over the `VertexSet`
+  trait, so each is compiled for its kind. Flags matter more here than in C#, since std's
+  `HashSet` hashes with SipHash, so a mutable graph uses them for every search that may cover
+  the graph: its `components()`, and `kernel()`'s search from vertex 0 and its candidates when
+  the component is the whole graph (C# still uses a hash set there). The hash sets left are in
+  TODO.md.
+
 ## Covers (agreed)
 
 C#'s two covers, with the same algorithms and constants (MODEL.md §9): components of at most
