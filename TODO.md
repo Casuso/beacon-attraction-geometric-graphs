@@ -65,7 +65,7 @@ Ideas that could make queries faster, not planned.
   not change. It needs a large narrow scenario (such as a cycle of a million vertices),
   property tests against the sequential tree, and a measured trigger. It pays only for
   graphs with long chains (paths, cycles, polygons, spirals); the scenarios' large trees
-  have wide levels and already gain 3.5 to 8.5×.
+  have wide levels and already gain 3.9 to 7.8×.
 
 ### Rust
 
@@ -101,15 +101,18 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
   `ParallelOptions::default()` there is no hand-off per query, but rayon hands off each
   parallel loop run from outside a pool on its own. To weigh: handing off at a query's first
   parallel loop only, and once per query for `default()` too.
-- **Freezing takes 1.1 to 1.5 times C#'s time on one thread.** The angular sort and the tree
+- **Freezing takes 1.2 to 1.5 times C#'s time on one thread.** The angular sort and the tree
   arrangement build a direction vector on the heap for every neighbor; to measure, then try
-  the directions in place.
-- **An empty kernel takes 2 to 3 times C#'s time** (0.5 to 1 ms at 2,000 vertices). A frozen
-  copy now keeps its components (2026-11-30), so its kernel makes no graph search, and a
-  directed graph with no vertex reached by all tests no candidate. What remains is where
-  every vertex is a candidate, as in an undirected graph: each candidate makes a search of
-  its own, and a Rust search allocates its buffers; one search per thread, retargeted for
-  each candidate, would allocate once. To measure.
+  the directions in place. The component table is built from the source graph, a vector per
+  vertex, where C#'s reads the frozen copy's packed arrays: it adds 160 ms to freezing
+  `random-geometric-2d-1m`, C#'s 65 ms (2026-11-30).
+- **An empty kernel where every vertex is a candidate takes 1.5 times C#'s time on one
+  thread, 2.7 times on eight** (0.24 ms against 0.16 and 0.085 on `random-geometric-2d-2k`,
+  2026-11-30). A frozen copy keeps its components, so its kernel makes no graph search, and
+  a directed graph with no vertex reached by all tests no candidate (0.5 to 1 ms before,
+  now none). What remains is where every vertex is a candidate, as in an undirected graph:
+  each candidate makes a search of its own, and a Rust search allocates its buffers; one
+  search per thread, retargeted for each candidate, would allocate once. To measure.
 - **A mutable graph's component searches hash with SipHash**, std's default:
   `component_kernel` and `is_in_component_kernel` mark the vertices of the component in a
   `HashSet`. A multiplicative hasher, about fifteen lines in the crate and no new dependency,

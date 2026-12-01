@@ -272,7 +272,12 @@ g.is_in_component_kernel(11)
   the vertex runs, as an undirected copy's in-neighbors are its out-neighbors. The kernel
   queries then make no graph search: `is_in_kernel(b)` returns `false` at once when the graph
   has two or more components, and both single tests when `b` is not reached by all of its
-  component. A mutable graph searches its components on each call.
+  component. A mutable graph searches its components on each call. The table is built on one
+  thread, from the source graph: it makes `to_frozen` 2 to 19% slower on one thread for an
+  undirected graph, and 35 to 39% for a directed one, whose table also needs the three
+  searches of each component. On eight threads a directed freeze takes 2.7 to 3.3 times as
+  long: 534 ms instead of 161 at a million vertices ([`PERFORMANCE.md`](PERFORMANCE.md),
+  "Rust", run of 2026-11-30).
 - **Two kinds of set for the vertices a search finds**, as in C#: `VertexFlags`, one flag per
   vertex, for a search that may cover the whole graph, and a `HashSet` for one component of a
   mutable graph, which may be much smaller. The searches are generic over the `VertexSet`

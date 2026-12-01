@@ -215,9 +215,12 @@ not: `g.AddVertex(2, 0.5)` does not compile, and the caller writes `0.5m` or `(d
   own array copies the view. Two vertices are in the same component when their numbers are
   equal, and the graph is connected when it has one component. The graph searches'
   `Component(v)` and `Components()` give these views on a frozen copy. The mutable graph,
-  whose components change with every link, finds them by graph searches on each call. At 100,000 vertices the table adds about
-  10 ms to `ToFrozen` (2026-11-30): 15–40% of a freeze on one thread, and on eight threads
-  up to twice a directed freeze's time, since the table is built on one thread.
+  whose components change with every link, finds them by graph searches on each call.
+  Building the table makes `ToFrozen` up to 10% slower on one thread for an undirected graph,
+  and 50 to 70% for a directed one, whose table also needs the three searches of each
+  component. On eight threads, as the table is built on one, a directed freeze takes 2.2 to
+  2.8 times as long: 476 ms instead of 170 at a million vertices
+  ([`PERFORMANCE.md`](PERFORMANCE.md), "C#", run of 2026-11-30).
 
   A graph search marks the vertices it finds in an `IVertexSet` of one of two kinds:
   `VertexFlags`, one flag per vertex, for a search that may cover the whole graph, or for

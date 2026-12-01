@@ -156,7 +156,10 @@ g.is_in_component_kernel(11)    # whether 11 is in the kernel of its own compone
   reached by all of it, ascending. The kernel queries then make no graph search:
   `is_in_kernel(b)` returns `False` at once when the graph has two or more components, and
   both single tests when `b` is not reached by all of its component. A mutable graph searches
-  its components on each call. Two differences from C#, both for Python's sake:
+  its components on each call. Building the table makes `to_frozen()` up to 8% slower for an
+  undirected graph, and 25 to 39% for a directed one, whose table also needs the three
+  searches of each component ([`PERFORMANCE.md`](PERFORMANCE.md), "Python", run of
+  2026-11-30). Two differences from C#, both for Python's sake:
   - **A tuple per component**, which the table returns itself: a tuple cannot change, so it
     needs no copy. C# packs every component into one array and returns views of it, but a
     slice of a tuple would be a copy. A component whose vertices are all reached by all, as
