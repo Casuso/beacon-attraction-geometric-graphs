@@ -181,6 +181,47 @@ internal sealed class MutableGraph : IGraphView
     }
 
     /// <summary>
+    /// Removes a vertex and its links; every vertex above it takes the id one below its own, and
+    /// every link follows its vertices (MODEL.md §2, "Removing a vertex"). <c>O(V·d + E)</c>:
+    /// every id above it stored in the graph changes.
+    /// </summary>
+    public void RemoveVertex(int vertex)
+    {
+        this.CheckVertex(vertex);
+
+        // Its links first, as any removal of a link: the arc count and the validator's segments
+        // follow. In an undirected graph the in-neighbor lists are the out-neighbor lists, so the
+        // second loop finds none left.
+        foreach (var v in _outNeighbors[vertex].ToArray())
+        {
+            RemoveArc(vertex, v);
+        }
+
+        foreach (var u in _inNeighbors[vertex].ToArray())
+        {
+            RemoveArc(u, vertex);
+        }
+
+        // Then the vertex itself: the vertices above it move down one place.
+        _coords.RemoveRange(vertex * Dimension, Dimension);
+        _outNeighbors.RemoveAt(vertex);
+        if (Kind == GraphKind.Directed)
+        {
+            _inNeighbors.RemoveAt(vertex);
+        }
+
+        // The neighbor lists hold ids: those above the vertex take the id one below their own.
+        Renumber(_outNeighbors, vertex);
+        if (Kind == GraphKind.Directed)
+        {
+            Renumber(_inNeighbors, vertex);
+        }
+
+        _validator?.VertexRemoved(vertex);
+        Version++;
+    }
+
+    /// <summary>
     /// Removes the arc <c>u→v</c>, the edge <c>u–v</c> in an undirected graph. Returns
     /// <see langword="false"/> if there was none.
     /// </summary>
@@ -367,6 +408,21 @@ internal sealed class MutableGraph : IGraphView
     /// </summary>
     public ArithmeticPath ValidationArithmetic(ReadOnlySpan<Int128> extra) =>
         ArithmeticBounds.ChooseDegreeTwo(ArithmeticBounds.BitLength(Width(extra)), Dimension);
+
+    /// <summary>Lowers by one every id above <paramref name="removed"/> in <paramref name="lists"/>.</summary>
+    private static void Renumber(List<List<int>> lists, int removed)
+    {
+        foreach (var list in lists)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] > removed)
+                {
+                    list[i]--;
+                }
+            }
+        }
+    }
 
     private static bool RemoveFrom(List<int> list, int value)
     {

@@ -276,6 +276,18 @@ class GeometricGraph(UndirectedGraph):
         """Moves a vertex to a new position."""
         self._graph.move_vertex(vertex, to)
 
+    def remove_vertex(self, vertex: int) -> None:
+        """Removes a vertex and its edges. Every vertex above it takes the id one below its own,
+        and every edge follows its vertices, so the ids stay ``0`` to ``vertex_count − 1``
+        (MODEL.md §2, "Removing a vertex"). An id kept from before may name another vertex
+        after it, or none; results and frozen copies made before keep their numbering.
+
+        A costly operation: every id above the vertex stored in the graph changes, so it costs
+        ``O(V·d + E)``, where adding or removing an edge costs its degree. A graph that loses many
+        vertices is cheaper built again without them. Never rejected: removing a vertex cannot
+        make the graph invalid."""
+        self._graph.remove_vertex(vertex)
+
     def add_edge(self, u: int, v: int) -> bool:
         """Adds the edge ``u–v``. Returns ``False`` if it already exists, in either order."""
         return self._graph.add_arc(u, v)
@@ -353,6 +365,18 @@ class DirectedGeometricGraph(DirectedGraph):
     def move_vertex(self, vertex: int, *to: Coordinate) -> None:
         """Moves a vertex to a new position."""
         self._graph.move_vertex(vertex, to)
+
+    def remove_vertex(self, vertex: int) -> None:
+        """Removes a vertex and its arcs both ways. Every vertex above it takes the id one below
+        its own, and every arc follows its vertices, so the ids stay ``0`` to ``vertex_count − 1``
+        (MODEL.md §2, "Removing a vertex"). An id kept from before may name another vertex
+        after it, or none; results and frozen copies made before keep their numbering.
+
+        A costly operation: every id above the vertex stored in the graph changes, so it costs
+        ``O(V·d + E)``, where adding or removing an arc costs its degree. A graph that loses many
+        vertices is cheaper built again without them. Never rejected: removing a vertex cannot
+        make the graph invalid."""
+        self._graph.remove_vertex(vertex)
 
     def add_arc(self, u: int, v: int) -> bool:
         """Adds the arc ``u→v``. Returns ``False`` if it already exists."""

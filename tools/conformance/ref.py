@@ -239,7 +239,20 @@ class Graph:
                     for w in range(n) if w not in (u, v) and self._inside(self.P[w], self.P[u], self.P[v])]
         if kind == ("remove_arc" if self.directed else "remove_edge"):
             return []
+        if kind == "remove_vertex":
+            return []  # removing a vertex and its links cannot create a violation
         raise ValueError(kind)
+
+    def without_vertex(self, w):
+        """The graph after removing vertex w (MODEL.md §2): its links go, and every vertex above w
+        takes the id one below its own. Links are listed in order, edges smaller id first."""
+        def shifted(v):
+            return v - 1 if v > w else v
+        vertices = [p for i, p in enumerate(self.spec["vertices"]) if i != w]
+        links = sorted((shifted(u), shifted(v)) for (u, v) in self.links if w not in (u, v))
+        if not self.directed:
+            links = sorted(tuple(sorted(e)) for e in links)
+        return {"decimals": self.k, "vertices": vertices, ("arcs" if self.directed else "edges"): [list(e) for e in links]}
 
     def changes(self, op):
         """For adding and removing an edge or arc: whether an accepted operation changes the graph."""

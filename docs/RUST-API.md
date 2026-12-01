@@ -125,11 +125,21 @@ directed    ──  DirectedGeometricGraph    FrozenDirectedGeometricGraph    sh
   g.move_vertex(u, [1, 1])?;
   g.remove_edge(u, v);                                   // true if it existed; never rejected
   d.add_arc(u, v)?; d.remove_arc(u, v);                  // on DirectedGeometricGraph
+  g.remove_vertex(u);                                    // its links too; the ids above it shift down
   ```
 
   `new` validates and `without_validation` does not, Rust's named constructors in place of C#'s
   `validate: false`. `from_points` is Python's bulk constructor: the vertices first, then the
-  links, the cheap order to validate. Vertices cannot be removed.
+  links, the cheap order to validate.
+- **Removing a vertex,** as in C# (`CSHARP-API.md`, "Identity"): `remove_vertex(w)` removes its
+  links, then every vertex above `w` takes the id one below its own, and every link follows its
+  vertices (MODEL.md §2, "Removing a vertex"), so the ids stay `0` to `vertex_count() − 1`. An
+  id kept from before may name another vertex after it, or none, and nothing detects it;
+  results, which own their data, and frozen copies made before keep their numbering. It is
+  never rejected, and an unknown vertex panics. **It is costly:** every id above `w` stored in
+  the graph changes (the coordinates shift, every neighbor list is renumbered, the validator's
+  positions and segments are built again), `O(V·d + E)`, where adding or removing a link costs
+  its degree. A graph that loses many vertices is cheaper built again without them.
 - **Copies:** `to_frozen()`, `to_directed()` and `to_undirected()`, as C#'s, with the same vertex
   ids; the source stays mutable. All four types are `Clone`, a deep copy.
 - **Reading:** `dimension()` (`usize`), `decimals()` (`u8`), `vertex_count()` (`u32`, as the ids),

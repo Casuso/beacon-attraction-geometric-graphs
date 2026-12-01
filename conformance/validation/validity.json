@@ -411,6 +411,118 @@
       "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "arcs": [[0, 1]]},
       "operation": {"remove_arc": [1, 0]},
       "expected": {"accepted": true, "violations": [], "changed": false}
+    },
+    {
+      "name": "remove-vertex",
+      "description": "MODEL.md §2's example: removing vertex 1 of the path 0-1-2-3 leaves the edge {2,3}, now {1,2}.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["2", "0"], ["4", "1"], ["6", "0"]],
+        "edges": [[0, 1], [1, 2], [2, 3]]
+      },
+      "operation": {"remove_vertex": 1},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "1"], ["6", "0"]], "edges": [[1, 2]]}
+      }
+    },
+    {
+      "name": "remove-first-vertex",
+      "description": "Removing vertex 0 renumbers every other vertex and link.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["6", "4"]],
+        "edges": [[0, 1], [1, 2], [2, 0], [2, 3]]
+      },
+      "operation": {"remove_vertex": 0},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["4", "0"], ["2", "3"], ["6", "4"]], "edges": [[0, 1], [1, 2]]}
+      }
+    },
+    {
+      "name": "remove-last-vertex",
+      "description": "Removing the last vertex renumbers nothing.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["6", "4"]],
+        "edges": [[0, 1], [1, 2], [2, 0], [2, 3]]
+      },
+      "operation": {"remove_vertex": 3},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [0, 2], [1, 2]]}
+      }
+    },
+    {
+      "name": "remove-isolated-vertex",
+      "description": "Removing a vertex with no links: the links above it are renumbered.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["9", "9"], ["4", "0"], ["2", "3"]],
+        "edges": [[0, 2], [2, 3], [3, 0]]
+      },
+      "operation": {"remove_vertex": 1},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["0", "0"], ["4", "0"], ["2", "3"]], "edges": [[0, 1], [0, 2], [1, 2]]}
+      }
+    },
+    {
+      "name": "remove-only-vertex",
+      "description": "Removing the only vertex leaves the empty graph.",
+      "graph": {"decimals": 0, "vertices": [["3", "3"]], "edges": []},
+      "operation": {"remove_vertex": 0},
+      "expected": {"accepted": true, "violations": [], "graph": {"decimals": 0, "vertices": [], "edges": []}}
+    },
+    {
+      "name": "remove-hub",
+      "description": "Removing a hub joined to every other vertex leaves them unlinked.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["1", "0"], ["0", "0"], ["0", "2"], ["2", "2"], ["2", "0"]],
+        "edges": [[1, 0], [0, 2], [0, 3], [0, 4]]
+      },
+      "operation": {"remove_vertex": 0},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["0", "0"], ["0", "2"], ["2", "2"], ["2", "0"]], "edges": []}
+      }
+    },
+    {
+      "name": "directed-remove-vertex",
+      "description": "Directed: removing vertex 1 removes its arcs both ways, two-way ones included; 3→2 becomes 2→1.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["6", "4"]],
+        "arcs": [[0, 1], [1, 0], [2, 1], [1, 3], [3, 2], [2, 0]]
+      },
+      "operation": {"remove_vertex": 1},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["0", "0"], ["2", "3"], ["6", "4"]], "arcs": [[1, 0], [2, 1]]}
+      }
+    },
+    {
+      "name": "directed-remove-first-vertex",
+      "description": "Directed: removing vertex 0 keeps every other arc's direction.",
+      "graph": {
+        "decimals": 0,
+        "vertices": [["0", "0"], ["4", "0"], ["2", "3"], ["6", "4"]],
+        "arcs": [[0, 1], [2, 1], [1, 3], [3, 2]]
+      },
+      "operation": {"remove_vertex": 0},
+      "expected": {
+        "accepted": true,
+        "violations": [],
+        "graph": {"decimals": 0, "vertices": [["4", "0"], ["2", "3"], ["6", "4"]], "arcs": [[0, 2], [1, 0], [2, 1]]}
+      }
     }
   ]
 }

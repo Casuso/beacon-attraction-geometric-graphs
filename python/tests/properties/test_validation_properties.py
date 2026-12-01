@@ -4,10 +4,13 @@ are frequent.
 
 An independent brute force decides which violations each operation must report: those of the
 graph it would make, from the definition, with the ``|r|²|s|² = (r·s)²`` form of collinearity
-(the library uses 2×2 minors). None means the operation is accepted.
+(the library uses 2×2 minors). None means the operation is accepted. Removing a vertex is never
+rejected; the operations after it are checked against the graph it leaves, renumbered, which
+tests that the validator follows.
 """
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 import pytest
 from hypothesis import given
@@ -94,7 +97,10 @@ def operations(dimension: int, spacing: int, arcs: bool) -> st.SearchStrategy[li
     move = st.tuples(st.just("move"), st.integers(0, 9), point)
     remove = st.tuples(st.just("remove"), ids, ids)
     removals = [remove] * (4 if arcs else 1)
-    return sized_lists(st.one_of(*[add_vertex] * 4, *[add_link] * 5, *[move] * 2, *removals), 1, 30)
+    remove_vertex = st.tuples(st.just("remove_vertex"), st.integers(0, 9))
+    return sized_lists(
+        st.one_of(*[add_vertex] * 4, *[add_link] * 5, *[move] * 2, *removals, remove_vertex), 1, 30
+    )
 
 
 def run(dimension: int, decimals: int, ops: list[tuple], directed: bool) -> None:  # type: ignore[type-arg]
@@ -131,12 +137,28 @@ def run(dimension: int, decimals: int, ops: list[tuple], directed: bool) -> None
                     removed = remove_link(graph, u, v)
                     assert removed == (link(model, u, v) in model.links)
                     model.links.discard(link(model, u, v))
+                case ("remove_vertex", vertex):
+                    if vertex >= len(model.points):
+                        continue
+                    graph.remove_vertex(vertex)
+                    model.points.pop(vertex)
+                    model.links = without(model.links, vertex)
             assert not expected, f"{op} was accepted, but should report {expected}"
         except GraphValidationError as error:
             assert set(error.violations) == expected
             assert len(error.violations) == len(expected), "a violation reported twice"
             model.points, model.links = before
-        assert_same(graph, model)
+        assert_same(graph, model, decimals)
+
+
+def without(links: set[tuple[int, int]], removed: int) -> set[tuple[int, int]]:
+    """The links once ``removed`` is gone (MODEL.md §2, "Removing a vertex"): its own go, and every
+    id above it takes the id one below its own."""
+
+    def shifted(v: int) -> int:
+        return v - 1 if v > removed else v
+
+    return {(shifted(u), shifted(v)) for u, v in links if removed not in (u, v)}
 
 
 def link(model: Model, u: int, v: int) -> tuple[int, int]:
@@ -187,9 +209,13 @@ def move_violations(model: Model, vertex: int, position: Point) -> set[Violation
     return violations
 
 
-def assert_same(graph: GeometricGraph | DirectedGeometricGraph, model: Model) -> None:
-    """The graph has the model's positions and links."""
+def assert_same(
+    graph: GeometricGraph | DirectedGeometricGraph, model: Model, decimals: int
+) -> None:
+    """The graph has the model's positions, in order, and its links."""
     assert graph.vertex_count == len(model.points)
+    for v, point in enumerate(model.points):
+        assert graph.coordinates(v) == tuple(Decimal(text(x, decimals)) for x in point)
     if isinstance(graph, GeometricGraph):
         assert set(graph.edges()) == model.links
     else:

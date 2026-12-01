@@ -140,6 +140,23 @@ impl DirectedGeometricGraph {
         self.engine.add_arc(u, v)
     }
 
+    /// Removes a vertex and its arcs, both ways. Every vertex above it takes the id one below its own,
+    /// and every arc follows its vertices, so the ids stay `0` to `vertex_count() − 1`
+    /// (MODEL.md §2, "Removing a vertex"). An id kept from before may name another vertex after
+    /// it, or none; results and frozen copies made before keep their numbering. Removing a
+    /// vertex cannot make a graph invalid, so it is never rejected.
+    ///
+    /// A costly operation: every id above the vertex stored in the graph changes, so it costs
+    /// `O(V·d + E)`, where adding or removing an arc costs its degree. A graph that loses many
+    /// vertices is cheaper built again without them.
+    ///
+    /// # Panics
+    ///
+    /// If `vertex` is not a vertex of the graph.
+    pub fn remove_vertex(&mut self, vertex: u32) {
+        self.engine.remove_vertex(vertex);
+    }
+
     /// Removes the arc `u→v`: `true` if it existed. The arc `v→u`, if any, stays, and so does
     /// their segment.
     ///

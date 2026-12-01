@@ -45,6 +45,8 @@ def test_operation(name: str) -> None:
         assert changed is expected["changed"]
     if violations or changed is False:
         assert snapshot(graph) == before
+    if "graph" in expected:
+        assert snapshot(graph) == snapshot(build_mutable(expected["graph"]))
 
 
 def apply(graph: MutableGraphs, operation: dict[str, Any]) -> bool | None:
@@ -65,6 +67,9 @@ def apply(graph: MutableGraphs, operation: dict[str, Any]) -> bool | None:
             return graph.add_arc(*argument)
         case "remove_arc", DirectedGeometricGraph():
             return graph.remove_arc(*argument)
+        case "remove_vertex", _:
+            graph.remove_vertex(argument)
+            return None
     raise ValueError(f"Unknown operation {kind!r} on a {type(graph).__name__}.")
 
 

@@ -92,6 +92,19 @@ class GraphValidator:
         """A vertex has moved: the graph holds its new position."""
         self.vertex_added(vertex)
 
+    def vertex_removed(self, vertex: int) -> None:
+        """The graph has removed ``vertex``, whose segments were removed before, and the vertices
+        above it have the id one below their own. The positions and the segments are kept by
+        id, so both are built again. The lattice stays: it still holds every vertex."""
+        self._vertex_at.clear()
+        for v, position in enumerate(self._coordinates):
+            self._vertex_at[position] = v
+        self._segment_places.clear()
+        for place, (u, w) in enumerate(self._segments):
+            shifted = (u - 1 if u > vertex else u, w - 1 if w > vertex else w)
+            self._segments[place] = shifted
+            self._segment_places[shifted] = place
+
     def segment_added(self, segment: tuple[int, int]) -> None:
         """The graph has stored the first link on a new segment, smaller id first."""
         self._segment_places[segment] = len(self._segments)

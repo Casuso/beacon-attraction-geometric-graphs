@@ -67,6 +67,11 @@ fn check(case: &Value) -> Result<(), Failed> {
     if (!violations.is_empty() || changed == Some(false)) && snapshot(&graph) != before {
         return Err("the operation changed the graph".into());
     }
+    if let Some(after) = expected.get("graph")
+        && snapshot(&graph) != snapshot(&graphs::build(after))
+    {
+        return Err("the graph after the operation is not the expected one".into());
+    }
     Ok(())
 }
 
@@ -106,6 +111,14 @@ fn apply(graph: &mut MutableGraph, operation: &Value) -> Result<Option<bool>, Gr
         ("remove_arc", MutableGraph::Directed(d)) => {
             let (u, v) = pair(argument);
             Ok(Some(d.remove_arc(u, v)))
+        }
+        ("remove_vertex", MutableGraph::Undirected(g)) => {
+            g.remove_vertex(argument.as_u64().unwrap() as u32);
+            Ok(None)
+        }
+        ("remove_vertex", MutableGraph::Directed(d)) => {
+            d.remove_vertex(argument.as_u64().unwrap() as u32);
+            Ok(None)
         }
         (kind, _) => panic!("unknown operation {kind} for this graph"),
     }

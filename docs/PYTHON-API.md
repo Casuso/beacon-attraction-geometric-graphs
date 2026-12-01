@@ -78,12 +78,22 @@ g.to_directed(); d.to_undirected()                   # the copies of MODEL.md, a
   g.move_vertex(0, 1, 1)
   g.remove_edge(0, 1)                 # True if it existed
   d.add_arc(0, 1); d.remove_arc(0, 1)
+  g.remove_vertex(1)                  # its links too; the ids above it shift down: costly
 
   g = GeometricGraph.from_points([(0, 0), (2, 0), (4, 1)], edges=[(0, 1), (1, 2)], decimals=0)
   d = DirectedGeometricGraph.from_points(points, arcs=[(0, 1), (1, 0)], decimals=0)
   ```
 
-  `validate=False` is keyword-only. Vertices cannot be removed.
+  `validate=False` is keyword-only.
+- **Removing a vertex,** as in C# (`CSHARP-API.md`, "Identity"): `remove_vertex(w)` removes
+  its links, then every vertex above `w` takes the id one below its own, and every link
+  follows its vertices (MODEL.md §2, "Removing a vertex"), so the ids stay `0` to
+  `vertex_count − 1`. An id kept from before may name another vertex after it, or none, and
+  nothing detects it; results and frozen copies made before keep their numbering. It is never
+  rejected, and **it is costly:** every id above `w` stored in the graph changes (the
+  coordinates shift, every neighbor list is renumbered, the validator's positions and
+  segments are built again), `O(V·d + E)`, where adding or removing a link costs its degree. A
+  graph that loses many vertices is cheaper built again without them.
 - **Errors.** A rejected operation raises `GraphValidationError`, a `ValueError`, with every
   violation it would cause, and leaves the graph unchanged:
 

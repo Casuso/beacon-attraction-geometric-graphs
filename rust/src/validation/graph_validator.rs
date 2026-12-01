@@ -65,6 +65,23 @@ impl GraphValidator {
         self.vertex_added(vertex, position);
     }
 
+    /// The graph has removed `vertex`, whose segments were removed before, and the vertices above
+    /// it have the id one below their own; `coordinates` are the graph's, vertex after vertex. The
+    /// positions and the segments are kept by id, so both are built again. The lattice stays: it
+    /// still holds every vertex.
+    pub(crate) fn vertex_removed(&mut self, vertex: u32, coordinates: &[i128]) {
+        self.vertex_at.clear();
+        for (v, position) in (0..).zip(coordinates.chunks(self.dimension)) {
+            self.vertex_at.insert(position.into(), v);
+        }
+        let shift = |v: u32| if v > vertex { v - 1 } else { v };
+        self.segment_places.clear();
+        for (place, segment) in self.segments.iter_mut().enumerate() {
+            *segment = Segment::new(shift(segment.u()), shift(segment.v()));
+            self.segment_places.insert(*segment, place);
+        }
+    }
+
     /// The graph has stored the first link on a new segment.
     pub(crate) fn segment_added(&mut self, segment: Segment) {
         self.segment_places.insert(segment, self.segments.len());

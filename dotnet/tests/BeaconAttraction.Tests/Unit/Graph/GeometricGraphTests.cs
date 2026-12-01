@@ -202,6 +202,59 @@ public class GeometricGraphTests
     }
 
     [Fact]
+    public void RemoveVertex_ShiftsTheIdsAboveIt()
+    {
+        // MODEL.md §2's example: the path 0 (0,0), 1 (2,0), 2 (4,1), 3 (6,0).
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(0, 0);
+        g.AddVertex(2, 0);
+        g.AddVertex(4, 1);
+        g.AddVertex(6, 0);
+        g.AddEdge(0, 1);
+        g.AddEdge(1, 2);
+        g.AddEdge(2, 3);
+        var frozen = g.ToFrozen();
+        var version = g.Engine.Version;
+
+        g.RemoveVertex(1);
+
+        Assert.Equal(3, g.VertexCount);
+        Assert.Equal([4m, 1m], g.Coordinates(1));    // was vertex 2
+        Assert.Equal([new Edge(1, 2)], g.Edges);       // was {2, 3}
+        Assert.Equal(1, g.EdgeCount);
+        Assert.Empty(g.Neighbors(0));
+        Assert.True(g.Engine.Version > version);
+        Assert.Equal(4, frozen.VertexCount);           // a copy made before keeps its numbering
+        Assert.Throws<ArgumentOutOfRangeException>(() => g.RemoveVertex(3));
+    }
+
+    [Fact]
+    public void RemoveVertex_TheValidatorFollowsTheNewIds()
+    {
+        // The corners of a square, its bottom and top sides, and a vertex at its center.
+        var g = new GeometricGraph(dimension: 2, decimals: 0);
+        g.AddVertex(2, 2);
+        g.AddVertex(0, 0);
+        g.AddVertex(4, 0);
+        g.AddVertex(0, 4);
+        g.AddVertex(4, 4);
+        g.AddEdge(1, 2);
+        g.AddEdge(3, 4);
+        g.AddEdge(0, 1);
+
+        g.RemoveVertex(0);    // the center and its edge; the corners become 0 to 3
+
+        Assert.Equal(4, g.AddVertex(2, 2));                     // the removed position is free
+        var bottom = Assert.Throws<GraphValidationException>(() => g.AddVertex(2, 0));
+        Assert.Equal([new VertexInsideSegment(5, new Segment(0, 1))], bottom.Violations);
+        var coincident = Assert.Throws<GraphValidationException>(() => g.AddVertex(4, 4));
+        Assert.Equal([new CoincidentVertices(3, 5)], coincident.Violations);
+        var diagonal = Assert.Throws<GraphValidationException>(() => g.AddEdge(0, 3));
+        Assert.Equal([new VertexInsideSegment(4, new Segment(0, 3))], diagonal.Violations);   // through (2,2)
+        Assert.False(g.AddEdge(3, 2));                          // the top side, renumbered, exists
+    }
+
+    [Fact]
     public void MoveVertex_ToItsOwnPosition_IsAccepted()
     {
         var g = Triangle();

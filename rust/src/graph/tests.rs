@@ -262,6 +262,99 @@ fn an_unknown_vertex_panics() {
 // Copies.
 
 #[test]
+fn removing_a_vertex_shifts_the_ids_above_it() {
+    // MODEL.md §2's example: the path 0 (0,0), 1 (2,0), 2 (4,1), 3 (6,0).
+    let mut g = GeometricGraph::from_points(
+        0,
+        [[0, 0], [2, 0], [4, 1], [6, 0]],
+        [(0, 1), (1, 2), (2, 3)],
+    )
+    .unwrap();
+    let frozen = g.to_frozen();
+
+    g.remove_vertex(1);
+
+    assert_eq!(g.vertex_count(), 3);
+    assert_eq!(g.coordinates(1), decimals(&["4", "1"])); // was vertex 2
+    assert_eq!(g.edges().collect::<Vec<_>>(), [Edge::new(1, 2)]); // was {2, 3}
+    assert_eq!(g.edge_count(), 1);
+    assert!(g.neighbors(0).is_empty());
+    assert_eq!(frozen.vertex_count(), 4); // a copy made before keeps its numbering
+}
+
+#[test]
+#[should_panic(expected = "vertex 3 does not exist")]
+fn removing_an_unknown_vertex_panics() {
+    let mut g = path();
+    g.remove_vertex(0);
+    g.remove_vertex(3);
+}
+
+#[test]
+fn after_a_removal_the_validator_follows_the_new_ids() {
+    // The corners of a square, its bottom and top sides, and a vertex at its center.
+    let mut g = GeometricGraph::from_points(
+        0,
+        [[2, 2], [0, 0], [4, 0], [0, 4], [4, 4]],
+        [(1, 2), (3, 4), (0, 1)],
+    )
+    .unwrap();
+
+    g.remove_vertex(0); // the center and its edge; the corners become 0 to 3
+
+    assert_eq!(g.add_vertex([2, 2]), Ok(4)); // the removed position is free
+    assert_eq!(
+        g.add_vertex([2, 0]),
+        Err(GraphError::Violations(vec![
+            Violation::VertexInsideSegment {
+                vertex: 5,
+                segment: Segment::new(0, 1)
+            }
+        ]))
+    );
+    assert_eq!(
+        g.add_vertex([4, 4]),
+        Err(GraphError::Violations(vec![
+            Violation::CoincidentVertices {
+                first: 3,
+                second: 5
+            }
+        ]))
+    );
+    assert_eq!(
+        g.add_edge(0, 3), // through (2, 2)
+        Err(GraphError::Violations(vec![
+            Violation::VertexInsideSegment {
+                vertex: 4,
+                segment: Segment::new(0, 3)
+            }
+        ]))
+    );
+    assert_eq!(g.add_edge(3, 2), Ok(false)); // the top side, renumbered, exists
+}
+
+#[test]
+fn removing_a_vertex_of_a_directed_graph_removes_its_arcs_both_ways() {
+    let mut d = DirectedGeometricGraph::from_points(
+        0,
+        [[0, 0], [4, 0], [2, 3], [6, 4]],
+        [(0, 1), (1, 0), (2, 1), (1, 3), (3, 2), (2, 0)],
+    )
+    .unwrap();
+
+    d.remove_vertex(1);
+
+    assert_eq!(d.vertex_count(), 3);
+    assert_eq!(d.arc_count(), 2);
+    let mut arcs: Vec<Arc> = d.arcs().collect();
+    arcs.sort();
+    assert_eq!(arcs, [Arc::new(1, 0), Arc::new(2, 1)]); // were 2→0 and 3→2
+    assert_eq!(d.out_neighbors(1), [0]);
+    assert_eq!(d.in_neighbors(0), [1]);
+    assert_eq!(d.add_arc(0, 1), Ok(true)); // the opposite of 1→0: its segment exists
+}
+
+#[test]
 fn a_directed_copy_has_both_arcs_of_every_edge() {
     let g = path();
     let d = g.to_directed();

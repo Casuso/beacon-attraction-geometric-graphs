@@ -273,6 +273,22 @@ for name, desc, spec, op in [
     ("directed-remove-arc", "Directed: removing the arc 0→1 leaves 1→0, and its segment.", dspec(0, TRI, [(0, 1), (1, 0)]), {"remove_arc": [0, 1]}),
     ("directed-remove-missing-arc", "Directed: removing 1→0 when only 0→1 exists: accepted, nothing changes.",
      dspec(0, TRI, [(0, 1)]), {"remove_arc": [1, 0]}),
+    # remove_vertex: its links go, and the vertices above it take the id one below their own
+    ("remove-vertex", "MODEL.md §2's example: removing vertex 1 of the path 0-1-2-3 leaves the edge {2,3}, now {1,2}.",
+     gspec(0, [(0, 0), (2, 0), (4, 1), (6, 0)], [(0, 1), (1, 2), (2, 3)]), {"remove_vertex": 1}),
+    ("remove-first-vertex", "Removing vertex 0 renumbers every other vertex and link.",
+     gspec(0, [(0, 0), (4, 0), (2, 3), (6, 4)], [(0, 1), (1, 2), (2, 0), (2, 3)]), {"remove_vertex": 0}),
+    ("remove-last-vertex", "Removing the last vertex renumbers nothing.",
+     gspec(0, [(0, 0), (4, 0), (2, 3), (6, 4)], [(0, 1), (1, 2), (2, 0), (2, 3)]), {"remove_vertex": 3}),
+    ("remove-isolated-vertex", "Removing a vertex with no links: the links above it are renumbered.",
+     gspec(0, [(0, 0), (9, 9), (4, 0), (2, 3)], [(0, 2), (2, 3), (3, 0)]), {"remove_vertex": 1}),
+    ("remove-only-vertex", "Removing the only vertex leaves the empty graph.", gspec(0, [(3, 3)], []), {"remove_vertex": 0}),
+    ("remove-hub", "Removing a hub joined to every other vertex leaves them unlinked.",
+     gspec(0, [(1, 0), (0, 0), (0, 2), (2, 2), (2, 0)], [(1, 0), (0, 2), (0, 3), (0, 4)]), {"remove_vertex": 0}),
+    ("directed-remove-vertex", "Directed: removing vertex 1 removes its arcs both ways, two-way ones included; 3→2 becomes 2→1.",
+     dspec(0, [(0, 0), (4, 0), (2, 3), (6, 4)], [(0, 1), (1, 0), (2, 1), (1, 3), (3, 2), (2, 0)]), {"remove_vertex": 1}),
+    ("directed-remove-first-vertex", "Directed: removing vertex 0 keeps every other arc's direction.",
+     dspec(0, [(0, 0), (4, 0), (2, 3), (6, 4)], [(0, 1), (2, 1), (1, 3), (3, 2)]), {"remove_vertex": 0}),
 ]:
     G = Graph(spec)
     assert not G.violations(), name
@@ -280,6 +296,8 @@ for name, desc, spec, op in [
     expected = {"accepted": not viol, "violations": viol}
     if not viol and next(iter(op)) in ("add_edge", "remove_edge", "add_arc", "remove_arc"):
         expected["changed"] = G.changes(op)
+    if "remove_vertex" in op:
+        expected["graph"] = G.without_vertex(op["remove_vertex"])
     val_cases.append({"name": name, "description": desc, "graph": spec, "operation": op, "expected": expected})
 write("validation/validity.json", "Per-operation validity checks (MODEL.md §2, M2).", val_cases)
 

@@ -153,6 +153,31 @@ public class DirectedGeometricGraphTests
     }
 
     [Fact]
+    public void RemoveVertex_RemovesItsArcsBothWays_AndShiftsTheIdsAboveIt()
+    {
+        var d = new DirectedGeometricGraph(dimension: 2, decimals: 0);
+        d.AddVertex(0, 0);
+        d.AddVertex(4, 0);
+        d.AddVertex(2, 3);
+        d.AddVertex(6, 4);
+        d.AddArc(0, 1);
+        d.AddArc(1, 0);
+        d.AddArc(2, 1);
+        d.AddArc(1, 3);
+        d.AddArc(3, 2);
+        d.AddArc(2, 0);
+
+        d.RemoveVertex(1);
+
+        Assert.Equal(3, d.VertexCount);
+        Assert.Equal(2, d.ArcCount);
+        Assert.Equal([new Arc(1, 0), new Arc(2, 1)], d.Arcs.OrderBy(a => a.U));   // were 2→0 and 3→2
+        Assert.Equal([0], d.OutNeighbors(1));
+        Assert.Equal([1], d.InNeighbors(0));
+        Assert.True(d.AddArc(0, 1));    // the opposite of the arc 1→0: its segment exists
+    }
+
+    [Fact]
     public void ToDirected_MakesTwoArcsOfEachEdge()
     {
         var g = new GeometricGraph(dimension: 2, decimals: 1);

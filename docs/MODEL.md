@@ -93,6 +93,7 @@ reported with the segment, smaller vertex id first. Edges are never split automa
 | Add edge or arc `uv` | self-loop; every vertex against `uv`, when its segment is new | `O(min(m, V))` |
 | Move vertex `w` | as adding `w`, plus every vertex against each segment at `w` | `O(E + deg(w)·min(m, V))` |
 | Remove edge or arc | none: removing a link cannot create a violation | `O(deg)` |
+| Remove vertex `w` | none: removing a vertex and its links cannot create a violation | `O(V·d + E)`, below |
 
 In a directed graph, validity is that of the segments, and `E` counts them here. An arc
 is checked only when its segment is new, so adding `v→u` next to `u→v` is never rejected,
@@ -131,9 +132,22 @@ decimals and whole coordinates, every scaled coordinate is a multiple of `10⁶`
 from `(0,0)` to `(3,0)` is `(3000000, 0)` scaled, with 2999999 integer points inside it,
 but with `h = (10⁶, 10⁶)` it becomes `(3, 0)`, so `m = 3`: only `(1,0)` and `(2,0)` are
 looked up (scaled). The `gᵢ` are kept up to date as vertices are added and moved. They
-only shrink, even when a vertex moves away; a smaller `gᵢ` is a finer lattice and still
-correct. For coordinates in general position, `m` is small (in 2D it is 1 for about 61%
+only shrink, even when a vertex moves away or is removed; a smaller `gᵢ` is a finer lattice
+and still correct. For coordinates in general position, `m` is small (in 2D it is 1 for about 61%
 of random edges, `6/π²`).
+
+**Removing a vertex.** Vertex ids are always `0` to `V − 1`: a vertex's id is its place in
+the graph. Removing `w` removes its links, then every vertex above `w` takes the id one below
+its own, and every link follows its vertices. Example: the path `0 (0,0)`, `1 (2,0)`,
+`2 (4,1)`, `3 (6,0)` with edges `{0,1} {1,2} {2,3}`, without `1`, is `0 (0,0)`, `1 (4,1)`,
+`2 (6,0)` with the edge `{1,2}`, which was `{2,3}`. So an id kept from before a removal may
+name another vertex after it, or none; what was computed before, results and frozen copies,
+keeps the numbering of its time. A removal is costly next to the other operations: every id
+above `w` stored in the graph changes, so one removal costs `O(V·d + E)` (the coordinates
+shift, every neighbor list is renumbered, and the hash tables of positions and segments are
+rebuilt), where adding or removing a link costs its degree. A graph that loses many vertices
+is cheaper built again without them. The lattice spacing `gᵢ` (below) and the bounding box of
+§8.2 stay as they were: a removal can only make them looser, which is still correct.
 
 Adding an edge that already exists (in either order) and removing an edge that does not
 exist are not errors: they change nothing, and the operation reports that nothing changed,
@@ -619,7 +633,7 @@ is ruled out either.
   any two coordinates fits. Input beyond the limit is rejected when the vertex is added.
 - The arithmetic is chosen once per query from `bits`, the bit length of the largest
   coordinate difference in the graph (largest `max − min` over the axes, tracked as
-  vertices are added or moved). Every direction a predicate uses has components
+  vertices are added or moved; a removal leaves it as it was, an upper bound still). Every direction a predicate uses has components
   below `2^bits`. The query computes in `Int128` when the most demanding predicate it uses
   is safe, otherwise in `BigInteger`. Stored values never change.
 

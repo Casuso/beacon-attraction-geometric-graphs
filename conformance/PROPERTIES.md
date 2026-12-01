@@ -22,7 +22,7 @@ points, ties, right angles and dead points frequent, which is where exact arithm
 | **Grid** | Up to 20 distinct points of [−4, 4]² with up to 80 random edges (2D), or up to 40 points of [−3, 3]^d with up to 300 (d = 3 to 6). Each graph also scaled by 2^40, so the arithmetic changes (MODEL.md §8.2) but no result may. |
 | **Hub** | One vertex at the origin with 20 to 80 neighbors at random points of [−1000, 1000]^d, and up to 20 more vertices as beacons, d = 3 to 6. |
 | **Large** | 1,100 to 1,500 distinct random points of [−10⁴, 10⁴]^d (d = 2 to 4), each joined to 1 to 6 random vertices, and one vertex to 60 more. Built without validation: only the comparison matters. |
-| **Operations** | Sequences of 1 to 30 operations (add a vertex, add or remove an edge or arcs, move a vertex) on up to 10 vertices, coordinates mostly on a grid of spacing s in [−3s, 3s] and sometimes anywhere between, with s = 1, 6, and 10⁶ at six decimals. |
+| **Operations** | Sequences of 1 to 30 operations (add a vertex, add or remove an edge or arcs, move a vertex, remove a vertex) on up to 10 vertices, coordinates mostly on a grid of spacing s in [−3s, 3s] and sometimes anywhere between, with s = 1, 6, and 10⁶ at six decimals. |
 | **Components** | Vectors mixing small components (−6 to 6, for ties and right angles) with components up to the arithmetic bound of the dimension, and the bound itself. |
 
 ## Predicates (MODEL.md §5, §7, §8)
@@ -39,7 +39,7 @@ points, ties, right angles and dead points frequent, which is where exact arithm
 
 | Property | Oracle | Recipe | C# test |
 |---|---|---|---|
-| Every operation reports exactly the violations of the graph it would make, is accepted when there are none, and leaves the graph unchanged when rejected. Afterwards the graph has the links of a plain model of it. | brute force over every vertex and segment, from the definition | Operations, 2D and 3D | `EveryOperation_ReportsExactly…` |
+| Every operation reports exactly the violations of the graph it would make, is accepted when there are none, and leaves the graph unchanged when rejected. Removing a vertex shifts the ids above it, in the model too, and the operations after it are checked against the renumbered graph. Afterwards the graph has the positions and the links of a plain model of it. | brute force over every vertex and segment, from the definition | Operations, 2D and 3D | `EveryOperation_ReportsExactly…` |
 | The same with arcs: an arc whose opposite arc exists adds no segment and is never rejected, and a segment stays until its last arc goes. | the same brute force, over segments | Operations, with arcs | `EveryArcOperation_ReportsExactly…` |
 
 ## Attraction and kernels (MODEL.md §6)
