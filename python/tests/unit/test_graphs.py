@@ -237,3 +237,60 @@ def test_repr() -> None:
     assert repr(path_graph().to_directed().to_frozen()) == (
         "FrozenDirectedGeometricGraph(dimension=2, decimals=0, vertices=3, arcs=4)"
     )
+
+
+def test_remove_vertex_shifts_the_ids_above_it() -> None:
+    # MODEL.md §2's example: the path 0 (0,0), 1 (2,0), 2 (4,1), 3 (6,0).
+    g = GeometricGraph.from_points(
+        [(0, 0), (2, 0), (4, 1), (6, 0)], edges=[(0, 1), (1, 2), (2, 3)], decimals=0
+    )
+    frozen = g.to_frozen()
+
+    g.remove_vertex(1)
+
+    assert g.vertex_count == 3
+    assert g.coordinates(1) == (Decimal(4), Decimal(1))  # was vertex 2
+    assert list(g.edges()) == [(1, 2)]  # was {2, 3}
+    assert g.edge_count == 1
+    assert list(g.neighbors(0)) == []
+    assert frozen.vertex_count == 4  # a copy made before keeps its numbering
+    with pytest.raises(IndexError):
+        g.remove_vertex(3)
+
+
+def test_remove_vertex_the_validator_follows_the_new_ids() -> None:
+    # The corners of a square, its bottom and top sides, and a vertex at its center.
+    g = GeometricGraph.from_points(
+        [(2, 2), (0, 0), (4, 0), (0, 4), (4, 4)], edges=[(1, 2), (3, 4), (0, 1)], decimals=0
+    )
+
+    g.remove_vertex(0)  # the center and its edge; the corners become 0 to 3
+
+    assert g.add_vertex(2, 2) == 4  # the removed position is free
+    with pytest.raises(GraphValidationError) as bottom:
+        g.add_vertex(2, 0)
+    assert bottom.value.violations == (VertexInsideSegment(5, (0, 1)),)
+    with pytest.raises(GraphValidationError) as coincident:
+        g.add_vertex(4, 4)
+    assert coincident.value.violations == (CoincidentVertices(3, 5),)
+    with pytest.raises(GraphValidationError) as diagonal:
+        g.add_edge(0, 3)  # through (2, 2)
+    assert diagonal.value.violations == (VertexInsideSegment(4, (0, 3)),)
+    assert g.add_edge(3, 2) is False  # the top side, renumbered, exists
+
+
+def test_directed_remove_vertex_removes_its_arcs_both_ways() -> None:
+    d = DirectedGeometricGraph.from_points(
+        [(0, 0), (4, 0), (2, 3), (6, 4)],
+        arcs=[(0, 1), (1, 0), (2, 1), (1, 3), (3, 2), (2, 0)],
+        decimals=0,
+    )
+
+    d.remove_vertex(1)
+
+    assert d.vertex_count == 3
+    assert d.arc_count == 2
+    assert sorted(d.arcs()) == [(1, 0), (2, 1)]  # were 2→0 and 3→2
+    assert list(d.out_neighbors(1)) == [0]
+    assert list(d.in_neighbors(0)) == [1]
+    assert d.add_arc(0, 1) is True  # the opposite of 1→0: its segment exists

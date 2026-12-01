@@ -118,6 +118,29 @@ class MutableGraph:
         self.view.arc_count -= 1 if self.view.directed else 2
         return True
 
+    def remove_vertex(self, vertex: int) -> None:
+        """Removes a vertex and its links; every vertex above it takes the id one below its own,
+        and every link follows its vertices (MODEL.md §2, "Removing a vertex"). ``O(V·d + E)``:
+        every id above it stored in the graph changes. Never rejected."""
+        self.view.check_vertex(vertex)
+        # Its links first, as any removal of a link: the arc count and the validator's segments
+        # follow. In an undirected graph the in-neighbor lists are the out-neighbor lists, so the
+        # second loop finds none left.
+        for v in list(self._out_neighbors[vertex]):
+            self.remove_arc(vertex, v)
+        for u in list(self._in_neighbors[vertex]):
+            self.remove_arc(u, vertex)
+        # Then the vertex itself: the vertices above it move down one place. The lists are
+        # changed in place, since the view holds them.
+        del self._coordinates[vertex]
+        del self._out_neighbors[vertex]
+        _renumber(self._out_neighbors, vertex)
+        if self.view.directed:
+            del self._in_neighbors[vertex]
+            _renumber(self._in_neighbors, vertex)
+        if self._validator is not None:
+            self._validator.vertex_removed(vertex)
+
     def segment_neighbors(self, vertex: int) -> Iterable[int]:
         """The other end of each segment at ``vertex``, once each: its neighbors, or in a directed
         graph the vertices joined to it by an arc either way."""
@@ -189,3 +212,9 @@ class MutableGraph:
             for v in self.segment_neighbors(u):
                 if v > u:
                     self._validator.segment_added((u, v))
+
+
+def _renumber(lists: list[list[int]], removed: int) -> None:
+    """Lowers by one every id above ``removed`` in ``lists``."""
+    for neighbors in lists:
+        neighbors[:] = [v - 1 if v > removed else v for v in neighbors]
