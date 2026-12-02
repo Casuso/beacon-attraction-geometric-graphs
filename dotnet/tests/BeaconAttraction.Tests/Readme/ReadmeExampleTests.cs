@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using BeaconAttraction.Tests.Conformance;
 
@@ -10,8 +9,15 @@ namespace BeaconAttraction.Tests.Readme;
 /// </summary>
 public class ReadmeExampleTests
 {
-    private static readonly string _readme = File.ReadAllText(
-        Path.Combine(ConformanceFiles.Root, "..", "dotnet", "README.md")).ReplaceLineEndings("\n");
+    private static readonly string _dotnet = Path.Combine(ConformanceFiles.Root, "..", "dotnet");
+
+    private static readonly string _readme =
+        File.ReadAllText(Path.Combine(_dotnet, "README.md")).ReplaceLineEndings("\n");
+
+    // This file, found from the repository rather than by [CallerFilePath]: a CI build
+    // (ContinuousIntegrationBuild) maps the compiled source paths to /_/, which is not on disk.
+    private static readonly string _thisFile =
+        Path.Combine(_dotnet, "tests", "BeaconAttraction.Tests", "Readme", "ReadmeExampleTests.cs");
 
     [Fact]
     public void Example_IsTheReadmesCode()
@@ -74,12 +80,10 @@ public class ReadmeExampleTests
     /// <summary>The lines of <see cref="Example"/> between its markers, without the method's indentation.</summary>
     private static string ExampleCode()
     {
-        var lines = File.ReadAllText(SourceFile()).ReplaceLineEndings("\n").Split('\n');
+        var lines = File.ReadAllText(_thisFile).ReplaceLineEndings("\n").Split('\n');
         var start = Array.FindIndex(lines, line => line.Trim() == "// README example: start");
         var end = Array.FindIndex(lines, line => line.Trim() == "// README example: end");
         var code = lines[(start + 1)..end].Select(line => line.Length >= 8 ? line[8..] : line.TrimStart());
         return string.Join("\n", code) + "\n";
     }
-
-    private static string SourceFile([CallerFilePath] string path = "") => path;
 }
