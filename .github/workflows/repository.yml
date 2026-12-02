@@ -1,0 +1,55 @@
+# Checks of the repository as a whole: the conformance suite is what its generator writes, and the
+# packages' copies of the license are the repository's.
+name: Repository
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "conformance/**"
+      - "tools/conformance/**"
+      - "LICENSE"
+      - "python/LICENSE"
+      - "rust/LICENSE"
+      - ".github/workflows/repository.yml"
+  pull_request:
+    paths:
+      - "conformance/**"
+      - "tools/conformance/**"
+      - "LICENSE"
+      - "python/LICENSE"
+      - "rust/LICENSE"
+      - ".github/workflows/repository.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    name: Conformance suite is generated
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Regenerate the suite into a temporary folder
+        run: python3 tools/conformance/build.py "$RUNNER_TEMP/conformance"
+      - name: Compare it with the committed suite
+        # README.md and PROPERTIES.md are written by hand; every other file is generated, and a
+        # generated file missing from either side is a difference too.
+        run: diff -r --exclude=README.md --exclude=PROPERTIES.md conformance "$RUNNER_TEMP/conformance"
+
+  licenses:
+    name: License copies match
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: The packages' copies are the repository's license
+        run: |
+          cmp LICENSE python/LICENSE
+          cmp LICENSE rust/LICENSE

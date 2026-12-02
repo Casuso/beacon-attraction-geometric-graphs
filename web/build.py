@@ -3,14 +3,17 @@
 into web/site/examples.json. Neither is committed.
 
 Usage, from the repository root:
-    python3 web/build.py              # the engine and the examples
-    python3 web/build.py --examples   # the examples only
+    python3 web/build.py                    # the engine and the examples
+    python3 web/build.py --examples         # the examples only
+    python3 web/build.py --site DIR         # both, then the published site, assembled in DIR
+    python3 web/build.py --wasm-bindgen-version   # prints the version the engine is locked to
 
 The engine needs Rust with its WebAssembly target (web/engine/rust-toolchain.toml asks rustup
 for it) and wasm-bindgen-cli at the version of web/engine/Cargo.lock:
     cargo install wasm-bindgen-cli --version VERSION --locked
 """
 
+import argparse
 import json
 import re
 import shutil
@@ -22,6 +25,8 @@ WEB = Path(__file__).resolve().parent
 ENGINE = WEB / "engine"
 SITE = WEB / "site"
 CONFORMANCE = WEB.parent / "conformance"
+EXPLAINER = WEB.parent / "docs" / "explainer"
+REPOSITORY = "https://github.com/Casuso/beacon-attraction-geometric-graphs"
 MODULE = ENGINE / "target" / "wasm32-unknown-unknown" / "release" / "beacon_attraction_web.wasm"
 
 # The examples menu (docs/WEB.md, feature 4): conformance cases that teach something, by group.
@@ -117,10 +122,48 @@ def write_examples() -> None:
     print(f"wrote {target.relative_to(WEB.parent)}: {len(examples)} examples")
 
 
+# The page's links that only work in a clone, and what they become in the published site, where
+# the playground is playground/ beside explainer/, and MODEL.md is read on GitHub. Each appears
+# exactly as often as counted, so that a changed link stops the build instead of breaking.
+PUBLISHED_LINKS = [
+    ("../../docs/explainer/attraction-predicates.html", "../explainer/attraction-predicates.html", 2),
+    ("../../docs/MODEL.md", f"{REPOSITORY}/blob/main/docs/MODEL.md", 2),
+]
+
+
+def assemble_site(target: Path) -> None:
+    """The published site (docs/WEB.md, "Publishing"): a landing page, the playground with its built
+    files, and the explainer."""
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(SITE, target / "playground")
+    shutil.copytree(EXPLAINER, target / "explainer")
+    shutil.copy(WEB / "landing.html", target / "index.html")
+    page = target / "playground" / "index.html"
+    html = page.read_text()
+    for link, published, count in PUBLISHED_LINKS:
+        if html.count(f'href="{link}"') != count:
+            sys.exit(f'web/site/index.html should link to {link} {count} times; update PUBLISHED_LINKS.')
+        html = html.replace(f'href="{link}"', f'href="{published}"')
+    page.write_text(html)
+    print(f"assembled the site in {target}")
+
+
 def main() -> None:
-    if "--examples" not in sys.argv[1:]:
+    parser = argparse.ArgumentParser(description="Builds the web playground.")
+    parser.add_argument("--examples", action="store_true", help="write the examples only")
+    parser.add_argument("--site", type=Path, metavar="DIR", help="then assemble the published site in DIR")
+    parser.add_argument("--wasm-bindgen-version", action="store_true", help="print the locked wasm-bindgen version")
+    arguments = parser.parse_args()
+    if arguments.wasm_bindgen_version:
+        print(locked_version("wasm-bindgen"))
+        return
+    if not arguments.examples:
         build_engine()
     write_examples()
+    if arguments.site:
+        assemble_site(arguments.site)
+        print("\nTest it:  python3 web/selftest.py --site", arguments.site)
+        return
     print("\nServe the repository root, then open the page:")
     print("    python3 -m http.server 8000")
     print("    http://localhost:8000/web/site/")

@@ -138,5 +138,17 @@ and discussion.
   - serve, then open `http://localhost:8000/web/site/`: `python3 -m http.server 8000`
   - engine tests, from `web/engine/`: `cargo test`, `cargo clippy --all-targets`,
     `cargo fmt --check`
-  - page self-test: open `web/site/index.html?selftest`, or run it in headless Chrome
-    (`web/README.md`, "Testing it")
+  - page self-test, in headless Chrome: `python3 web/selftest.py`; or open
+    `web/site/index.html?selftest`
+  - the published site, assembled and tested: `python3 web/build.py --site DIR`, then
+    `python3 web/selftest.py --site DIR`
+
+## CI
+
+- GitHub Actions, one workflow per part in `.github/workflows/`, each run when its files change:
+  `dotnet.yml`, `python.yml`, `rust.yml` (format, lint and tests on Linux, Windows and macOS),
+  `repository.yml` (the conformance suite regenerated and compared; the license copies),
+  `site.yml` (the playground built and self-tested, then deployed to GitHub Pages from main).
+- The workflows run the commands above; a check added to a language's commands goes into its
+  workflow too.
+- Text files are checked out with LF on every system (`.gitattributes`).

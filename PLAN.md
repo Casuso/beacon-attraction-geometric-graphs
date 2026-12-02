@@ -62,7 +62,7 @@ beacon-attraction-geometric-graphs/
 │   ├── engine/                # the wrapper crate, compiled to WebAssembly
 │   ├── site/                  # the page: HTML, CSS and ES modules
 │   └── build.py               # builds the engine and the examples (not committed)
-├── .github/workflows/         # one CI workflow per language
+├── .github/workflows/         # CI: one workflow per language, the repository's checks, the site
 └── beacon-attraction-geometric-graphs.code-workspace
 ```
 

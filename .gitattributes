@@ -1,0 +1,8 @@
+# Every text file is checked out with LF line endings, on every system: the conformance files are
+# compared byte for byte with the generator's output, and the formatters check the files as they
+# are. Without this, Git on Windows may convert them to CRLF.
+* text=auto eol=lf
+
+# Binary files, never converted.
+*.png binary
+*.wasm binary

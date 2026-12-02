@@ -1,0 +1,68 @@
+# The Python package (python/): Ruff, mypy, and its tests on Linux, Windows and macOS. The tests
+# include the repository README's Python example. The commands are CLAUDE.md's, "Python
+# conventions"; uv installs the Python of python/.python-version.
+name: Python
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "python/**"
+      - "conformance/**"
+      - "README.md"
+      - ".github/workflows/python.yml"
+  pull_request:
+    paths:
+      - "python/**"
+      - "conformance/**"
+      - "README.md"
+      - ".github/workflows/python.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          working-directory: python
+          enable-cache: true
+      - name: Install the locked environment
+        run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+
+  test:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          working-directory: python
+          enable-cache: true
+      - name: Install the locked environment
+        run: uv sync --locked
+      - run: uv run pytest

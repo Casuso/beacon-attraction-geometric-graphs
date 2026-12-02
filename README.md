@@ -1,5 +1,11 @@
 # Beacon attraction in geometric graphs
 
+[![C#](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/dotnet.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/dotnet.yml)
+[![Python](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/python.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/python.yml)
+[![Rust](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/rust.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/rust.yml)
+[![Site](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/site.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/site.yml)
+[![Repository](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/repository.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/repository.yml)
+
 Put a beacon on a vertex of a geometric graph. An object at any other vertex moves along the
 edge that brings it closer to the beacon fastest, and keeps moving while its distance shrinks;
 it has no memory and no momentum. It reaches the beacon, or it stops: at a vertex, or inside an

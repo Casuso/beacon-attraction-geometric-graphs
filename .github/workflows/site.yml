@@ -1,0 +1,93 @@
+# The web playground and the explainer (docs/WEB.md): the engine's tests, the published site built
+# and its self-test run in headless Chrome, then, from main, the site deployed to GitHub Pages.
+# The engine is built from rust/ and the examples from conformance/, so changes there rebuild it.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "docs/explainer/**"
+      - "rust/**"
+      - "conformance/**"
+      - ".github/workflows/site.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "docs/explainer/**"
+      - "rust/**"
+      - "conformance/**"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  engine:
+    name: Engine tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web/engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: web/engine -> target
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets
+      - run: cargo test
+
+  build:
+    name: Build and self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: web/engine -> target
+      - name: The wasm-bindgen version the engine is locked to
+        id: wasm-bindgen
+        run: echo "version=$(python3 web/build.py --wasm-bindgen-version)" >> "$GITHUB_OUTPUT"
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+      - name: Build the site
+        run: python3 web/build.py --site _site
+      - name: Run the playground's self-test on it
+        run: python3 web/selftest.py --site _site
+      - name: Keep the site for the deployment
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [engine, build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

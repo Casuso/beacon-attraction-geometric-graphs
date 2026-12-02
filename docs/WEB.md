@@ -12,8 +12,8 @@ design, written top to bottom: the features first, then the page, the engine and
   So the page shows what the conformance-tested library answers, exactly (`i128` and big
   integers), and the model is not implemented a fourth time.
 - **A static page, with no server.** The same files open from a clone of the repository, with
-  any local static server, and can be hosted as plain files (GitHub Pages, Phase 4, where the
-  explainer will be published too).
+  any local static server, and are hosted as plain files on GitHub Pages with the explainer
+  ("Publishing", below).
 - **Sequential.** The page makes the plain calls, never the `_with` ones, so it never builds a
   thread pool. Whether rayon compiles and stays out of the way in the browser is checked
   first.
@@ -262,7 +262,10 @@ state, the playground graph with beacon 0:
 ```
 web/
 ├── README.md          how to build, open and test
-├── build.py           builds the engine into site/pkg/ and writes site/examples.json
+├── build.py           builds the engine into site/pkg/ and writes site/examples.json; --site
+│                      assembles the published site
+├── selftest.py        runs the page's self-test in headless Chrome
+├── landing.html       the published site's front page
 ├── engine/            the wrapper crate: the Rust crate for the browser, through wasm-bindgen
 │   ├── Cargo.toml     depends on ../../rust by path; a cdylib for the browser, an rlib for tests
 │   ├── src/           lib.rs, playground.rs (the calls), json.rs (what crosses to the page)
@@ -285,8 +288,8 @@ web/
 
 - **Built files are not committed:** `site/pkg/` and `site/examples.json` are generated. A clone
   builds them once with `python3 web/build.py`, which needs Rust, its WebAssembly target and
-  `wasm-bindgen-cli` at the version of the crate's lock file; CI can publish them later
-  (Phase 4).
+  `wasm-bindgen-cli` at the version of the crate's lock file; CI builds them to publish the
+  site ("Publishing").
 - **Opening the page:** serve the repository root, `python3 -m http.server 8000`, and open
   `http://localhost:8000/web/site/`. Served from the root, the page's links to the explainer
   and to `MODEL.md` work too.
@@ -321,5 +324,18 @@ web/
   page as a reader would, through pointer events on the drawing where it can (clicking,
   dragging, linking, deleting, double-clicking, arrow keys, typed coordinates), checks the
   state and the panel's words that follow, in 2D and 3D, and reports in the page and in its
-  title, "selftest: N passed, M failed". Headless Chrome runs it from the command line
-  (`web/README.md`).
+  title, "selftest: N passed, M failed". `web/selftest.py` runs it in headless Chrome from the
+  command line (`web/README.md`).
+
+## Publishing (built)
+
+- **GitHub Pages, from CI.** `.github/workflows/site.yml` runs the engine's tests, builds the
+  site with `python3 web/build.py --site _site`, runs the self-test on that site, and from main
+  deploys it. The repository's Pages source is "GitHub Actions": no built file is committed,
+  and no branch holds the site.
+- **The layout:** `index.html`, a landing page (`web/landing.html`); `playground/`, the page
+  with its built files; `explainer/`, `docs/explainer` as it is. At
+  `https://casuso.github.io/beacon-attraction-geometric-graphs/`.
+- **Links:** in a clone, the page links to `../../docs/explainer/…` and `../../docs/MODEL.md`.
+  The assembled page links to `../explainer/…` and to MODEL.md on GitHub, which renders it;
+  `build.py` rewrites them and stops if the page's links change.

@@ -22,7 +22,11 @@ It needs:
 - `wasm-bindgen-cli` at the version of `web/engine/Cargo.lock`, which `build.py` checks and
   names if it is missing: `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
 
-`python3 web/build.py --examples` rewrites the examples only.
+`python3 web/build.py --examples` rewrites the examples only, and `python3 web/build.py --site
+DIR` builds both and then assembles the published site in `DIR`: a landing page, `playground/`
+and `explainer/`, with the page's links to the explainer and to MODEL.md rewritten for that
+layout. CI builds the site this way and publishes it to GitHub Pages from main
+(`.github/workflows/site.yml`).
 
 ## Opening it
 
@@ -76,14 +80,13 @@ cargo fmt --check
 ```
 
 The page: `index.html?selftest` drives it as a reader would and reports in the page and in its
-title. With the page served as above, headless Chrome runs it from the command line and prints
-the report:
+title. `web/selftest.py` serves the files, runs it in headless Chrome and prints the result,
+with any failed check; it exits with 0 only when every check passed:
 
 ```
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-  --user-data-dir="$(mktemp -d)" --virtual-time-budget=30000 --dump-dom \
-  "http://localhost:8000/web/site/index.html?selftest" | grep -o 'selftest: [^<]*'
+python3 web/selftest.py              # the page in the repository, web/site/
+python3 web/selftest.py --site DIR   # the published site, after build.py --site DIR
 ```
 
-(`google-chrome` or `chromium` on Linux.) It prints `selftest: N passed, 0 failed`; the page
-lists each check when opened in a browser with `?selftest`.
+It finds Chrome on the PATH (`google-chrome`, `chromium`) or in macOS's Applications folder;
+`CHROME=path` names another. Opened in a browser with `?selftest`, the page lists each check.
