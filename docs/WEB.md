@@ -152,11 +152,11 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 
 ### 8. The view: zoom, pan and 3D
 
-- **Zoom:** the mouse wheel or a trackpad pinch, centered on the pointer, and a pinch on a
-  phone. **Pan:** dragging empty space in 2D; in 3D, where that drag turns the view, dragging
-  with Shift or two fingers. **Fit:** a button that frames the whole graph, also used after
-  loading one. The view changes how the graph is drawn, never its coordinates; ids hide when
-  the vertices are too close to read them.
+- **Zoom:** the mouse wheel or a trackpad pinch, centered on the pointer. **Pan:** dragging
+  empty space in 2D; in 3D, where that drag turns the view, dragging with Shift or two
+  fingers. **Fit:** a button that frames the whole graph, also used after loading one. The
+  view changes how the graph is drawn, never its coordinates; ids hide when the vertices are
+  too close to read them.
 - **Drawing through a projection.** The page draws every graph through one projection; in 2D it
   changes nothing, so 2D and 3D share the same drawing, picking and panels. The view is
   orthographic (no perspective): a move on the screen is then the same move at every depth.
@@ -203,8 +203,8 @@ The questions the features raised, all decided; kept as the record of the choice
 
 ## The page (agreed): a wide screen
 
-Designed for a wide screen, about 1440×900; a phone comes later. The starting state, the
-playground graph with beacon 0:
+Designed for a wide screen, about 1440×900; a layout for a phone is not planned. The starting
+state, the playground graph with beacon 0:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
@@ -323,7 +323,3 @@ web/
   state and the panel's words that follow, in 2D and 3D, and reports in the page and in its
   title, "selftest: N passed, M failed". Headless Chrome runs it from the command line
   (`web/README.md`).
-
-## Still to design
-
-- **The page on a phone.**

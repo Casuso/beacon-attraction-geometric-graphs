@@ -252,7 +252,6 @@ list of properties and the recipe for their graphs.
 - [x] Check that the crate compiles to WebAssembly and answers a forest in the browser.
 - [x] The engine and the page, for a wide screen, from a clone with any static server
       ([`web/README.md`](web/README.md)).
-- [ ] The page on a phone.
 - [ ] Published with the explainer (Phase 4).
 
 ### Later options
