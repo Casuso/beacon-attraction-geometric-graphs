@@ -2,8 +2,24 @@
 name = "beacon-attraction"
 version = "0.1.0"
 description = "Beacon attraction in geometric graphs: attracted sets, kernels and covers, with exact integer predicates."
+authors = [{ name = "Leandro Casuso Montero" }]
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
+keywords = ["beacon attraction", "geometric graphs", "computational geometry", "exact predicates"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Casuso/beacon-attraction-geometric-graphs"
+Issues = "https://github.com/Casuso/beacon-attraction-geometric-graphs/issues"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

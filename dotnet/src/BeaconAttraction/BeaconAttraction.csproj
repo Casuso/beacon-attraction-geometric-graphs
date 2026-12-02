@@ -3,7 +3,20 @@
   <PropertyGroup>
     <RootNamespace>BeaconAttraction</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The NuGet package (PLAN.md, Phase 4). -->
+  <PropertyGroup>
+    <PackageId>BeaconAttraction</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Leandro Casuso Montero</Authors>
+    <Copyright>Copyright (c) 2026 Leandro Casuso Montero</Copyright>
+    <Description>Beacon attraction in geometric graphs: attracted sets, kernels and covers, with exact integer predicates.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Casuso/beacon-attraction-geometric-graphs</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Casuso/beacon-attraction-geometric-graphs</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>beacon-attraction;geometric-graphs;computational-geometry;exact-predicates</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

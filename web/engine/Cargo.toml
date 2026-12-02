@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "The web playground's engine: the beacon-attraction crate for the browser, through wasm-bindgen."
+license = "MIT"
 publish = false
 
 [lib]

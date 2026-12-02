@@ -138,4 +138,4 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
 
 ## Project (deferred)
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
-- [ ] Package names (NuGet, PyPI) and license.
+- [x] Package names (NuGet, PyPI, crates.io) and license: PLAN.md, Phase 0.

@@ -4,7 +4,12 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "Beacon attraction in geometric graphs: attracted sets, kernels and covers, with exact integer predicates."
-# The package name, authors and license are decided with publishing (PLAN.md, Phase 4).
+authors = ["Leandro Casuso Montero"]
+license = "MIT"
+repository = "https://github.com/Casuso/beacon-attraction-geometric-graphs"
+keywords = ["beacon", "attraction", "geometric-graph", "computational-geometry", "exact"]
+categories = ["algorithms", "mathematics", "science"]
+# Not on crates.io until the 0.1.0 release (PLAN.md, Phase 4, the release checklist).
 publish = false
 
 [dependencies]

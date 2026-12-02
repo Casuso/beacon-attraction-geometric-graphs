@@ -78,7 +78,8 @@ beacon-attraction-geometric-graphs/
 - [x] Define the conformance JSON format (`conformance/README.md`) and write the first
       cases: predicates, validation, attraction and kernels.
 - [x] Repository name: `beacon-attraction-geometric-graphs`.
-- [ ] Package names and license (deferred).
+- [x] Package names and license: MIT; `BeaconAttraction` (NuGet), `beacon-attraction`
+      (PyPI, crates.io). Decided in Phase 4.
 
 ### Phase 1: C# design (discussion)
 - [x] Public API sketch ([`docs/CSHARP-API.md`](docs/CSHARP-API.md)): graph lifecycle,
@@ -203,12 +204,22 @@ list of properties and the recipe for their graphs.
       benchmarks, the performance report, tuning experiments).
 
 ### Phase 4: Publishing
-- [ ] README with examples, NuGet package.
-- [ ] CI on GitHub Actions: build, format check and tests on Linux, Windows and macOS;
-      regenerate `conformance/` with Python and fail if it differs; coverage report.
-- [ ] Public API tracking (Microsoft's public API analyzer) before the first release.
-- [ ] `CITATION.cff` (citable software, citing the thesis that inspired it).
-- [ ] Publish the explainer as part of the documentation.
+A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, ready for a
+0.1.0 release of the three packages; the uploads to the registries are the author's.
+- [ ] License (MIT) and package metadata in the three manifests; `CITATION.cff` (the
+      software, citing the thesis; the tutor in the thesis's notes).
+- [ ] READMEs: the repository's, and one per package for its registry, with examples that
+      run as tests.
+- [ ] CI on GitHub Actions, one workflow per language, each run when its files change:
+      build, format check, lint and tests on Linux, Windows and macOS; `conformance/`
+      regenerated and compared; the playground's engine tests and self-test. A
+      `.gitattributes` keeps line endings the same on every system.
+- [ ] The repository on GitHub, public; the first CI runs green.
+- [ ] The explainer and the playground on GitHub Pages, built and deployed by CI.
+- [ ] Public API tracking for C# (Microsoft's public API analyzer).
+- [ ] A release checklist for 0.1.0: versions, tags, NuGet, PyPI, crates.io.
+- [ ] Later: coverage reports; the neighbor index thresholds on x64, as a workflow started
+      by hand (TODO.md, "Future").
 
 ### Phase 5: Coverage
 - [x] Exact minimum cover for small graphs (`MinimumCover`, MODEL.md §6 and §9): the vertex
@@ -252,7 +263,7 @@ list of properties and the recipe for their graphs.
 - [x] Check that the crate compiles to WebAssembly and answers a forest in the browser.
 - [x] The engine and the page, for a wide screen, from a clone with any static server
       ([`web/README.md`](web/README.md)).
-- [ ] Published with the explainer (Phase 4).
+- [ ] Published with the explainer on GitHub Pages (Phase 4).
 
 ### Later options
 - A Rust-backed Python package: a separate project that copies the pure-Python package's
