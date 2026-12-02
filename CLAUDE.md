@@ -59,6 +59,9 @@ and discussion.
   sub-namespace (`Indexes/`, `Numerics/`, `Parallelism/`, `Validation/`).
 - Tests: xUnit v3 (unit, conformance) and CsCheck (property tests), in one project.
 - Package versions live only in `dotnet/Directory.Packages.props`.
+- The public API is listed in `src/BeaconAttraction/PublicAPI.Shipped.txt` and
+  `PublicAPI.Unshipped.txt`; a change to it updates `PublicAPI.Unshipped.txt` in the same commit,
+  or the build fails (`docs/CSHARP-API.md`, "Public API").
 - Benchmarks: BenchmarkDotNet.
 - Commands, from `dotnet/`:
   - build: `dotnet build BeaconAttraction.slnx`

@@ -24,6 +24,13 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The public API, listed in PublicAPI.Shipped.txt (released) and PublicAPI.Unshipped.txt (since
+       the last release): a change to it fails the build until the lists say so (docs/CSHARP-API.md,
+       "Public API"). An analyzer only, not a dependency of the package. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="BeaconAttraction.Tests" />
     <InternalsVisibleTo Include="BeaconAttraction.Benchmarks" />

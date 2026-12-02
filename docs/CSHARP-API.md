@@ -995,3 +995,21 @@ every remaining vertex's step in parallel and keeping those whose steps lead int
 ("bottom-up"; 4.3× on the cycle in the cost model). It is not in v1 (TODO.md, possible
 features).
 
+
+## Public API
+
+Every public type and member of the library is listed, one per line, in two files beside its
+project (`dotnet/src/BeaconAttraction/`), which Microsoft's public API analyzer
+(`Microsoft.CodeAnalysis.PublicApiAnalyzers`) compares with the code on every build:
+
+- `PublicAPI.Shipped.txt`: what released versions contain. Empty until 0.1.0.
+- `PublicAPI.Unshipped.txt`: what was added or changed since the last release.
+
+A public member missing from them fails the build (RS0016), and so does a listed one that is gone
+or changed (RS0017), since warnings are errors. So a change to the public API updates
+`PublicAPI.Unshipped.txt` in the same commit, and the change shows as a line in its diff. The
+IDE's fix for RS0016 adds the line, and for many at once:
+`dotnet format analyzers src/BeaconAttraction/BeaconAttraction.csproj --diagnostics RS0016 --severity warn`.
+At a release, the Unshipped lines move into Shipped; from then on, a removed or changed shipped
+line is a breaking change, to make only in a major version. The analyzer is a build tool only:
+the package does not depend on it.

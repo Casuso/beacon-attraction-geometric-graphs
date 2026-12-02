@@ -210,13 +210,13 @@ A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, r
       software, citing the thesis; the tutor in the thesis's notes).
 - [x] READMEs: the repository's, and one per package for its registry, with examples that
       run as tests.
-- [ ] CI on GitHub Actions, one workflow per language, each run when its files change:
+- [x] CI on GitHub Actions, one workflow per language, each run when its files change:
       build, format check, lint and tests on Linux, Windows and macOS; `conformance/`
       regenerated and compared; the playground's engine tests and self-test. A
       `.gitattributes` keeps line endings the same on every system.
-- [ ] The repository on GitHub, public; the first CI runs green.
-- [ ] The explainer and the playground on GitHub Pages, built and deployed by CI.
-- [ ] Public API tracking for C# (Microsoft's public API analyzer).
+- [x] The repository on GitHub, public; the first CI runs green.
+- [x] The explainer and the playground on GitHub Pages, built and deployed by CI.
+- [x] Public API tracking for C# (Microsoft's public API analyzer).
 - [ ] A release checklist for 0.1.0: versions, tags, NuGet, PyPI, crates.io.
 - [ ] Later: coverage reports; the neighbor index thresholds on x64, as a workflow started
       by hand (TODO.md, "Future").
@@ -263,7 +263,7 @@ A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, r
 - [x] Check that the crate compiles to WebAssembly and answers a forest in the browser.
 - [x] The engine and the page, for a wide screen, from a clone with any static server
       ([`web/README.md`](web/README.md)).
-- [ ] Published with the explainer on GitHub Pages (Phase 4).
+- [x] Published with the explainer on GitHub Pages (Phase 4).
 
 ### Later options
 - A Rust-backed Python package: a separate project that copies the pure-Python package's
