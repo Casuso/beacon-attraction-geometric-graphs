@@ -17,7 +17,12 @@
     <RepositoryUrl>https://github.com/Casuso/beacon-attraction-geometric-graphs</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>beacon-attraction;geometric-graphs;computational-geometry;exact-predicates</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="BeaconAttraction.Tests" />

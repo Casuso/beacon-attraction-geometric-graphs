@@ -2,6 +2,7 @@
 name = "beacon-attraction"
 version = "0.1.0"
 description = "Beacon attraction in geometric graphs: attracted sets, kernels and covers, with exact integer predicates."
+readme = "README.md"
 authors = [{ name = "Leandro Casuso Montero" }]
 license = "MIT"
 license-files = ["LICENSE"]

@@ -22,6 +22,11 @@ mod testing;
 #[doc(hidden)]
 pub mod bench_internals;
 
+// The README's examples, which crates.io shows, run as doc tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 // The test support shared with `tests/` names the crate as other crates do.
 #[cfg(test)]
 extern crate self as beacon_attraction;

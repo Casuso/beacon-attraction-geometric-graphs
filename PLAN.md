@@ -206,9 +206,9 @@ list of properties and the recipe for their graphs.
 ### Phase 4: Publishing
 A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, ready for a
 0.1.0 release of the three packages; the uploads to the registries are the author's.
-- [ ] License (MIT) and package metadata in the three manifests; `CITATION.cff` (the
+- [x] License (MIT) and package metadata in the three manifests; `CITATION.cff` (the
       software, citing the thesis; the tutor in the thesis's notes).
-- [ ] READMEs: the repository's, and one per package for its registry, with examples that
+- [x] READMEs: the repository's, and one per package for its registry, with examples that
       run as tests.
 - [ ] CI on GitHub Actions, one workflow per language, each run when its files change:
       build, format check, lint and tests on Linux, Windows and macOS; `conformance/`
