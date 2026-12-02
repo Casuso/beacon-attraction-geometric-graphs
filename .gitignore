@@ -29,3 +29,6 @@ scenarios/graphs/
 # Web playground: built by web/build.py
 web/site/pkg/
 web/site/examples.json
+
+# The release's packages (docs/RELEASING.md)
+/artifacts/

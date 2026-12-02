@@ -10,7 +10,10 @@ license = "MIT"
 repository = "https://github.com/Casuso/beacon-attraction-geometric-graphs"
 keywords = ["beacon", "attraction", "geometric-graph", "computational-geometry", "exact"]
 categories = ["algorithms", "mathematics", "science"]
-# Not on crates.io until the 0.1.0 release (PLAN.md, Phase 4, the release checklist).
+# What crates.io gets: the library, its README and license. The tests read conformance/ and the
+# benchmarks the generated scenarios, both outside the crate, so neither could run from it.
+include = ["src/**", "README.md", "LICENSE"]
+# Not on crates.io until the 0.1.0 release (docs/RELEASING.md).
 publish = false
 
 [dependencies]

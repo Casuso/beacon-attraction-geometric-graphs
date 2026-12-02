@@ -18,6 +18,9 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>beacon-attraction;geometric-graphs;computational-geometry;exact-predicates</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- A symbols package (.snupkg) beside it, so a debugger can step into the library. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>

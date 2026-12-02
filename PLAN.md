@@ -217,7 +217,10 @@ A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, r
 - [x] The repository on GitHub, public; the first CI runs green.
 - [x] The explainer and the playground on GitHub Pages, built and deployed by CI.
 - [x] Public API tracking for C# (Microsoft's public API analyzer).
-- [ ] A release checklist for 0.1.0: versions, tags, NuGet, PyPI, crates.io.
+- [x] A release checklist for 0.1.0: versions, tags, NuGet, PyPI, crates.io
+      ([`docs/RELEASING.md`](docs/RELEASING.md)); one version checked by CI
+      (`tools/release/versions.py`); a C# symbols package; the crate trimmed to its library.
+- [ ] 0.1.0 released, by the author, following the checklist.
 - [ ] Later: coverage reports; the neighbor index thresholds on x64, as a workflow started
       by hand (TODO.md, "Future").
 

@@ -14,7 +14,8 @@ and discussion.
   [`docs/PYTHON-API.md`](docs/PYTHON-API.md), [`docs/RUST-API.md`](docs/RUST-API.md). Measured
   costs, every language in one file:
   [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
-- Roadmap: [`PLAN.md`](PLAN.md). Open questions: [`TODO.md`](TODO.md).
+- Roadmap: [`PLAN.md`](PLAN.md). Open questions: [`TODO.md`](TODO.md). Releasing the packages:
+  [`docs/RELEASING.md`](docs/RELEASING.md).
 - Implementations: `dotnet/` (C#, first), `python/` (pure Python, second), `rust/` (third).
 - Web playground: `web/` ([`docs/WEB.md`](docs/WEB.md)), a static page over the Rust crate
   compiled to WebAssembly.
