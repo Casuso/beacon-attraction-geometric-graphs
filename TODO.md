@@ -118,6 +118,38 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
   `HashSet`. A multiplicative hasher, about fifteen lines in the crate and no new dependency,
   would hash a vertex with one multiplication. To measure.
 
+## Web playground
+
+- [ ] **Show the components' kernels in the drawing** when the graph's kernel is empty (for
+      2026-12-04). Today the Kernel tab draws only the graph's kernel: its vertices filled and
+      ringed (`web/site/js/canvas.js`, the kernel ring). When it is empty because the graph is
+      disconnected, each component's own kernel appears only as text in the panel's component
+      list ("kernel {…}"), so the drawing shows nothing to look at. To design first
+      (docs/WEB.md, feature 6): mark each component's kernel on its vertices, in that component's
+      color or with its own ring, with a legend entry ("component kernel") that says it is not
+      the graph's; and whether hovering a component in the panel highlights its kernel too.
+- [ ] **Color a cover by the beacon each vertex reaches in the fewest steps.** Today the engine
+      colors a vertex by the smallest-id beacon that attracts it (`cover()` in
+      `web/engine/src/playground.rs`), which means nothing and can paint a beacon in another's
+      color: in the README's graph, cover {1, 4}, vertex 4 (a beacon) is filled with beacon 1's
+      color inside its own ring, and the panel credits beacon 4 with 1 vertex instead of 3.
+      Instead: the beacon whose attraction path from the vertex has the fewest steps, so a
+      beacon is always its own color (0 steps); ties to the smaller id. Not the nearest beacon
+      by Euclidean distance: it ignores the graph, and would draw the beacons' Voronoi diagram,
+      which says nothing about attraction. With it, two additions that stay off the canvas:
+      - **Hover:** the status line lists every beacon that attracts the vertex, and why it is
+        drawn as one ("Vertex 4: attracted by beacons 1 and 4; drawn as 4, which it reaches in
+        0 steps (1 in 1 step)").
+      - **The panel:** each beacon's count is every vertex it attracts, and how many another
+        beacon attracts too ("Beacon 4: 3 vertices, 2 shared"); a vertex no other beacon
+        attracts is why that beacon is needed.
+      No extra mark on the canvas for vertices that several beacons attract (decided against).
+- [ ] **The canvas hint runs into the drawing at narrower widths.** At about 1280 px wide, the
+      hint at the canvas's bottom (`.hint`, `web/site/style.css`) wraps onto two lines and
+      covers the lowest vertex's label; at the designed 1440 px it fits on one. The view's fit
+      keeps 64 px clear at the bottom (`fit` in `web/site/js/view.js`), enough for one line
+      only: keep the hint to one line (shorter text, or truncated), or clear room for two.
+
 ## Research
 - [x] Vertex kernel, faster algorithms: [`docs/research/vertex-kernel.md`](docs/research/vertex-kernel.md).
       Decided: v1 uses the move-to-front order (MODEL.md §9) and dead zones are in the
