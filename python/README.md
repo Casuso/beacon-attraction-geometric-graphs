@@ -1,5 +1,7 @@
 # beacon-attraction
 
+[![PyPI](https://img.shields.io/pypi/v/beacon-attraction)](https://pypi.org/project/beacon-attraction/)
+
 Beacon attraction in geometric graphs, in pure Python. Put a beacon on a vertex: an object at
 any other vertex moves along the edge that brings it closer to the beacon fastest, and keeps
 moving while its distance shrinks. It reaches the beacon, or it stops at a vertex or inside an

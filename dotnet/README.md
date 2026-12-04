@@ -1,5 +1,7 @@
 # BeaconAttraction
 
+[![NuGet](https://img.shields.io/nuget/v/BeaconAttraction)](https://www.nuget.org/packages/BeaconAttraction)
+
 Beacon attraction in geometric graphs, for .NET. Put a beacon on a vertex: an object at any
 other vertex moves along the edge that brings it closer to the beacon fastest, and keeps moving
 while its distance shrinks. It reaches the beacon, or it stops at a vertex or inside an edge.

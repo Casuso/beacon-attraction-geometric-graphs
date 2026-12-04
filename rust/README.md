@@ -1,5 +1,7 @@
 # beacon-attraction
 
+[![crates.io](https://img.shields.io/crates/v/beacon-attraction)](https://crates.io/crates/beacon-attraction)
+
 Beacon attraction in geometric graphs, in Rust. Put a beacon on a vertex: an object at any
 other vertex moves along the edge that brings it closer to the beacon fastest, and keeps moving
 while its distance shrinks. It reaches the beacon, or it stops at a vertex or inside an edge.

@@ -5,6 +5,9 @@
 [![Rust](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/rust.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/rust.yml)
 [![Site](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/site.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/site.yml)
 [![Repository](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/repository.yml/badge.svg)](https://github.com/Casuso/beacon-attraction-geometric-graphs/actions/workflows/repository.yml)
+[![NuGet](https://img.shields.io/nuget/v/BeaconAttraction)](https://www.nuget.org/packages/BeaconAttraction)
+[![PyPI](https://img.shields.io/pypi/v/beacon-attraction)](https://pypi.org/project/beacon-attraction/)
+[![crates.io](https://img.shields.io/crates/v/beacon-attraction)](https://crates.io/crates/beacon-attraction)
 
 Put a beacon on a vertex of a geometric graph. An object at any other vertex moves along the
 edge that brings it closer to the beacon fastest, and keeps moving while its distance shrinks;
@@ -42,9 +45,9 @@ algorithms.
 
 | Language | Package | Install | API |
 |---|---|---|---|
-| C# (.NET 10) | `BeaconAttraction` | `dotnet add package BeaconAttraction` | [README](dotnet/README.md), [design](docs/CSHARP-API.md) |
-| Python 3.14, pure | `beacon-attraction` | `pip install beacon-attraction` | [README](python/README.md), [design](docs/PYTHON-API.md) |
-| Rust | `beacon-attraction` | `cargo add beacon-attraction` | [README](rust/README.md), [design](docs/RUST-API.md) |
+| C# (.NET 10) | [`BeaconAttraction`](https://www.nuget.org/packages/BeaconAttraction) | `dotnet add package BeaconAttraction` | [README](dotnet/README.md), [design](docs/CSHARP-API.md) |
+| Python 3.14, pure | [`beacon-attraction`](https://pypi.org/project/beacon-attraction/) | `pip install beacon-attraction` | [README](python/README.md), [design](docs/PYTHON-API.md) |
+| Rust | [`beacon-attraction`](https://crates.io/crates/beacon-attraction) | `cargo add beacon-attraction` | [README](rust/README.md), [design](docs/RUST-API.md) |
 
 ## An example
 

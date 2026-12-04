@@ -64,7 +64,10 @@ From the repository root, on main, up to date with GitHub:
      `artifacts/` gets `BeaconAttraction.X.Y.Z.nupkg` and its symbols, `.snupkg`.
    - In `python/`: `rm -rf dist && uv build`. `dist/` gets the wheel and the source archive.
    - In `rust/`: `cargo publish --dry-run`. Its warnings that the tests and the benchmarks are
-     ignored are expected: the crate holds the library only (`include` in `Cargo.toml`).
+     ignored are expected: the crate holds the library only (`include` in `Cargo.toml`). The dry
+     run does not check what only crates.io checks: at most five `keywords`, each fewer than 20
+     characters, starting with a letter, of letters, digits, `-` and `_`; and `categories` from
+     crates.io's list. 0.1.0 was refused once for a keyword of 22 characters.
 
 ## The release
 
@@ -81,7 +84,9 @@ From the repository root, on main, up to date with GitHub:
    To rehearse first on TestPyPI, a separate registry with its own account and token:
    `uv publish --publish-url https://test.pypi.org/legacy/ --token TESTPYPI_TOKEN`.
 3. **crates.io,** from `rust/`: `cargo publish`.
-4. **The tag:**
+   A refused upload publishes nothing: fix the cause, commit, push, and run the upload again.
+4. **The tag,** on the commit the last package was published from (the release commit, or the
+   fix after it):
    ```sh
    git tag -a vX.Y.Z -m "X.Y.Z"
    git push origin vX.Y.Z
