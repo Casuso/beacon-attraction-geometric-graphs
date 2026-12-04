@@ -8,9 +8,6 @@ vertices that attract every vertex) and covers (sets of beacons that together at
 vertex). Every decision is exact: coordinates are decimals, and every comparison is made in
 integers.
 
-> **0.1.0 is not on NuGet yet.** Until it is, reference the project from a clone of the
-> [repository](https://github.com/Casuso/beacon-attraction-geometric-graphs).
-
 ## Install
 
 ```sh

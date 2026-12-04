@@ -46,8 +46,6 @@ algorithms.
 | Python 3.14, pure | `beacon-attraction` | `pip install beacon-attraction` | [README](python/README.md), [design](docs/PYTHON-API.md) |
 | Rust | `beacon-attraction` | `cargo add beacon-attraction` | [README](rust/README.md), [design](docs/RUST-API.md) |
 
-0.1.0 is not on the registries yet; until it is, use them from a clone.
-
 ## An example
 
 ![A graph of five vertices: beacon 0 attracts 1 and 3; the objects at 2 and 4 slide toward each other along their edge and stop at the dead point (28/5, 11/5).](docs/images/readme-example.svg)

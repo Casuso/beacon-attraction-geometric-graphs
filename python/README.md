@@ -8,9 +8,6 @@ kernel (the vertices that attract every vertex) and covers (sets of beacons that
 attract every vertex). Every decision is exact: coordinates are decimals, and every comparison
 is made in integers.
 
-> **0.1.0 is not on PyPI yet.** Until it is, install it from a clone of the
-> [repository](https://github.com/Casuso/beacon-attraction-geometric-graphs).
-
 ## Install
 
 ```sh

@@ -10,6 +10,7 @@ authors:
     given-names: "Leandro"
 license: MIT
 version: 0.1.0
+date-released: 2026-12-03
 repository-code: "https://github.com/Casuso/beacon-attraction-geometric-graphs"
 keywords:
   - beacon attraction
