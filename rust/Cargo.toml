@@ -8,7 +8,7 @@ authors = ["Leandro Casuso Montero"]
 readme = "README.md"
 license = "MIT"
 repository = "https://github.com/Casuso/beacon-attraction-geometric-graphs"
-keywords = ["beacon", "attraction", "geometric-graph", "computational-geometry", "exact"]
+keywords = ["beacon", "attraction", "geometric-graph", "geometry", "exact"]
 categories = ["algorithms", "mathematics", "science"]
 # What crates.io gets: the library, its README and license. The tests read conformance/ and the
 # benchmarks the generated scenarios, both outside the crate, so neither could run from it.
