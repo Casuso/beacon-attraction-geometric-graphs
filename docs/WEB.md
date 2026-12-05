@@ -128,8 +128,11 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 
 ### 6. Kernel and components
 
-- **The kernel** (`kernel()`): the kernel's vertices highlighted. When it is empty, the panel
-  says why: the graph is disconnected, or every candidate leaves some vertex unattracted.
+- **The kernel** (`kernel()`): the kernel's vertices filled and ringed. When it is empty, the
+  panel says why: the graph is disconnected, or every candidate leaves some vertex
+  unattracted. In a disconnected graph, each component's own kernel is drawn instead, filled
+  and ringed with dashes, with a legend entry "component kernel", so that it does not read as
+  the graph's.
 - **One vertex** (`is_in_kernel(v)`): answered by 5's summary, which also shows which
   vertices `v` fails to attract; the panel can test a vertex without changing the beacon.
 - **Components:** they matter in this model, so the page shows them.

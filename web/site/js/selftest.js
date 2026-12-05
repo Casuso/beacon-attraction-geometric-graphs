@@ -66,6 +66,11 @@ function place(app, point) {
   return [x, y];
 }
 
+/** How many marks of the drawing match `selector`. */
+function marks(app, selector) {
+  return app.el.svg.querySelectorAll(selector).length;
+}
+
 function panelText(app) {
   app.draw();
   return app.el.panel.textContent.replace(/\s+/g, ' ');
@@ -142,6 +147,7 @@ async function kernel(app) {
   await app.computeKernel();
   equal('the kernel is {5, 8}', app.state.kernel.kernel, [5, 8]);
   check('the panel names the kernel', panelText(app).includes('Kernel {5, 8}'));
+  check('the kernel is ringed solid', marks(app, '.kernel-ring:not(.component)') === 2 && marks(app, '.kernel-ring.component') === 0);
   app.select(4);
   check('a selected vertex is tested', panelText(app).includes('Vertex 4') && panelText(app).includes('Not in the kernel'));
   app.select(8);
@@ -161,6 +167,8 @@ async function covers(app) {
   await app.computeKernel();
   equal('a disconnected graph has an empty kernel', app.state.kernel.kernel, []);
   check('the panel says why', panelText(app).includes('3 components'));
+  equal('each component\'s kernel is ringed with dashes: 5, 8, 9 and 11', marks(app, '.kernel-ring.component'), 4);
+  check('and the legend names it', app.el.legend.textContent.includes('component kernel'));
   app.setTab('cover');
   await app.computeCover('minimum');
   equal('a cover needs a beacon in every component', app.state.cover.beacons.length, 3);

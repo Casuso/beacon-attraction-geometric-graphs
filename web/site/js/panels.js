@@ -2,7 +2,7 @@
 // legend, the status line and each tool's hint. Each function writes HTML from the app's state;
 // the app handles the clicks, by the data-action of what was clicked.
 
-import { endColor, paletteColor } from './canvas.js';
+import { componentKernels, endColor, paletteColor } from './canvas.js';
 import { count, describeEnd, endReason, escape, list, point, set } from './text.js';
 
 /** The active tab's panel. */
@@ -108,7 +108,7 @@ function kernelPanel(state) {
       html += block(`<h2>Kernel ${set(kernel.kernel)}</h2><p class="muted">${count(kernel.kernel.length, 'vertex attracts', 'vertices attract')} every vertex. A cover needs only one of them.</p>`);
     } else {
       const why = components && components.count > 1
-        ? `The graph has ${components.count} components, and attraction never leaves one, so no vertex attracts every vertex. Each component's own kernel is below.`
+        ? `The graph has ${components.count} components, and attraction never leaves one, so no vertex attracts every vertex. Each component's own kernel is below, and ringed with dashes in the drawing.`
         : 'Every vertex leaves some vertex unattracted: choose one as the beacon, and the Attraction tab shows which.';
       html += block(`<h2>The kernel is empty</h2><p class="muted">${why}</p>`);
     }
@@ -184,8 +184,10 @@ export function renderLegend(element, state) {
     ];
   } else if (tab === 'kernel') {
     items = [[mark('region', paletteColor(0)), 'component']];
-    if (kernel) {
+    if (kernel && kernel.kernel.length > 0) {
       items.unshift([mark('kernel', 'var(--kernel)'), 'kernel vertex']);
+    } else if (componentKernels(kernel).length > 0) {
+      items.unshift([mark('component-kernel', 'var(--kernel)'), 'component kernel']);
     }
   } else if (tab === 'cover' && cover) {
     items = [[mark('ring', paletteColor(0)), 'beacon'], [mark('circle', paletteColor(0)), 'attracted by it']];
@@ -258,6 +260,8 @@ function mark(shape, color) {
     case 'ring':
       return svg(`<circle cx="8" cy="8" r="3.5" style="fill:${color}"/><circle cx="8" cy="8" r="6.5" style="fill:none;stroke:${color};stroke-width:1.5"/>`);
     case 'kernel':
+      return svg(`<circle cx="8" cy="8" r="4" style="fill:${color}"/><circle cx="8" cy="8" r="6.8" style="fill:none;stroke:${color};stroke-width:1.2"/>`);
+    case 'component-kernel':
       return svg(`<circle cx="8" cy="8" r="4" style="fill:${color}"/><circle cx="8" cy="8" r="6.8" style="fill:none;stroke:${color};stroke-width:1.2;stroke-dasharray:2 1.6"/>`);
     case 'region':
       return svg(`<rect x="1.5" y="3" width="13" height="10" rx="5" style="fill:${color};fill-opacity:0.18;stroke:${color};stroke-opacity:0.5"/>`);

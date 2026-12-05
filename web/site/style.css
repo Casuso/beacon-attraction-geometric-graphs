@@ -864,6 +864,10 @@ a:hover {
   fill: none;
   stroke: var(--kernel);
   stroke-width: 1.6;
+}
+
+/* A component's kernel, when the graph's is empty: dashed, so that it does not read as the graph's. */
+.kernel-ring.component {
   stroke-dasharray: 3 2.5;
 }
 

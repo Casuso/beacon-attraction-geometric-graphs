@@ -120,7 +120,8 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
 
 ## Web playground
 
-- [ ] **Show the components' kernels in the drawing** when the graph's kernel is empty (for
+- [x] **Show the components' kernels in the drawing** (done 2026-12-05: filled, with a dashed
+      ring, while the graph's kernel has a solid one) when the graph's kernel is empty (for
       2026-12-04). Today the Kernel tab draws only the graph's kernel: its vertices filled and
       ringed (`web/site/js/canvas.js`, the kernel ring). When it is empty because the graph is
       disconnected, each component's own kernel appears only as text in the panel's component

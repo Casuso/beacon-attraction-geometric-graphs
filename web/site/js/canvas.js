@@ -248,6 +248,7 @@ export class Drawing {
     const crowded = isCrowded(this.screen);
     const deadVertices = new Set(forest ? forest.ends.filter((e) => e.kind === 'dead_vertex').map((e) => e.vertex) : []);
     const kernelSet = new Set(kernel ? kernel.kernel : []);
+    const componentKernelSet = new Set(componentKernels(kernel));
     const coverBeacons = cover ? cover.beacons : [];
     let shapes = '';
     let labels = '';
@@ -261,7 +262,7 @@ export class Drawing {
         fill = endColor(place);
         dim = highlightEnd !== null && highlightEnd !== place ? ' dim' : '';
       } else if (tab === 'kernel' && kernel) {
-        fill = kernelSet.has(vertex) ? 'var(--kernel)' : 'var(--vertex)';
+        fill = kernelSet.has(vertex) || componentKernelSet.has(vertex) ? 'var(--kernel)' : 'var(--vertex)';
       } else if (tab === 'cover' && cover) {
         const by = cover.coveredBy[vertex];
         fill = by === null ? 'var(--vertex)' : paletteColor(coverBeacons.indexOf(by));
@@ -278,8 +279,9 @@ export class Drawing {
       if (tab === 'cover' && coverBeacons.includes(vertex)) {
         shapes += `<circle class="beacon-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 5}" style="stroke:${paletteColor(coverBeacons.indexOf(vertex))}"/>`;
       }
-      if (tab === 'kernel' && kernelSet.has(vertex)) {
-        shapes += `<circle class="kernel-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 4}"/>`;
+      if (tab === 'kernel' && (kernelSet.has(vertex) || componentKernelSet.has(vertex))) {
+        const kind = kernelSet.has(vertex) ? 'kernel-ring' : 'kernel-ring component';
+        shapes += `<circle class="${kind}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 4}"/>`;
       }
       if (vertex === selected) {
         shapes += `<circle class="selected-ring" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 9}"/>`;
@@ -486,4 +488,16 @@ function niceStep(rough, decimals) {
   const power = 10 ** Math.floor(Math.log10(Math.max(rough, smallest)));
   const factor = [1, 2, 5, 10].find((f) => f * power >= rough) ?? 10;
   return Math.max(smallest, factor * power);
+}
+
+/**
+ * The vertices of every component's own kernel, when the graph's kernel is empty because the graph
+ * has several components (docs/WEB.md, feature 6); otherwise none: a connected graph's one component
+ * has the graph's kernel.
+ */
+export function componentKernels(kernel) {
+  if (!kernel || kernel.kernel.length > 0 || kernel.components.length < 2) {
+    return [];
+  }
+  return kernel.components.flatMap((component) => component.kernel);
 }
