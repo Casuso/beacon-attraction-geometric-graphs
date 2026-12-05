@@ -110,6 +110,7 @@ export class App {
       highlightEnd: null,
       highlightComponent: null,
       message: null,
+      cover: null,
     });
     this.refresh();
     this.view.setDimension(this.state.graph.dimension);
@@ -124,12 +125,14 @@ export class App {
     const graph = this.engine.graph();
     graph.points = graph.vertices.map((coordinates) => coordinates.map(Number));
     const { beacon, tab, selected } = this.state;
+    // A computed cover goes stale with any edit; a cover by hand is the reader's choice, so it stays.
+    const hand = this.state.cover?.kind === 'hand' ? this.state.cover.beacons : null;
     Object.assign(this.state, {
       graph,
       components: this.engine.components(),
       forest: beacon === null ? null : this.engine.forest(beacon),
       kernel: null,
-      cover: null,
+      cover: hand ? this.handCover(hand) : null,
       kernelTest: tab === 'kernel' && selected !== null ? this.kernelTest(selected) : null,
       flash: null,
     });
@@ -181,6 +184,9 @@ export class App {
     const { beacon } = this.state;
     this.state.beacon = follow(beacon);
     this.state.selected = follow(this.state.selected);
+    if (this.state.cover?.kind === 'hand') {
+      this.state.cover.beacons = this.state.cover.beacons.map(follow).filter((id) => id !== null);
+    }
     this.state.hover = null;
     this.refresh();
     const above = vertex < this.engine.vertexCount ? ' The vertices above it moved down one id.' : '';
@@ -300,6 +306,39 @@ export class App {
     await this.computing(() => {
       this.state.kernel = this.engine.kernel();
     });
+  }
+
+  /** A cover by hand (docs/WEB.md, feature 7): what these beacons attract together; with no beacons, no cover. */
+  handCover(beacons) {
+    if (beacons.length === 0) {
+      return null;
+    }
+    const answer = this.engine.coverOf(beacons);
+    return answer.ok ? { kind: 'hand', ...answer } : null;
+  }
+
+  /** Adds a beacon to the cover by hand; a computed cover becomes the start of one. A beacon already in it stays. */
+  addCoverBeacon(vertex) {
+    const beacons = this.state.cover ? this.state.cover.beacons : [];
+    if (beacons.includes(vertex)) {
+      return;
+    }
+    this.state.cover = this.handCover([...beacons, vertex]);
+    this.draw();
+  }
+
+  removeCoverBeacon(vertex) {
+    const { cover } = this.state;
+    if (!cover || !cover.beacons.includes(vertex)) {
+      return;
+    }
+    this.state.cover = this.handCover(cover.beacons.filter((beacon) => beacon !== vertex));
+    this.draw();
+  }
+
+  clearCover() {
+    this.state.cover = null;
+    this.draw();
   }
 
   async computeCover(kind) {
@@ -447,7 +486,7 @@ export class App {
     this.drawing.render({ ...state, view: this.view });
     renderPanel(this.el.panel, state);
     renderLegend(this.el.legend, state);
-    this.el.hint.textContent = toolHint(state.tool, state.graph.dimension);
+    this.el.hint.textContent = toolHint(state.tool, state.graph.dimension, state.tab);
     this.el.hint.classList.toggle('beside-gizmo', state.graph.dimension === 3);
     if (this.el.status.contains(document.activeElement)) {
       // Do not replace a coordinate while it is being typed: only the message changes.
@@ -632,9 +671,15 @@ export class App {
         }
         break;
       case 'beacon':
-        if (vertex !== null) {
-          this.setBeacon(vertex);
+        if (vertex === null) {
+          break;
         }
+        // In the Cover tab the Beacon tool picks the beacons of a cover by hand.
+        if (this.state.tab === 'cover') {
+          this.addCoverBeacon(vertex);
+          break;
+        }
+        this.setBeacon(vertex);
         break;
       default:
         this.select(vertex);
@@ -738,6 +783,16 @@ export class App {
       // with Add, on empty space, they added a vertex there.
       const vertex = this.drawing.pickVertex(...this.local(e));
       const tool = this.state.tool;
+      // The cover by hand: a double-click removes a beacon, or on empty space all of them. Its two
+      // clicks did nothing to a beacon, and on a vertex that was not one, they added it.
+      if (tool === 'beacon' && this.state.tab === 'cover') {
+        if (vertex === null) {
+          this.clearCover();
+          return;
+        }
+        this.removeCoverBeacon(vertex);
+        return;
+      }
       if (tool === 'delete' || (vertex === null && tool === 'add')) {
         return;
       }

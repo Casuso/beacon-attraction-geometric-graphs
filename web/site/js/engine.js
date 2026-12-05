@@ -90,6 +90,11 @@ export class Engine {
     return parse(this.#playground.kernelTest(vertex));
   }
 
+  /** A cover by hand: what these beacons attract together, as a computed cover answers it, without a lower bound. */
+  coverOf(beacons) {
+    return parse(this.#playground.coverOf(JSON.stringify(beacons)));
+  }
+
   /** beacons, lowerBound, optimal; attractedBy (for each vertex, every [beacon, steps] that attracts it); coveredBy (the beacon it reaches in the fewest steps). */
   minimumCover() {
     return parse(this.#playground.minimumCover());

@@ -149,13 +149,21 @@ function coverPanel(state) {
       <button class="primary" data-action="minimum-cover"${tooLarge || computing ? ' disabled' : ''}>Minimum cover</button>
       <button data-action="greedy-cover"${computing ? ' disabled' : ''}>Greedy cover</button>
     </div>
-    ${tooLarge ? `<p class="muted small">This graph has ${n} vertices: the minimum cover could take very long, and the page cannot stop it once it starts.</p>` : ''}`);
+    ${tooLarge ? `<p class="muted small">This graph has ${n} vertices: the minimum cover could take very long, and the page cannot stop it once it starts.</p>` : ''}
+    <p class="muted small">Or pick the beacons yourself: with the Beacon tool (B), click vertices to add them; double-click a beacon to remove it, and empty space to start over.</p>`);
 
   if (cover) {
-    const title = cover.kind === 'minimum' ? 'Minimum cover' : 'Greedy cover';
-    const bound = cover.optimal
-      ? 'It is minimum: no cover has fewer beacons.'
-      : `A minimum cover has at least ${cover.lowerBound}.`;
+    const title = { minimum: 'Minimum cover', greedy: 'Greedy cover', hand: 'Cover by hand' }[cover.kind];
+    const unattracted = cover.coveredBy.flatMap((beacon, vertex) => (beacon === null ? [vertex] : []));
+    let bound;
+    if (cover.kind !== 'hand') {
+      const minimum = cover.optimal ? 'It is minimum: no cover has fewer beacons.' : `A minimum cover has at least ${cover.lowerBound}.`;
+      bound = `${minimum} Click vertices with the Beacon tool to change it by hand.`;
+    } else if (unattracted.length > 0) {
+      bound = `Not a cover yet: ${count(unattracted.length, 'vertex is', 'vertices are')} not attracted: ${list(unattracted)}.`;
+    } else {
+      bound = 'It attracts every vertex: it is a cover.';
+    }
     // Every vertex each beacon attracts, and how many of them another beacon attracts too.
     const place = new Map(cover.beacons.map((beacon, i) => [beacon, i]));
     const attracted = cover.beacons.map(() => 0);
@@ -185,6 +193,9 @@ function coverVertexBlock(state) {
     return block('<h3>A vertex</h3><p class="muted">Hover or select a vertex to see every beacon that attracts it.</p>');
   }
   const beacons = cover.attractedBy[vertex];
+  if (beacons.length === 0) {
+    return block(`<h3>Vertex ${vertex}</h3><p class="muted">No beacon attracts it yet.</p>`);
+  }
   const drawn = cover.coveredBy[vertex];
   const steps = (n) => count(n, 'step', 'steps');
   const [, drawnSteps] = beacons.find(([beacon]) => beacon === drawn);
@@ -214,6 +225,9 @@ export function renderLegend(element, state) {
     }
   } else if (tab === 'cover' && cover) {
     items = [[mark('ring', paletteColor(0)), 'beacon'], [mark('circle', paletteColor(0)), 'attracted by it']];
+    if (cover.coveredBy.includes(null)) {
+      items.push([mark('circle', 'var(--vertex)'), 'not attracted']);
+    }
   }
   element.hidden = items.length === 0;
   element.innerHTML = items.map(([icon, label]) => `<span class="legend-item">${icon}${label}</span>`).join('');
@@ -237,7 +251,7 @@ export function renderStatus(element, state) {
 }
 
 /** What the active tool does, for the hint in the canvas: one line, the most important part first. */
-export function toolHint(tool, dimension) {
+export function toolHint(tool, dimension, tab) {
   switch (tool) {
     case 'add':
       return dimension === 3
@@ -248,7 +262,9 @@ export function toolHint(tool, dimension) {
     case 'delete':
       return 'Click a vertex or a link to remove it';
     case 'beacon':
-      return 'Click a vertex to make it the beacon · Double-click empty space for none';
+      return tab === 'cover'
+        ? 'Click vertices to add them to the cover · Double-click a beacon to remove it, empty space to clear'
+        : 'Click a vertex to make it the beacon · Double-click empty space for none';
     default:
       // In 3D the axis views leave less room: turning comes first, and clearing the beacon goes.
       return dimension === 3

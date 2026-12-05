@@ -206,3 +206,29 @@ fn a_cover_colors_each_vertex_by_the_beacon_it_reaches_in_the_fewest_steps() {
     );
     assert_eq!(cover["coveredBy"], json!([1, 1, 4, 1, 4]));
 }
+
+/// A cover by hand: the READMEs' graph with beacon 0 alone leaves 2 and 4 unattracted; adding
+/// beacon 2 covers every vertex. Repeated ids count once, and unknown ones are refused.
+#[test]
+fn a_cover_by_hand_says_what_its_beacons_attract() {
+    let graph = json!({
+        "decimals": 0,
+        "vertices": [["2", "4"], ["8", "4"], ["5", "1"], ["7", "6"], ["7", "5"]],
+        "edges": [[0, 1], [0, 3], [1, 3], [1, 4], [2, 4]],
+    });
+    let mut playground = Playground::new();
+    assert_eq!(parse(&playground.load(&graph.to_string()))["ok"], true);
+
+    let alone = parse(&playground.cover_of("[0]"));
+    assert_eq!(alone["ok"], true);
+    assert_eq!(alone["beacons"], json!([0]));
+    assert_eq!(alone["coveredBy"], json!([0, 0, null, 0, null]));
+    assert!(alone.get("lowerBound").is_none());
+
+    let both = parse(&playground.cover_of("[2, 0, 2]"));
+    assert_eq!(both["beacons"], json!([0, 2]));
+    assert_eq!(both["coveredBy"], json!([0, 0, 2, 0, 2]));
+
+    assert_eq!(parse(&playground.cover_of("[9]"))["ok"], false);
+    assert_eq!(parse(&playground.cover_of("not a list"))["ok"], false);
+}

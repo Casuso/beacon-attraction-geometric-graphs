@@ -182,6 +182,25 @@ async function covers(app) {
   check('and how many another beacon attracts too', panelText(app).includes('2 also attracted by another beacon'));
   app.select(4);
   check('a selected vertex lists every beacon that attracts it', panelText(app).includes('Attracted by beacons 1, 4') && panelText(app).includes('Drawn as beacon 4: it is that beacon; beacon 1 in 1 step'), panelText(app));
+
+  // The cover by hand: the Beacon tool in the Cover tab.
+  app.select(null);
+  app.setTool('beacon');
+  click(app, at(app, 0));
+  equal('a click on a computed cover starts a cover by hand from it', [app.state.cover.kind, app.state.cover.beacons], ['hand', [0, 1, 4]]);
+  doubleClick(app, [12, 12]);
+  equal('a double-click on empty space clears it', app.state.cover, null);
+  click(app, at(app, 0));
+  equal('a click adds a beacon', app.state.cover.beacons, [0]);
+  check('the panel says what is left', panelText(app).includes('Not a cover yet: 2 vertices are not attracted: 2, 4'), panelText(app));
+  click(app, at(app, 2));
+  check('a second beacon covers every vertex', panelText(app).includes('it is a cover') && app.state.cover.coveredBy.every((b) => b !== null));
+  doubleClick(app, at(app, 2));
+  equal('a double-click on a beacon removes it', app.state.cover.beacons, [0]);
+  click(app, at(app, 2));
+  app.removeVertex(1);
+  equal('the beacons stay across an edit, following the ids', app.state.cover.beacons, [0, 1]);
+  app.setTool('select');
 }
 
 async function editing(app) {

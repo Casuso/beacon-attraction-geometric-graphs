@@ -262,6 +262,25 @@ impl Playground {
         })
     }
 
+    /// A cover by hand (docs/WEB.md, feature 7): what the beacons of `beacons`, a JSON list of
+    /// vertex ids, attract together, answered as [`cover`] answers a computed cover, without a
+    /// lower bound. Repeated ids count once. On the live graph: each call builds one tree per
+    /// beacon.
+    #[wasm_bindgen(js_name = coverOf)]
+    pub fn cover_of(&self, beacons: &str) -> String {
+        let Ok(mut beacons) = serde_json::from_str::<Vec<u32>>(beacons) else {
+            return answer(Err(failure(
+                "The beacons must be a list of vertex ids.",
+                Vec::new(),
+            )));
+        };
+        beacons.sort_unstable();
+        beacons.dedup();
+        answer(self.check(&beacons).map(
+            |()| on_graph!(&self.graph, g => success(Value::Object(attraction_of(g, &beacons)))),
+        ))
+    }
+
     /// The number of vertices.
     #[wasm_bindgen(js_name = vertexCount)]
     pub fn vertex_count(&self) -> u32 {
@@ -369,15 +388,24 @@ fn components(table: &ComponentTable) -> Value {
     success(json!({"count": count, "numberOf": number_of, "vertices": vertices}))
 }
 
-/// A cover as the page reads it: its `"beacons"`, ascending; its `"lowerBound"`; whether it is
-/// `"optimal"`; for each vertex, `"attractedBy"`, the beacons that attract it, ascending, each as
-/// `[beacon, steps]` with the number of steps of its path; and `"coveredBy"`, the beacon it is
-/// drawn as: the one it reaches in the fewest steps, the smaller on a tie (docs/WEB.md, feature 7).
-/// A beacon is its own, in 0 steps.
+/// A computed cover as the page reads it: what its beacons attract ([`attraction_of`]), its
+/// `"lowerBound"`, and whether it is `"optimal"`.
 fn cover(graph: &impl AttractionGraph, cover: &Cover) -> Value {
+    let mut fields = attraction_of(graph, cover.beacons());
+    fields.insert("lowerBound".into(), json!(cover.lower_bound()));
+    fields.insert("optimal".into(), json!(cover.is_optimal()));
+    success(Value::Object(fields))
+}
+
+/// What a set of beacons, ascending, attracts together: the `"beacons"`; for each vertex,
+/// `"attractedBy"`, the beacons that attract it, ascending, each as `[beacon, steps]` with the
+/// number of steps of its path; and `"coveredBy"`, the beacon it is drawn as: the one it reaches
+/// in the fewest steps, the smaller on a tie, or null when none attracts it (docs/WEB.md, feature
+/// 7). A beacon is its own, in 0 steps.
+fn attraction_of(graph: &impl AttractionGraph, beacons: &[u32]) -> serde_json::Map<String, Value> {
     let n = graph.vertex_count() as usize;
     let mut attracted_by: Vec<Vec<(u32, u32)>> = vec![Vec::new(); n];
-    for &beacon in cover.beacons() {
+    for &beacon in beacons {
         let tree = graph.attraction_beacon_tree(beacon);
         // Each vertex's steps to the beacon: walk toward it until a vertex whose steps are known,
         // then count back along the walk.
@@ -410,13 +438,11 @@ fn cover(graph: &impl AttractionGraph, cover: &Cover) -> Value {
                 .map(|&(beacon, _)| beacon)
         })
         .collect();
-    success(json!({
-        "beacons": cover.beacons(),
-        "lowerBound": cover.lower_bound(),
-        "optimal": cover.is_optimal(),
-        "attractedBy": attracted_by,
-        "coveredBy": covered_by,
-    }))
+    let mut fields = serde_json::Map::new();
+    fields.insert("beacons".into(), json!(beacons));
+    fields.insert("attractedBy".into(), json!(attracted_by));
+    fields.insert("coveredBy".into(), json!(covered_by));
+    fields
 }
 
 /// The answer's JSON text.

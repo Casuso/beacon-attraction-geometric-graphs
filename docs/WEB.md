@@ -157,6 +157,16 @@ shows a beacon that attracts everything. The explainer and the page share the gr
   extra mark on the canvas; instead the panel counts, for each beacon, every vertex it
   attracts and how many of them another beacon attracts too, and the hovered or selected
   vertex lists every beacon that attracts it, with its steps.
+- **A cover by hand:** in the Cover tab, the Beacon tool picks the beacons of a cover. A click
+  on a vertex adds it, and a click on a beacon does nothing; a double-click on a beacon
+  removes it, and on empty space removes them all. A double-click's two clicks come first, so
+  double-clicking a vertex that is not a beacon adds it and removes it again. The coloring,
+  the counts and the hovered vertex are as for a computed cover (one `attraction_beacon_tree(b)`
+  per beacon, on the live graph), and the panel says whether every vertex is attracted, or
+  lists those that are not, drawn without a color. Clicking on a computed cover changes a
+  copy of it by hand. A computed cover goes stale with any edit and is cleared; a cover by
+  hand is the reader's choice, so it stays, recomputed, its beacons following their ids when
+  a vertex is removed.
 - **Size:** the exact cover can take long, and the page cannot stop a running query (one
   thread, above), so the minimum cover is offered up to 600 vertices; the greedy cover always.
 
@@ -192,9 +202,6 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 - **Four dimensions or more.** The library handles them, but a projection of them shows
   nothing a reader can follow; such files are refused with a message.
 - **The neighbor indexes and the parallel options:** a performance matter, not the model's.
-- **A cover by hand:** the reader picks a set of beacons and sees which vertices they attract
-  together (one `attraction_beacon_tree(b)` per beacon) and which are left, then compares with
-  the minimum cover.
 
 ## Decisions on the features
 
@@ -204,7 +211,7 @@ The questions the features raised, all decided; kept as the record of the choice
 2. **Components:** decided, a public query of the library (feature 6).
 3. **The starting graph:** decided, the playground graph with beacon 0 (feature 2).
 4. **Deleting vertices:** decided, with the library's renumbering (feature 3).
-5. **The cover by hand:** decided, later ("Not in the first version").
+5. **The cover by hand:** built 2026-12-05 (feature 7).
 
 ## The page (agreed): a wide screen
 
@@ -239,7 +246,7 @@ state, the playground graph with beacon 0:
   dragging a vertex moves it, dragging empty space pans in 2D and turns the view in 3D. Add
   vertex (A): a click adds one on the grid. Link (L): a drag from one vertex to another adds an
   edge or an arc. Delete (D): a click removes a vertex or a link. Beacon (B): a click makes a
-  vertex the beacon.
+  vertex the beacon; in the Cover tab, it adds the vertex to a cover by hand (feature 7).
 - **The canvas, in the middle,** the largest region: the graph, the legend of what it shows,
   and the view's controls (zoom, Fit, and in 3D the three axis views). Under it, a status line:
   the selected vertex and its coordinates, which can be typed; the pointer's place on the grid;
