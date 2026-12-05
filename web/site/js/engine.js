@@ -90,7 +90,7 @@ export class Engine {
     return parse(this.#playground.kernelTest(vertex));
   }
 
-  /** beacons, lowerBound, optimal, coveredBy (for each vertex, a beacon that attracts it). */
+  /** beacons, lowerBound, optimal; attractedBy (for each vertex, every [beacon, steps] that attracts it); coveredBy (the beacon it reaches in the fewest steps). */
   minimumCover() {
     return parse(this.#playground.minimumCover());
   }

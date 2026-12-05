@@ -129,7 +129,9 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
       (docs/WEB.md, feature 6): mark each component's kernel on its vertices, in that component's
       color or with its own ring, with a legend entry ("component kernel") that says it is not
       the graph's; and whether hovering a component in the panel highlights its kernel too.
-- [ ] **Color a cover by the beacon each vertex reaches in the fewest steps.** Today the engine
+- [x] **Color a cover by the beacon each vertex reaches in the fewest steps.** Done 2026-12-05;
+      the hovered or selected vertex's beacons show in the panel, not the status line, as the
+      Attraction tab's path does. Today the engine
       colors a vertex by the smallest-id beacon that attracts it (`cover()` in
       `web/engine/src/playground.rs`), which means nothing and can paint a beacon in another's
       color: in the README's graph, cover {1, 4}, vertex 4 (a beacon) is filled with beacon 1's

@@ -172,6 +172,16 @@ async function covers(app) {
   app.setTab('cover');
   await app.computeCover('minimum');
   equal('a cover needs a beacon in every component', app.state.cover.beacons.length, 3);
+
+  // The READMEs' graph, whose minimum cover {1, 4} attracts vertices 1 and 4 twice.
+  app.loadGraph({ decimals: 0, vertices: [['2', '4'], ['8', '4'], ['5', '1'], ['7', '6'], ['7', '5']], edges: [[0, 1], [0, 3], [1, 3], [1, 4], [2, 4]] }, 0, 'readme');
+  app.setTab('cover');
+  await app.computeCover('minimum');
+  equal('each vertex is drawn as the beacon it reaches in the fewest steps, a beacon as itself', app.state.cover.coveredBy, [1, 1, 4, 1, 4]);
+  equal('each beacon counts every vertex it attracts: 4 and 3', [...app.el.panel.querySelectorAll('.end-count')].map((e) => e.textContent), ['4', '3']);
+  check('and how many another beacon attracts too', panelText(app).includes('2 also attracted by another beacon'));
+  app.select(4);
+  check('a selected vertex lists every beacon that attracts it', panelText(app).includes('Attracted by beacons 1, 4') && panelText(app).includes('Drawn as beacon 4: it is that beacon; beacon 1 in 1 step'), panelText(app));
 }
 
 async function editing(app) {

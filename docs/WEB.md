@@ -148,8 +148,15 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 ### 7. Covers (optional)
 
 - **Computed covers:** `minimum_cover(None)` for small graphs, `greedy_cover(None)` for larger
-  ones. Their beacons are marked, each vertex is colored by a beacon that attracts it, and the
-  panel shows the size, the lower bound and whether the cover is optimal.
+  ones. Their beacons are marked, and the panel shows the size, the lower bound and whether
+  the cover is optimal.
+- **Coloring:** each vertex is colored by the beacon it reaches in the fewest steps, the
+  smaller beacon on a tie, so a beacon is always its own color (0 steps). Not the nearest
+  beacon by Euclidean distance: that ignores the graph, and would draw the beacons' Voronoi
+  diagram, which says nothing about attraction. Vertices that several beacons attract get no
+  extra mark on the canvas; instead the panel counts, for each beacon, every vertex it
+  attracts and how many of them another beacon attracts too, and the hovered or selected
+  vertex lists every beacon that attracts it, with its steps.
 - **Size:** the exact cover can take long, and the page cannot stop a running query (one
   thread, above), so the minimum cover is offered up to 600 vertices; the greedy cover always.
 
@@ -315,7 +322,8 @@ web/
   engine checks every vertex id before the library sees it.
 - **The live queries run on the mutable graph** (the linear scan: a few milliseconds at most
   at the page's sizes); the kernel and the covers on a frozen copy made for the call. A cover
-  also says, for each vertex, the first of its beacons that attracts it, for the coloring.
+  also says, for each vertex, every beacon that attracts it with the steps of its path, and
+  the one it reaches in the fewest steps, for the coloring (feature 7).
 
 ## Tests (built)
 

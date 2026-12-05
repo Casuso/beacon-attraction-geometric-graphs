@@ -156,18 +156,41 @@ function coverPanel(state) {
     const bound = cover.optimal
       ? 'It is minimum: no cover has fewer beacons.'
       : `A minimum cover has at least ${cover.lowerBound}.`;
-    const covered = cover.beacons.map(() => 0);
-    cover.coveredBy.forEach((beacon) => {
-      if (beacon !== null) {
-        covered[cover.beacons.indexOf(beacon)]++;
+    // Every vertex each beacon attracts, and how many of them another beacon attracts too.
+    const place = new Map(cover.beacons.map((beacon, i) => [beacon, i]));
+    const attracted = cover.beacons.map(() => 0);
+    const shared = cover.beacons.map(() => 0);
+    for (const beacons of cover.attractedBy) {
+      for (const [beacon] of beacons) {
+        attracted[place.get(beacon)]++;
+        if (beacons.length > 1) {
+          shared[place.get(beacon)]++;
+        }
       }
-    });
-    html += block(`<h2>${title}: ${count(cover.beacons.length, 'beacon', 'beacons')}</h2><p class="lead">${set(cover.beacons, 24)}</p><p class="muted">${bound} Each vertex is colored by the first of the beacons that attracts it.</p>
+    }
+    html += block(`<h2>${title}: ${count(cover.beacons.length, 'beacon', 'beacons')}</h2><p class="lead">${set(cover.beacons, 24)}</p><p class="muted">${bound} Each vertex is colored by the beacon it reaches in the fewest steps.</p>
       <ul class="ends">${cover.beacons
-        .map((beacon, i) => `<li class="end">${swatch(paletteColor(i), 'beacon')}<div class="end-text"><div class="end-name">Beacon ${beacon} <span class="end-count">${covered[i]}</span></div></div></li>`)
+        .map((beacon, i) => `<li class="end">${swatch(paletteColor(i), 'beacon')}<div class="end-text"><div class="end-name">Beacon ${beacon} <span class="end-count">${attracted[i]}</span></div><div class="muted">${shared[i] > 0 ? `${shared[i]} also attracted by another beacon` : 'attracted by it alone'}</div></div></li>`)
         .join('')}</ul>`);
+    html += coverVertexBlock(state);
   }
   return html;
+}
+
+/** The hovered or selected vertex in a cover: every beacon that attracts it, and why it is drawn as one. */
+function coverVertexBlock(state) {
+  const { cover } = state;
+  const vertex = state.hover ?? state.selected;
+  if (vertex === null || vertex === undefined || vertex >= cover.attractedBy.length) {
+    return block('<h3>A vertex</h3><p class="muted">Hover or select a vertex to see every beacon that attracts it.</p>');
+  }
+  const beacons = cover.attractedBy[vertex];
+  const drawn = cover.coveredBy[vertex];
+  const steps = (n) => count(n, 'step', 'steps');
+  const [, drawnSteps] = beacons.find(([beacon]) => beacon === drawn);
+  const why = drawnSteps === 0 ? 'it is that beacon' : `it reaches it in ${steps(drawnSteps)}`;
+  const others = beacons.filter(([beacon]) => beacon !== drawn).map(([beacon, n]) => `beacon ${beacon} in ${steps(n)}`);
+  return block(`<h3>Vertex ${vertex}</h3><p>Attracted by ${beacons.length === 1 ? 'beacon' : 'beacons'} ${list(beacons.map(([beacon]) => beacon))}.</p><p class="muted">Drawn as beacon ${drawn}: ${why}${others.length > 0 ? `; ${others.join(', ')}` : ''}.</p>`);
 }
 
 /** The legend in the canvas's corner: what the drawing's marks mean in the active tab. */

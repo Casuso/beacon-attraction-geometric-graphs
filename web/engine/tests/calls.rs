@@ -178,3 +178,31 @@ fn a_cover_says_which_beacon_covers_each_vertex() {
     assert_eq!(cover["optimal"], true);
     assert_eq!(cover["coveredBy"], json!([5, 5, 5, 5, 5, 5, 5, 5, 5]));
 }
+
+/// The READMEs' example (five vertices, minimum cover {1, 4}): vertices 1 and 4 are attracted by
+/// both beacons, and each is drawn as itself, in 0 steps, not as the smaller beacon.
+#[test]
+fn a_cover_colors_each_vertex_by_the_beacon_it_reaches_in_the_fewest_steps() {
+    let graph = json!({
+        "decimals": 0,
+        "vertices": [["2", "4"], ["8", "4"], ["5", "1"], ["7", "6"], ["7", "5"]],
+        "edges": [[0, 1], [0, 3], [1, 3], [1, 4], [2, 4]],
+    });
+    let mut playground = Playground::new();
+    assert_eq!(parse(&playground.load(&graph.to_string()))["ok"], true);
+
+    let cover = parse(&playground.minimum_cover());
+
+    assert_eq!(cover["beacons"], json!([1, 4]));
+    assert_eq!(
+        cover["attractedBy"],
+        json!([
+            [[1, 1]],
+            [[1, 0], [4, 1]],
+            [[4, 1]],
+            [[1, 1]],
+            [[1, 1], [4, 0]]
+        ])
+    );
+    assert_eq!(cover["coveredBy"], json!([1, 1, 4, 1, 4]));
+}

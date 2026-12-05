@@ -370,18 +370,51 @@ fn components(table: &ComponentTable) -> Value {
 }
 
 /// A cover as the page reads it: its `"beacons"`, ascending; its `"lowerBound"`; whether it is
-/// `"optimal"`; and `"coveredBy"`, for each vertex the first of the beacons that attracts it.
+/// `"optimal"`; for each vertex, `"attractedBy"`, the beacons that attract it, ascending, each as
+/// `[beacon, steps]` with the number of steps of its path; and `"coveredBy"`, the beacon it is
+/// drawn as: the one it reaches in the fewest steps, the smaller on a tie (docs/WEB.md, feature 7).
+/// A beacon is its own, in 0 steps.
 fn cover(graph: &impl AttractionGraph, cover: &Cover) -> Value {
-    let mut covered_by: Vec<Option<u32>> = vec![None; graph.vertex_count() as usize];
+    let n = graph.vertex_count() as usize;
+    let mut attracted_by: Vec<Vec<(u32, u32)>> = vec![Vec::new(); n];
     for &beacon in cover.beacons() {
-        for &v in graph.attraction_beacon_tree(beacon).vertices() {
-            covered_by[v as usize].get_or_insert(beacon);
+        let tree = graph.attraction_beacon_tree(beacon);
+        // Each vertex's steps to the beacon: walk toward it until a vertex whose steps are known,
+        // then count back along the walk.
+        let mut steps: Vec<Option<u32>> = vec![None; n];
+        steps[beacon as usize] = Some(0);
+        for &v in tree.vertices() {
+            let mut walk = Vec::new();
+            let mut at = v;
+            while steps[at as usize].is_none() {
+                walk.push(at);
+                at = tree
+                    .next_of(at)
+                    .expect("every path of a beacon's tree ends at the beacon");
+            }
+            // The walk stopped at a vertex whose steps are known.
+            let mut count = steps[at as usize].unwrap_or(0);
+            for &w in walk.iter().rev() {
+                count += 1;
+                steps[w as usize] = Some(count);
+            }
+            attracted_by[v as usize].push((beacon, steps[v as usize].unwrap_or(0)));
         }
     }
+    let covered_by: Vec<Option<u32>> = attracted_by
+        .iter()
+        .map(|beacons| {
+            beacons
+                .iter()
+                .min_by_key(|&&(beacon, steps)| (steps, beacon))
+                .map(|&(beacon, _)| beacon)
+        })
+        .collect();
     success(json!({
         "beacons": cover.beacons(),
         "lowerBound": cover.lower_bound(),
         "optimal": cover.is_optimal(),
+        "attractedBy": attracted_by,
         "coveredBy": covered_by,
     }))
 }
