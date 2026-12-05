@@ -454,20 +454,24 @@ a:hover {
   display: none;
 }
 
+/* One line, between the left edge (or the 3D gizmo) and the view controls, whose width the page
+   measures into --hint-right: the view's fit keeps room for one line only. */
 .hint {
   position: absolute;
   left: 14px;
+  right: var(--hint-right, 330px);
   bottom: 12px;
   margin: 0;
-  max-width: calc(100% - 330px);
+  overflow: hidden;
   font-size: 12.5px;
   color: var(--ink-faint);
+  white-space: nowrap;
+  text-overflow: ellipsis;
   pointer-events: none;
 }
 
 .hint.beside-gizmo {
   left: 74px;
-  max-width: calc(100% - 74px - 450px);
 }
 
 .computing {

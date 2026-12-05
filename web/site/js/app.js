@@ -139,6 +139,8 @@ export class App {
     for (const button of this.el.axisButtons) {
       button.hidden = graph.dimension !== 3;
     }
+    // The hint ends where the view controls begin; they are wider in 3D, with the axis views.
+    this.el.canvas.style.setProperty('--hint-right', `${this.el.viewControls.offsetWidth + 28}px`);
   }
 
   /** Adds a vertex where (x, y) is on the screen, snapped to the graph's decimals; in 3D, on the plane facing the screen through the selected vertex, or the graph's center. */
@@ -896,6 +898,7 @@ function elements() {
     tools: [...document.querySelectorAll('[data-tool]')],
     tabs: [...document.querySelectorAll('[data-tab]')],
     viewButtons: [...document.querySelectorAll('[data-view]')],
+    viewControls: $('.view-controls'),
     axisButtons: [...document.querySelectorAll('[data-view="front"], [data-view="top"], [data-view="side"]')],
   };
 }

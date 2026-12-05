@@ -211,22 +211,24 @@ export function renderStatus(element, state) {
   messageElement.className = `status-message${message ? ` ${message.kind}` : ''}`;
 }
 
-/** What the active tool does, for the hint in the canvas. */
+/** What the active tool does, for the hint in the canvas: one line, the most important part first. */
 export function toolHint(tool, dimension) {
-  const empty = dimension === 3 ? 'drag empty space to turn, Shift-drag to pan' : 'drag empty space to pan';
   switch (tool) {
     case 'add':
       return dimension === 3
-        ? 'Click to add a vertex, on the plane facing you through the selected vertex'
+        ? 'Click to add a vertex on the plane facing you, through the selected vertex'
         : 'Click to add a vertex on the grid';
     case 'link':
       return 'Drag from one vertex to another to link them';
     case 'delete':
       return 'Click a vertex or a link to remove it';
     case 'beacon':
-      return 'Click a vertex to make it the beacon · double-click empty space for none';
+      return 'Click a vertex to make it the beacon · Double-click empty space for none';
     default:
-      return `Drag a vertex to move it · ${empty} · double-click a vertex for the beacon, empty space for none`;
+      // In 3D the axis views leave less room: turning comes first, and clearing the beacon goes.
+      return dimension === 3
+        ? 'Drag a vertex to move it, empty space to turn (Shift: pan) · Double-click a vertex for the beacon'
+        : 'Drag a vertex to move it, empty space to pan · Double-click a vertex for the beacon, empty space for none';
   }
 }
 

@@ -144,7 +144,9 @@ What the measurements of phase 9 showed and left for later (`docs/PERFORMANCE.md
         beacon attracts too ("Beacon 4: 3 vertices, 2 shared"); a vertex no other beacon
         attracts is why that beacon is needed.
       No extra mark on the canvas for vertices that several beacons attract (decided against).
-- [ ] **The canvas hint runs into the drawing at narrower widths.** At about 1280 px wide, the
+- [x] **The canvas hint runs into the drawing at narrower widths.** Done 2026-12-05: one line
+      between the edge and the measured view controls, ending in "…" if it does not fit, with
+      shorter texts (it fits at 1280 px in 2D and at 1440 px in 3D). At about 1280 px wide, the
       hint at the canvas's bottom (`.hint`, `web/site/style.css`) wraps onto two lines and
       covers the lowest vertex's label; at the designed 1440 px it fits on one. The view's fit
       keeps 64 px clear at the bottom (`fit` in `web/site/js/view.js`), enough for one line
