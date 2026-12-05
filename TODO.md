@@ -25,21 +25,15 @@ What the C# version has and the Python one does not yet. (Precomputed steps: don
 
 - **Parallel queries: decided against** in the pure-Python package (2026-11-28;
   `docs/PYTHON-API.md`, "Parallelism"). On free-threaded Python its loops ran only 1.6 to
-  2.3 times faster on threads, at best (`docs/research/python-free-threading.md`). Parallel
-  queries belong to the Rust-backed package (`PLAN.md`, "Later options"). To revisit only if
-  a later Python scales the measurement (`python/benchmarks/free_threading.py`) much
-  better.
+  2.3 times faster on threads, at best (`docs/research/python-free-threading.md`). A
+  Rust-backed package that would have run them in parallel was set aside (2026-12-05). To
+  revisit only if a later Python scales the measurement (`python/benchmarks/free_threading.py`)
+  much better.
 
 ## Possible features (low priority)
 
 Ideas that could make queries faster, not planned.
 
-- **Direction map** for 3D: cells of the directions `ub` can take, each keeping the few
-  neighbors that can be the steepest in it, so a step never backs up
-  (`docs/research/neighbor-index-dimensions.md`). By operation count, backing up is about
-  70% of a cone k-d tree step, and a map would cut a step's multiplications 3 to 6 times.
-  It needs a new predicate in MODEL.md (P2 for any sign), much more memory and a much
-  slower `ToFrozen`; 3D forests would gain at most about 2×.
 - **`|uv|²` stored** with each neighbor entry of the frozen copy, from 3D on: a step skips
   `d` multiplications for every neighbor that descends, in the cone k-d tree and the scan
   alike (about 19% fewer per 3D step, by operation count). It costs 16 bytes per link: a

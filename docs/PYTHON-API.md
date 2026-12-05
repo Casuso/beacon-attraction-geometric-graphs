@@ -35,11 +35,9 @@ threads at once, each query on its own thread, though with as little gain as bel
   hot path), against the package's readable design, and for a gain that could change with
   each Python version. The measurement can be repeated on a later Python:
   `benchmarks/free_threading.py`.
-- **Parallel queries belong to a Rust-backed package**, a separate project (PLAN.md, "Later
-  options"). It would copy this package's public layer over a Rust engine, which releases the
-  global lock while it computes, so its threads run in parallel on any build. A thread count
-  would be its one parallel option, as C#'s `MaxDegreeOfParallelism`, designed with that
-  project.
+- **No parallel queries.** A Rust-backed package, a separate project copying this package's
+  public layer over a Rust engine that would run them in parallel, was considered and set aside
+  (2026-12-05).
 
 ## Numbers (agreed; MODEL.md §8.3)
 

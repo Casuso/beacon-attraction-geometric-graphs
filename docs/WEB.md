@@ -191,12 +191,7 @@ shows a beacon that attracts everything. The explainer and the page share the gr
 
 - **Four dimensions or more.** The library handles them, but a projection of them shows
   nothing a reader can follow; such files are refused with a message.
-- **The points inside edges.** MODEL.md also attracts the interiors of edges (R8, R9); the
-  library's queries answer for vertices only.
-- **The numbers behind each step:** which neighbors descend, and their P2 comparisons. The
-  library does not return them; the explainer works them by hand.
 - **The neighbor indexes and the parallel options:** a performance matter, not the model's.
-- **Sharing a graph by its URL.** It could come later, encoded in the URL's fragment.
 - **A cover by hand:** the reader picks a set of beacons and sees which vertices they attract
   together (one `attraction_beacon_tree(b)` per beacon) and which are left, then compares with
   the minimum cover.

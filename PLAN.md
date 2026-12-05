@@ -249,7 +249,7 @@ A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, r
       [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)): every query, with C#'s neighbor indexes
       (the linear scan, the circular order, the cone k-d tree and the precomputed steps).
       Sequential: on free-threaded Python its loops gained only 1.6–2.3× on threads, so
-      parallel queries are left to the Rust-backed package
+      the package has no parallel queries
       ([`docs/research/python-free-threading.md`](docs/research/python-free-threading.md)).
 
 ### Phase 7: Rust
@@ -268,11 +268,3 @@ A public repository at `github.com/Casuso/beacon-attraction-geometric-graphs`, r
 - [x] The engine and the page, for a wide screen, from a clone with any static server
       ([`web/README.md`](web/README.md)).
 - [x] Published with the explainer on GitHub Pages (Phase 4).
-
-### Later options
-- A Rust-backed Python package: a separate project that copies the pure-Python package's
-  public layer (the graph classes, results, errors, number conversions) over a Rust engine
-  (PyO3, built with maturin), with parallel queries. Both run the same conformance cases and
-  public-API tests; the pure-Python package stays the readable reference that installs
-  anywhere.
-- Visualization helpers.

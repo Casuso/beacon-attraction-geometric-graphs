@@ -377,8 +377,6 @@ match frozen.kernel_with(&options) {         // another thread: token.cancel()
 - **`CancellationToken`**, as C#'s: every loop checks it at each item, and a cancelled query
   returns `Err(Cancelled)` where C# throws `OperationCanceledException`. So the `_with` methods
   return a `Result`, which is an `Err` only when a token fires. Inside, an `Arc<AtomicBool>`.
-- **What the Rust-backed Python package needs:** its binding runs a query without Python's lock,
-  catches Ctrl+C and cancels the token; `ParallelOptions::threads(n)` is its `workers=n`.
 - **rayon inside:** work stealing, and per-thread state through `map_init` (C#'s per-thread
   searches). A query with `threads(n)` runs in a pool of `n`
   threads, built once per `n` and reused, so every nested loop of the covers stays within the
